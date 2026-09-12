@@ -8,6 +8,7 @@
 
 #include <zephyr/bluetooth/addr.h>
 #include <zmk/behavior.h>
+#include <zmk/split/transport/central.h>
 
 #if IS_ENABLED(CONFIG_ZMK_SPLIT_BLE)
 
@@ -46,6 +47,14 @@ bool zmk_split_central_peripheral_connected(uint8_t source);
  * Call it on the system work queue, right after the command was sent.
  */
 void zmk_split_central_peripheral_restarting(uint8_t source);
+
+const struct zmk_split_transport_central *zmk_split_central_get_active_transport(void);
+
+#if IS_ENABLED(CONFIG_ZMK_SPLIT_WIRED)
+
+bool zmk_split_wired_is_selected(void);
+
+#endif // IS_ENABLED(CONFIG_ZMK_SPLIT_WIRED)
 
 #if IS_ENABLED(CONFIG_ZMK_SPLIT_PERIPHERAL_HID_INDICATORS)
 
