@@ -190,11 +190,18 @@ static void age_store_exactly(uint32_t room) {
     struct nvs_fs *fs = zmk_settings_store_test_get_fs();
     age_store(room + 128);
 
-    ssize_t len = fs->ate_wra - fs->data_wra - room - NVS_ENTRY_SIZE;
-    CHECK(len > 0);
-    memset(record, 0, len);
-    CHECK(nvs_write(fs, STORE_ID_RECORD(62, 1, 1), record, len) > 0);
-    CHECK(fs->ate_wra - fs->data_wra == room);
+    // Fill the sector with one last entry once the rest of it is small enough
+    int left = 0;
+    for (uint32_t value = 1; left != room; value++) {
+        left = fs->ate_wra - fs->data_wra;
+        bool is_last = left >= room + NVS_ENTRY_SIZE + 4 && left <= room + 128;
+        size_t len = is_last ? left - room - NVS_ENTRY_SIZE : 32;
+
+        memset(record, 0, len);
+        sys_put_le32(value, record);
+        CHECK(nvs_write(fs, STORE_ID_RECORD(62, 1, 1), record, len) > 0);
+        left = fs->ate_wra - fs->data_wra;
+    }
 }
 
 // The settings backend uses only ids from 0x8000
@@ -204,9 +211,10 @@ static void age_store_exactly(uint32_t room) {
 static uint32_t stock_value;
 
 /**
- * @brief Write entries until NVS has no room for another one, large ones first.
+ * @brief Write entries until NVS has no room for another one, large ones first. Then delete some of
+ *        the last ones, which have 16 bytes each.
  */
-static void fill_stock(void) {
+static void fill_stock(uint32_t delete_count) {
     struct nvs_fs *fs = get_stock_fs();
     uint16_t id = STOCK_TEST_ID;
 
@@ -217,7 +225,10 @@ static void fill_stock(void) {
         }
     }
 
-    CHECK(id > STOCK_TEST_ID);
+    CHECK(id > STOCK_TEST_ID + delete_count);
+    for (int i = 1; i <= delete_count; i++) {
+        CHECK(nvs_delete(fs, id - i) == 0);
+    }
 }
 
 /**
@@ -758,7 +769,7 @@ static void run_command(enum test_command command, const uint32_t *args) {
         set_flash_fault(args[0] != 0, args[1], args[2], args[3]);
         break;
     case COMMAND_fill_stock:
-        fill_stock();
+        fill_stock(args[0]);
         break;
     case COMMAND_age_stock:
         age_stock(args[0]);

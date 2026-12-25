@@ -115,7 +115,8 @@ child-binding:
           middle and 3 every call from then on. It takes the first 16 calls and then every step-th.
         fail-flash <0|1 op n mode>: fail calls of the flash driver after n more of them, for the
           partition or for the stock settings, with the ops and modes of fail-flash-matrix.
-        fill-stock: write entries to the stock settings until none fits anymore.
+        fill-stock <n>: write entries to the stock settings until none fits anymore, then delete n of
+          them with 16 bytes each.
         age-stock <n>: leave n bytes in the sector the stock settings use now, so a marker
           starts a garbage collection.
         fail-stock-matrix <n op mode step>: the same as fail-flash-matrix for the stock settings

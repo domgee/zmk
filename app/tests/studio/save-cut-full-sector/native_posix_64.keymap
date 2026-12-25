@@ -2,8 +2,8 @@
 
 /*
  * The power is lost within the last write of an entry that fills its sector exactly, first the intent and
- * later the commit record. NVS reports a failed mount then. The old settings load, also after another restart,
- * and the next save works.
+ * later the commit record. The old settings load, also after another restart, and the next save works. If the
+ * log does not show the full sector, the fill level no longer fits the size of the entry.
  */
 
 &kscan {
@@ -103,7 +103,7 @@
         at-ms = <210>;
         boot = <3>;
         command = "age-store";
-        args = <144>;
+        args = <156>;
     };
 
     cut_flash_220_boot_3 {

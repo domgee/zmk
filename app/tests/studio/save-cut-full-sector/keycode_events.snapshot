@@ -9,20 +9,24 @@ boot 0 usb reply ab0a0808022a0422020801ad
 boot 0 usb reply ab12042a020800ad
 boot 0 usb reply ab0a0608032a021000ad
 boot 0 usb reply ab12042a020801ad
+zss: mounted with a full sector
+zss: mounted with a full sector
 boot 0 usb reply ab0a0808042a0422021001ad
 boot 0 exit
+zss: mounted with a full sector
 zss: apply took 0 us
 zss: boot state 0, interrupted 0, unreadable 0, saves 1
 pressed: usage_page 0x07 keycode 0x1B implicit_mods 0x00 explicit_mods 0x00
 released: usage_page 0x07 keycode 0x1B implicit_mods 0x00 explicit_mods 0x00
-zss: boot 1 state 0, unsaved 0, interrupted 0, unreadable 0, old entries 0, checksum 6d98c987
+zss: boot 1 state 0, unsaved 0, interrupted 0, unreadable 0, old entries 0, checksum ed80f4ae
 zss: boot 1 records 0001 0002 0400
 boot 1 exit
+zss: mounted with a full sector
 zss: apply took 0 us
 zss: boot state 0, interrupted 0, unreadable 0, saves 1
 pressed: usage_page 0x07 keycode 0x1B implicit_mods 0x00 explicit_mods 0x00
 released: usage_page 0x07 keycode 0x1B implicit_mods 0x00 explicit_mods 0x00
-zss: boot 2 state 0, unsaved 0, interrupted 0, unreadable 0, old entries 0, checksum 6d98c987
+zss: boot 2 state 0, unsaved 0, interrupted 0, unreadable 0, old entries 0, checksum ed80f4ae
 zss: boot 2 records 0001 0002 0400
 boot 2 usb reply ab0a0608052a021000ad
 boot 2 usb reply ab12042a020801ad
@@ -33,17 +37,20 @@ zss: apply took 0 us
 zss: boot state 0, interrupted 0, unreadable 0, saves 2
 pressed: usage_page 0x07 keycode 0x1C implicit_mods 0x00 explicit_mods 0x00
 released: usage_page 0x07 keycode 0x1C implicit_mods 0x00 explicit_mods 0x00
-zss: boot 3 state 0, unsaved 0, interrupted 0, unreadable 0, old entries 0, checksum 600b0392
+zss: boot 3 state 0, unsaved 0, interrupted 0, unreadable 0, old entries 0, checksum 3078d38e
 zss: boot 3 records 0001 0002 0600
 boot 3 usb reply ab0a0608072a021000ad
 boot 3 usb reply ab12042a020801ad
+zss: mounted with a full sector
+zss: mounted with a full sector
 boot 3 usb reply ab0a0808082a0422021001ad
 boot 3 exit
+zss: mounted with a full sector
 zss: apply took 0 us
 zss: boot state 0, interrupted 1, unreadable 0, saves 2
 pressed: usage_page 0x07 keycode 0x1C implicit_mods 0x00 explicit_mods 0x00
 released: usage_page 0x07 keycode 0x1C implicit_mods 0x00 explicit_mods 0x00
-zss: boot 4 state 0, unsaved 0, interrupted 1, unreadable 0, old entries 0, checksum 96d9a3a7
+zss: boot 4 state 0, unsaved 0, interrupted 1, unreadable 0, old entries 0, checksum 7a8331b8
 zss: boot 4 records 0001 0002 0600
 boot 4 usb reply ab0a0608092a021000ad
 boot 4 usb reply ab12042a020801ad
@@ -54,6 +61,6 @@ zss: apply took 0 us
 zss: boot state 0, interrupted 0, unreadable 0, saves 3
 pressed: usage_page 0x07 keycode 0x1B implicit_mods 0x00 explicit_mods 0x00
 released: usage_page 0x07 keycode 0x1B implicit_mods 0x00 explicit_mods 0x00
-zss: boot 5 state 0, unsaved 0, interrupted 0, unreadable 0, old entries 0, checksum 67261f9a
+zss: boot 5 state 0, unsaved 0, interrupted 0, unreadable 0, old entries 0, checksum 6052fd52
 zss: boot 5 records 0001 0002 0400
 boot 5 exit

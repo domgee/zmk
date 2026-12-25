@@ -214,16 +214,18 @@ static int read_marker(uint16_t id, uint32_t *generation) {
 /**
  * @brief Read both markers. One intact marker is enough.
  *
+ * @param other_id The marker that is not intact, if one is and the other is not.
  * @param other 0 if both are intact, or else the error of the one that is not.
  * @retval 0 if there is a marker.
  * @retval -ENOENT if the partition has to be cleared, since both are missing as after a factory
  *         reset, or since that was about to happen.
  * @retval <0 if that is not known, or if they disagree.
  */
-static int read_markers(uint32_t *generation, int *other) {
+static int read_markers(uint32_t *generation, uint16_t *other_id, int *other) {
     uint32_t second_generation;
     int first = read_marker(MARKER_ID_FIRST, generation);
     int second = read_marker(MARKER_ID_SECOND, &second_generation);
+    *other_id = first == 0 ? MARKER_ID_SECOND : MARKER_ID_FIRST;
 
     if (first == 0 && *generation == GENERATION_CLEARING) {
         *other = second;
@@ -309,17 +311,18 @@ static ssize_t get_stock_room(struct nvs_fs *stock_fs) {
 }
 
 /**
- * @brief Whether NVS surely finds room for one marker. If not, it may collect every sector of the
- *        stock settings in vain, and again at each boot.
+ * @brief Whether NVS surely finds room for a number of markers. If not, it may collect every
+ *        sector of the stock settings in vain, and again at each boot.
  */
-static bool has_sure_room_for_marker(void) {
+static bool has_sure_room_for_markers(int count) {
     struct nvs_fs *stock_fs = get_stock_fs();
     if (!stock_fs) {
         return false;
     }
 
-    // At worst the free bytes are spread evenly over every sector but the one NVS keeps empty
-    return get_stock_room(stock_fs) >= (stock_fs->sector_count - 1) * MARKER_ENTRY_SIZE;
+    // At worst the free bytes are spread evenly over every sector but the one NVS keeps empty when
+    // the last marker is written
+    return get_stock_room(stock_fs) >= (stock_fs->sector_count - 1 + count - 1) * MARKER_ENTRY_SIZE;
 }
 
 static bool is_sector_closed(struct nvs_fs *stock_fs, uint16_t sector) {
@@ -368,17 +371,12 @@ static bool is_stock_sector_kept(void) {
  *        after it can be gone after a restart.
  */
 static int write_new_markers(uint32_t generation) {
-    struct nvs_fs *stock_fs = get_stock_fs();
-    if (!stock_fs) {
-        return -ENODEV;
-    }
-
     // The deletes before this may have failed without an error
     if (!is_stock_sector_kept()) {
         return -EIO;
     }
 
-    if (get_stock_room(stock_fs) < 2 * MARKER_ENTRY_SIZE) {
+    if (!has_sure_room_for_markers(2)) {
         return -ENOSPC;
     }
 
@@ -395,19 +393,18 @@ static int write_new_markers(uint32_t generation) {
 }
 
 /**
- * @brief Write the marker that is lost. NVS skips the intact one.
+ * @brief Write the marker that is lost, and leave the intact one alone.
  */
-static void restore_lost_marker(uint32_t generation) {
-    if (!has_sure_room_for_marker()) {
+static void restore_lost_marker(uint16_t id, uint32_t generation) {
+    if (!has_sure_room_for_markers(1)) {
         LOG_WRN("No room to write the lost marker of the settings partition again");
         return;
     }
 
     LOG_WRN("Write the lost marker of the settings partition again");
-    int first = write_marker(MARKER_ID_FIRST, generation);
-    int second = write_marker(MARKER_ID_SECOND, generation);
-    if (first < 0 || second < 0) {
-        LOG_ERR("Failed to write a marker of the settings partition (%d, %d)", first, second);
+    int err = write_marker(id, generation);
+    if (err < 0) {
+        LOG_ERR("Failed to write the lost marker of the settings partition (%d)", err);
     }
 }
 
@@ -486,6 +483,7 @@ static int mount(void) {
 
     int err = nvs_mount(&fs);
     if (is_only_sector_full(err)) {
+        LOG_INF("zss: mounted with a full sector");
         fs.ready = true;
         err = 0;
     } else if (err > 0) {
@@ -882,8 +880,9 @@ static enum zmk_settings_store_state open_storage(void) {
     }
 
     uint32_t marker_generation;
+    uint16_t other_id;
     int other_marker;
-    int marker = read_markers(&marker_generation, &other_marker);
+    int marker = read_markers(&marker_generation, &other_id, &other_marker);
     if (marker < 0 && marker != -ENOENT) {
         LOG_ERR("Failed to read the markers of the settings partition (%d)", marker);
         return ZMK_SETTINGS_STORE_MARKER_UNREADABLE;
@@ -918,7 +917,7 @@ static enum zmk_settings_store_state open_storage(void) {
         if (marker == 0 && generation == marker_generation) {
             // Leave a marker alone that could not be read, since it may be intact
             if (other_marker == -ENOENT || other_marker == -EBADMSG) {
-                restore_lost_marker(generation);
+                restore_lost_marker(other_id, generation);
             }
 
             return load_commit();
@@ -932,7 +931,7 @@ static enum zmk_settings_store_state open_storage(void) {
         }
 
         // Record the decision, since a power loss could leave one of the two markers
-        if (marker == 0 && (!has_sure_room_for_marker() ||
+        if (marker == 0 && (!has_sure_room_for_markers(1) ||
                             write_marker(MARKER_ID_FIRST, GENERATION_CLEARING) < 0)) {
             return ZMK_SETTINGS_STORE_MARKER_UNREADABLE;
         }
