@@ -1,0 +1,81 @@
+#include <dt-bindings/zmk/keys.h>
+#include <behaviors.dtsi>
+#include <dt-bindings/zmk/kscan_mock.h>
+
+#define TRANSPARENT_MORPH(name)                                                                    \
+    name: name {                                                                                   \
+        compatible = "zmk,behavior-mod-morph";                                                     \
+        #binding-cells = <0>;                                                                      \
+        bindings = <&trans>, <&trans>;                                                             \
+        mods = <(MOD_LSFT|MOD_RSFT)>;                                                              \
+    };
+
+/ {
+    behaviors {
+        TRANSPARENT_MORPH(morph_a_0)
+        TRANSPARENT_MORPH(morph_a_1)
+        TRANSPARENT_MORPH(morph_a_2)
+        TRANSPARENT_MORPH(morph_b_0)
+        TRANSPARENT_MORPH(morph_b_1)
+        TRANSPARENT_MORPH(morph_b_2)
+        TRANSPARENT_MORPH(morph_c_0)
+        TRANSPARENT_MORPH(morph_c_1)
+        TRANSPARENT_MORPH(morph_c_2)
+    };
+
+    keymap {
+        compatible = "zmk,keymap";
+
+        default_layer {
+            bindings = <
+                &kp A &kp B
+                &kp C &tog 1
+            >;
+        };
+
+        layer_a {
+            bindings = <
+                &morph_a_0 &morph_a_1
+                &morph_a_2 &tog 2
+            >;
+        };
+
+        layer_b {
+            bindings = <
+                &morph_b_0 &morph_b_1
+                &morph_b_2 &tog 3
+            >;
+        };
+
+        layer_c {
+            bindings = <
+                &morph_c_0 &morph_c_1
+                &morph_c_2 &none
+            >;
+        };
+    };
+};
+
+/* Hold nine bindings that pass their press on, one more than there is room for, two times */
+&kscan {
+    events = <
+        ZMK_MOCK_PRESS(1,1,10)
+        ZMK_MOCK_RELEASE(1,1,10)
+        ZMK_MOCK_PRESS(1,1,10)
+        ZMK_MOCK_RELEASE(1,1,10)
+        ZMK_MOCK_PRESS(1,1,10)
+        ZMK_MOCK_RELEASE(1,1,10)
+        ZMK_MOCK_PRESS(0,0,10)
+        ZMK_MOCK_PRESS(0,1,10)
+        ZMK_MOCK_PRESS(1,0,10)
+        ZMK_MOCK_RELEASE(0,1,10)
+        ZMK_MOCK_RELEASE(0,0,10)
+        ZMK_MOCK_RELEASE(1,0,10)
+        ZMK_MOCK_PRESS(0,0,10)
+        ZMK_MOCK_PRESS(0,1,10)
+        ZMK_MOCK_PRESS(1,0,10)
+        ZMK_MOCK_RELEASE(0,1,10)
+        ZMK_MOCK_RELEASE(0,0,10)
+        ZMK_MOCK_RELEASE(1,0,10)
+    >;
+};

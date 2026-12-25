@@ -1,0 +1,5 @@
+s/.*hid_listener_keycode_//p
+s/.*studio_test: //p
+s/.*hid_masked_modifiers_set.*Modifiers set to /mask mods: /p
+s/.*hid_masked_modifiers_clear.*Modifiers set to /unmask mods: /p
+s/.*on_mod_morph_binding/mod_morph/p

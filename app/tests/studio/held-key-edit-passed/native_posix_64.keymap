@@ -1,0 +1,67 @@
+#include "../behavior_keymap.dtsi"
+
+/*
+ * With Shift held the key passes from the mod-morph down to A. The mod-morph is replaced by X while the key
+ * is held, and still gets its release. Later it is put back and works again.
+ */
+
+/ {
+    behaviors {
+        morph_trans: morph_trans {
+            compatible = "zmk,behavior-mod-morph";
+            #binding-cells = <0>;
+            bindings = <&kp G>, <&trans>;
+            mods = <(MOD_LSFT)>;
+        };
+    };
+
+    keymap {
+        default_layer {
+            bindings = <
+                &kp A &kp LEFT_SHIFT
+                &tog 1 &kp D
+            >;
+        };
+
+        second_layer {
+            bindings = <
+                &morph_trans &trans
+                &trans &trans
+            >;
+        };
+    };
+};
+
+&kscan {
+    events = <
+        ZMK_MOCK_PRESS(1,0,50)
+        ZMK_MOCK_RELEASE(1,0,50)
+        ZMK_MOCK_PRESS(0,1,50)
+        ZMK_MOCK_PRESS(0,0,100)
+        ZMK_MOCK_RELEASE(0,0,50)
+        ZMK_MOCK_PRESS(0,0,50)
+        ZMK_MOCK_RELEASE(0,0,50)
+        ZMK_MOCK_PRESS(0,0,50)
+        ZMK_MOCK_RELEASE(0,0,50)
+        ZMK_MOCK_RELEASE(0,1,10)
+    >;
+};
+
+&studio_test {
+    /* request_id: 1 keymap { set_layer_binding { layer_id: 1 key_position: 0 binding { behavior_id: 50397 param1: 458779 param2: 0 } } } */
+    request_260 {
+        at-ms = <260>;
+        frame = [ab 08 01 2a 0e 12 0c 08 01 1a 08 08 ba 93 06 10 9b 80 1c ad];
+    };
+
+    /* request_id: 2 keymap { set_layer_binding { layer_id: 1 key_position: 0 binding { behavior_id: 249 param1: 0 param2: 0 } } } */
+    request_420 {
+        at-ms = <420>;
+        frame = [ab 08 02 2a 09 12 07 08 01 1a 03 08 f2 03 ad];
+    };
+
+    exit_900 {
+        at-ms = <900>;
+        command = "exit";
+    };
+};

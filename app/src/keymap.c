@@ -71,6 +71,16 @@ static struct {
     bool valid;
 } pressed_bindings[ZMK_KEYMAP_LEN];
 
+// Bindings of held keys that passed the press on to a lower layer and still need their release,
+// such as a mod-morph with a transparent binding. Kept in the order of the presses.
+static struct passed_binding {
+    struct zmk_behavior_binding binding;
+    uint32_t position;
+    zmk_keymap_layer_id_t layer_id;
+} passed_bindings[8];
+
+static size_t passed_bindings_count;
+
 #if IS_ENABLED(CONFIG_ZMK_KEYMAP_LAYER_REORDERING)
 
 static uint8_t keymap_layer_orders[ZMK_KEYMAP_LAYERS_LEN];
@@ -450,6 +460,9 @@ int zmk_keymap_add_layer(void) {
         return -ENOSPC;
     }
 
+    // A key or a conditional layer can turn on an id that no layer has
+    zmk_keymap_layer_deactivate(id);
+
     keymap_layer_orders[index] = id;
 
 #if IS_ENABLED(CONFIG_ZMK_SETTINGS_STORE)
@@ -509,6 +522,9 @@ int zmk_keymap_restore_layer(zmk_keymap_layer_id_t id, zmk_keymap_layer_index_t 
     if (at_index > 0 && keymap_layer_orders[at_index - 1] == ZMK_KEYMAP_LAYER_ID_INVAL) {
         return -EINVAL;
     }
+
+    // A key or a conditional layer can turn on an id that no layer has
+    zmk_keymap_layer_deactivate(id);
 
     for (zmk_keymap_layer_index_t index = ZMK_KEYMAP_LAYERS_LEN - 1; index > at_index; index--) {
         keymap_layer_orders[index] = keymap_layer_orders[index - 1];
@@ -696,10 +712,7 @@ static void load_layer(uint16_t layer_id, const uint8_t *buf, size_t len) {
 
 static void mark_layers_clean(void) { changed_layers = 0; }
 
-static void finish_layers_load(void) {
-    removed_layers = 0;
-
-    // No key would turn off a layer that is not in the order anymore
+static void deactivate_unused_layers(void) {
     for (int id = 0; id < ZMK_KEYMAP_LAYERS_LEN; id++) {
         if (zmk_keymap_layer_active(id) && !is_layer_in_order(id)) {
             zmk_keymap_layer_deactivate(id);
@@ -707,11 +720,26 @@ static void finish_layers_load(void) {
     }
 }
 
+static int prepare_layers_load(void) {
+    // The order to load may use an id that was turned on while no layer had it
+    deactivate_unused_layers();
+
+    return 0;
+}
+
+static void finish_layers_load(void) {
+    removed_layers = 0;
+
+    // No key would turn off a layer that is not in the order anymore
+    deactivate_unused_layers();
+}
+
 ZMK_SETTINGS_FEATURE(keymap_feature, ZMK_SETTINGS_FEATURE_KEYMAP, STORED_LAYER_VERSION,
                      ZMK_KEYMAP_LAYERS_LEN, STORED_LAYER_MAX_SIZE, .slot_dirty = is_layer_changed,
                      .slot_in_use = is_layer_in_order, .encode = encode_layer,
                      .verify = verify_layer, .load = load_layer, .apply_default = load_stock_layer,
-                     .mark_clean = mark_layers_clean, .after_apply = finish_layers_load);
+                     .mark_clean = mark_layers_clean, .before_apply = prepare_layers_load,
+                     .after_apply = finish_layers_load);
 
 bool zmk_keymap_is_stored_order_valid(const uint8_t *order) {
     uint32_t seen = 0;
@@ -1012,17 +1040,88 @@ static int zmk_keymap_apply_position_state(uint8_t source,
     return zmk_behavior_invoke_binding(binding, event, pressed);
 }
 
+static bool is_plain_transparent(const struct zmk_behavior_binding *binding) {
+#if DT_HAS_COMPAT_STATUS_OKAY(zmk_behavior_transparent)
+    static const char *const name =
+        DEVICE_DT_NAME(DT_COMPAT_GET_ANY_STATUS_OKAY(zmk_behavior_transparent));
+    return binding->behavior_dev && strcmp(binding->behavior_dev, name) == 0;
+#else
+    return false;
+#endif
+}
+
+/**
+ * @brief Remember to release a binding that passed its press on to a lower layer.
+ */
+static void add_passed_binding(uint8_t source, const struct zmk_behavior_binding *binding,
+                               zmk_keymap_layer_id_t layer_id, uint32_t position,
+                               int64_t timestamp) {
+    // Nothing to release, and by far the most common
+    if (!binding->behavior_dev || is_plain_transparent(binding)) {
+        return;
+    }
+
+    if (passed_bindings_count == ARRAY_SIZE(passed_bindings)) {
+        LOG_WRN("Too many held bindings passed their press on, release this one now");
+        zmk_keymap_apply_position_state(source, binding, layer_id, position, false, timestamp);
+        return;
+    }
+
+    passed_bindings[passed_bindings_count++] = (struct passed_binding){
+        .binding = *binding,
+        .position = position,
+        .layer_id = layer_id,
+    };
+}
+
+static size_t count_passed_bindings(uint32_t position) {
+    size_t count = 0;
+    for (int i = 0; i < passed_bindings_count; i++) {
+        count += passed_bindings[i].position == position ? 1 : 0;
+    }
+
+    return count;
+}
+
+static struct passed_binding take_first_passed_binding(uint32_t position) {
+    int i = 0;
+    while (i < passed_bindings_count - 1 && passed_bindings[i].position != position) {
+        i++;
+    }
+
+    struct passed_binding passed = passed_bindings[i];
+    passed_bindings_count--;
+    memmove(&passed_bindings[i], &passed_bindings[i + 1],
+            (passed_bindings_count - i) * sizeof(passed_bindings[0]));
+
+    return passed;
+}
+
+static bool is_position_held(uint32_t position) {
+    return pressed_bindings[position].valid || count_passed_bindings(position) > 0;
+}
+
 static int release_position(uint8_t source, uint32_t position, int64_t timestamp) {
-    if (!pressed_bindings[position].valid) {
+    // Clear the entry first, since the behaviors may raise events
+    bool was_pressed = pressed_bindings[position].valid;
+    struct zmk_behavior_binding binding = pressed_bindings[position].binding;
+    zmk_keymap_layer_id_t layer_id = pressed_bindings[position].layer_id;
+    pressed_bindings[position].valid = false;
+
+    // Release from the highest layer down, in the order of the press
+    for (size_t left = count_passed_bindings(position);
+         left > 0 && count_passed_bindings(position) > 0; left--) {
+        struct passed_binding passed = take_first_passed_binding(position);
+        zmk_keymap_apply_position_state(source, &passed.binding, passed.layer_id, position, false,
+                                        timestamp);
+    }
+
+    if (!was_pressed) {
         return -ENOTSUP;
     }
 
-    // Clear the entry first, since the behavior may raise events
-    struct zmk_behavior_binding binding = pressed_bindings[position].binding;
-    pressed_bindings[position].valid = false;
-
-    int ret = zmk_keymap_apply_position_state(source, &binding, pressed_bindings[position].layer_id,
-                                              position, false, timestamp);
+    int ret =
+        zmk_keymap_apply_position_state(source, &binding, layer_id, position, false, timestamp);
 
     return ret > 0 ? -ENOTSUP : ret;
 }
@@ -1057,6 +1156,8 @@ static int press_position(uint8_t source, uint32_t position, int64_t timestamp) 
         if (ret > 0) {
             LOG_DBG("behavior processing to continue to next layer");
             pressed_bindings[position].valid = false;
+            add_passed_binding(source, &pressed_bindings[position].binding, layer_id, position,
+                               timestamp);
             continue;
         }
 
@@ -1080,7 +1181,7 @@ int zmk_keymap_position_state_changed(uint8_t source, uint32_t position, bool pr
         return release_position(source, position, timestamp);
     }
 
-    if (pressed_bindings[position].valid) {
+    if (is_position_held(position)) {
         LOG_WRN("Position %d is pressed twice, release it first", position);
         release_position(source, position, timestamp);
     }
