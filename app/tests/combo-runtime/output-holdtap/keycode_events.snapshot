@@ -1,0 +1,13 @@
+zss: format
+zss: apply took 0 us
+zss: boot state 0, interrupted 0, unreadable 0, saves 0
+boot 0 usb reply ab0a070801aa06021800ad
+boot 0 usb reply ab12042a020801ad
+pressed: usage_page 0x07 keycode 0x1B implicit_mods 0x00 explicit_mods 0x00
+released: usage_page 0x07 keycode 0x1B implicit_mods 0x00 explicit_mods 0x00
+pressed: usage_page 0x07 keycode 0xE1 implicit_mods 0x00 explicit_mods 0x00
+released: usage_page 0x07 keycode 0xE1 implicit_mods 0x00 explicit_mods 0x00
+boot 0 usb reply ab0a070802aa06021800ad
+pressed: usage_page 0x07 keycode 0x1B implicit_mods 0x00 explicit_mods 0x00
+released: usage_page 0x07 keycode 0x1B implicit_mods 0x00 explicit_mods 0x00
+boot 0 exit

@@ -35,6 +35,7 @@ enum test_command {
     COMMAND_put_intent,
     COMMAND_fill_store,
     COMMAND_set_raw_binding,
+    COMMAND_set_raw_combo_output,
     COMMAND_put_legacy_settings,
     COMMAND_erase_stock_settings,
     COMMAND_erase_store,

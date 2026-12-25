@@ -7,6 +7,9 @@
 /*
  * Two rows of four keys for the tests of the combos. Positions 0 to 4 type A to E, 5 and 6 toggle
  * the layers 1 and 2, and 7 unlocks Studio.
+ *
+ * The mock scanner sends its first key 14 ms after the boot, 10 ms of which are the delay of the
+ * first event. The comments in the tests give the time of each key since the boot.
  */
 
 #define STUDIO_TEST_KEYS 8

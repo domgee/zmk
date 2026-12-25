@@ -1,0 +1,45 @@
+#include "../combo_keymap.dtsi"
+
+/*
+* The output of a combo is still held by A when its slot gets the keys B and C. B and C are typed
+ * while the old output is held, since both presses would share one virtual key position. After the
+ * release the new keys fire.
+ */
+
+&kscan {
+    events = <
+        /* 14 ms */ ZMK_MOCK_PRESS(1,3,10)
+        /* 24 ms */ ZMK_MOCK_RELEASE(1,3,90)
+        /* 114 ms */ ZMK_MOCK_PRESS(0,0,5)
+        /* 119 ms */ ZMK_MOCK_PRESS(0,1,5)
+        /* 124 ms */ ZMK_MOCK_RELEASE(0,1,40)
+        /* 164 ms */ ZMK_MOCK_PRESS(0,1,5)
+        /* 169 ms */ ZMK_MOCK_PRESS(0,2,45)
+        /* 214 ms */ ZMK_MOCK_RELEASE(0,1,5)
+        /* 219 ms */ ZMK_MOCK_RELEASE(0,2,45)
+        /* 264 ms */ ZMK_MOCK_RELEASE(0,0,50)
+        /* 314 ms */ ZMK_MOCK_PRESS(0,1,5)
+        /* 319 ms */ ZMK_MOCK_PRESS(0,2,20)
+        /* 339 ms */ ZMK_MOCK_RELEASE(0,1,5)
+        /* 344 ms */ ZMK_MOCK_RELEASE(0,2,10)
+    >;
+};
+
+&studio_test {
+    /* request_id: 1 settings { write_slot { feature: FEATURE_COMBOS slot: 0 combo { key_positions: [0, 1] binding { behavior_id: 50397 param1: 458779 } layer_mask: 1 window_ms: 30 release_on_last_key: true enabled: true } } } */
+    request_64 {
+        at-ms = <64>;
+        frame = [ab 08 01 aa 06 1c 1a 1a 08 02 1a 16 0a 02 00 01 12 08 08 ba 93 06 10 9b 80 1c 18 01 20 1e 30 01 38 01 ad];
+    };
+
+    /* request_id: 2 settings { write_slot { feature: FEATURE_COMBOS slot: 0 combo { key_positions: [1, 2] binding { behavior_id: 50397 param1: 458781 } layer_mask: 1 window_ms: 30 release_on_last_key: true enabled: true } } } */
+    request_134 {
+        at-ms = <134>;
+        frame = [ab 08 02 aa 06 1c 1a 1a 08 02 1a 16 0a 02 01 02 12 08 08 ba 93 06 10 9d 80 1c 18 01 20 1e 30 01 38 01 ad];
+    };
+
+    exit_514 {
+        at-ms = <514>;
+        command = "exit";
+    };
+};

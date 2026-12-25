@@ -1,0 +1,27 @@
+zss: format
+zss: apply took 0 us
+zss: boot state 0, interrupted 0, unreadable 0, saves 0
+pressed: usage_page 0x07 keycode 0x08 implicit_mods 0x00 explicit_mods 0x00
+released: usage_page 0x07 keycode 0x08 implicit_mods 0x00 explicit_mods 0x00
+boot 0 usb reply ab0a06080112021001ad
+boot 0 usb reply ab120412020801ad
+boot 0 usb reply ab0a070802aa06021800ad
+boot 0 usb reply ab12042a020801ad
+boot 0 usb reply ab0a0808032a0422020801ad
+boot 0 usb reply ab12042a020800ad
+boot 0 usb reply ab0a0808042a0452020a00ad
+boot 0 usb reply ab12042a020801ad
+boot 0 usb reply ab0a070805aa06021800ad
+boot 0 usb reply ab0a070806aa06021800ad
+boot 0 usb reply ab0a0808072a0422020801ad
+boot 0 usb reply ab12042a020800ad
+boot 0 usb reply ab0a070808aa06022000ad
+boot 0 usb reply ab12042a020801ad
+boot 0 usb reply ab0a410809aa063c123a121412120a020001120808ba9306109b801c201e38011222081f121e0a06000102030405120808ba9306109b801c180720f40328e807
+boot 0 usb more 30013801ad
+boot 0 usb reply ab0a2b080aaa062612241222081f121e0a06000102030405120808ba9306109b801c180720f40328e80730013801ad
+pressed: usage_page 0x07 keycode 0x04 implicit_mods 0x00 explicit_mods 0x00
+pressed: usage_page 0x07 keycode 0x05 implicit_mods 0x00 explicit_mods 0x00
+released: usage_page 0x07 keycode 0x04 implicit_mods 0x00 explicit_mods 0x00
+released: usage_page 0x07 keycode 0x05 implicit_mods 0x00 explicit_mods 0x00
+boot 0 exit

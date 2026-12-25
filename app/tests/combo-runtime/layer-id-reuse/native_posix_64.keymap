@@ -1,0 +1,100 @@
+#include "../combo_keymap.dtsi"
+
+/*
+* A combo is on the layers 0 and 2. Removing and restoring layer 2 keeps its bit. Removing it and
+ * adding a layer, which gets the id 2, clears the bit and makes the combo unsaved. The cleared mask
+ * is what the next boot loads.
+ */
+
+&kscan {
+    events = <
+        /* 14 ms */ ZMK_MOCK_PRESS(1,3,10)
+        /* 24 ms */ ZMK_MOCK_RELEASE(1,3,10)
+    >;
+};
+
+&studio_test {
+    /* request_id: 1 settings { write_slot { feature: FEATURE_COMBOS slot: 0 combo { key_positions: [0, 1] binding { behavior_id: 50397 param1: 458779 } layer_mask: 5 window_ms: 30 enabled: true } } } */
+    request_64 {
+        at-ms = <64>;
+        frame = [ab 08 01 aa 06 1a 1a 18 08 02 1a 14 0a 02 00 01 12 08 08 ba 93 06 10 9b 80 1c 18 05 20 1e 38 01 ad];
+    };
+
+    /* request_id: 2 keymap { remove_layer { layer_index: 2 } } */
+    request_74 {
+        at-ms = <74>;
+        frame = [ab 08 02 2a 04 52 02 08 02 ad];
+    };
+
+    /* request_id: 3 settings { read_slots { feature: FEATURE_COMBOS count: 32 } } */
+    request_84 {
+        at-ms = <84>;
+        frame = [ab 08 03 aa 06 06 12 04 08 02 18 20 ad];
+    };
+
+    /* request_id: 4 keymap { restore_layer { layer_id: 2 at_index: 2 } } */
+    request_94 {
+        at-ms = <94>;
+        frame = [ab 08 04 2a 06 5a 04 08 02 10 02 ad];
+    };
+
+    /* request_id: 5 settings { read_slots { feature: FEATURE_COMBOS count: 32 } } */
+    request_104 {
+        at-ms = <104>;
+        frame = [ab 08 05 aa 06 06 12 04 08 02 18 20 ad];
+    };
+
+    /* request_id: 6 keymap { save_changes: true } */
+    request_114 {
+        at-ms = <114>;
+        frame = [ab 08 06 2a 02 20 01 ad];
+    };
+
+    /* request_id: 7 keymap { remove_layer { layer_index: 2 } } */
+    request_124 {
+        at-ms = <124>;
+        frame = [ab 08 07 2a 04 52 02 08 02 ad];
+    };
+
+    /* request_id: 8 keymap { save_changes: true } */
+    request_129 {
+        at-ms = <129>;
+        frame = [ab 08 08 2a 02 20 01 ad];
+    };
+
+    /* request_id: 9 keymap { add_layer {} } */
+    request_134 {
+        at-ms = <134>;
+        frame = [ab 08 09 2a 02 4a 00 ad];
+    };
+
+    /* request_id: 10 settings { read_slots { feature: FEATURE_COMBOS count: 32 } } */
+    request_144 {
+        at-ms = <144>;
+        frame = [ab 08 0a aa 06 06 12 04 08 02 18 20 ad];
+    };
+
+    /* request_id: 11 keymap { save_changes: true } */
+    request_154 {
+        at-ms = <154>;
+        frame = [ab 08 0b 2a 02 20 01 ad];
+    };
+
+    /* request_id: 12 settings { read_slots { feature: FEATURE_COMBOS count: 32 } } */
+    request_64_1 {
+        at-ms = <64>;
+        boot = <1>;
+        frame = [ab 08 0c aa 06 06 12 04 08 02 18 20 ad];
+    };
+
+    exit_314 {
+        at-ms = <314>;
+        command = "exit";
+    };
+
+    exit_314_1 {
+        at-ms = <314>;
+        boot = <1>;
+        command = "exit";
+    };
+};

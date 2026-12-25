@@ -1,0 +1,45 @@
+#include "../combo_keymap.dtsi"
+
+/*
+* A and B wait for the combo ABC when the combo BC gets the keys CD. Settling A leaves B waiting
+ * again, so the change waits until B is typed too. C then waits for the new combo and is typed
+ * alone. A combo that changed under waiting keys would fire for B and C.
+ */
+
+&kscan {
+    events = <
+        /* 14 ms */ ZMK_MOCK_PRESS(1,3,10)
+        /* 24 ms */ ZMK_MOCK_RELEASE(1,3,90)
+        /* 114 ms */ ZMK_MOCK_PRESS(0,0,5)
+        /* 119 ms */ ZMK_MOCK_PRESS(0,1,10)
+        /* 129 ms */ ZMK_MOCK_PRESS(0,2,85)
+        /* 214 ms */ ZMK_MOCK_RELEASE(0,0,5)
+        /* 219 ms */ ZMK_MOCK_RELEASE(0,1,5)
+        /* 224 ms */ ZMK_MOCK_RELEASE(0,2,10)
+    >;
+};
+
+&studio_test {
+    /* request_id: 1 settings { write_slot { feature: FEATURE_COMBOS slot: 0 combo { key_positions: [0, 1, 2] binding { behavior_id: 50397 param1: 458779 } layer_mask: 1 window_ms: 30 enabled: true } } } */
+    request_64 {
+        at-ms = <64>;
+        frame = [ab 08 01 aa 06 1b 1a 19 08 02 1a 15 0a 03 00 01 02 12 08 08 ba 93 06 10 9b 80 1c 18 01 20 1e 38 01 ad];
+    };
+
+    /* request_id: 2 settings { write_slot { feature: FEATURE_COMBOS slot: 1 combo { key_positions: [1, 2] binding { behavior_id: 50397 param1: 458780 } layer_mask: 1 window_ms: 30 enabled: true } } } */
+    request_74 {
+        at-ms = <74>;
+        frame = [ab 08 02 aa 06 1c 1a 1a 08 02 10 01 1a 14 0a 02 01 02 12 08 08 ba 93 06 10 9c 80 1c 18 01 20 1e 38 01 ad];
+    };
+
+    /* request_id: 3 settings { write_slot { feature: FEATURE_COMBOS slot: 1 combo { key_positions: [2, 3] binding { behavior_id: 50397 param1: 458781 } layer_mask: 1 window_ms: 30 enabled: true } } } */
+    request_124 {
+        at-ms = <124>;
+        frame = [ab 08 03 aa 06 1c 1a 1a 08 02 10 01 1a 14 0a 02 02 03 12 08 08 ba 93 06 10 9d 80 1c 18 01 20 1e 38 01 ad];
+    };
+
+    exit_414 {
+        at-ms = <414>;
+        command = "exit";
+    };
+};

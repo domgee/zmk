@@ -3,6 +3,9 @@
 /*
  * The add takes the spare id 3, so an undo still finds layer 1 as it was. The adds at the end take id 3 and
  * then id 1, which starts as in the keymap file. After that every id is in use.
+ *
+ * A combo is on layer 1. It keeps the layer through the undo, and loses it when a new layer gets
+ * the id 1.
  */
 
 / {
@@ -33,6 +36,12 @@
         frame = [ab 08 02 2a 09 62 07 08 01 12 03 4e 61 76 ad];
     };
 
+    /* request_id: 11 settings { write_slot { feature: FEATURE_COMBOS slot: 0 combo { key_positions: [0, 1] binding { behavior_id: 50397 param1: 458779 } layer_mask: 2 window_ms: 30 enabled: true } } } */
+    request_215 {
+        at-ms = <215>;
+        frame = [ab 08 0b aa 06 1a 1a 18 08 02 1a 14 0a 02 00 01 12 08 08 ba 93 06 10 9b 80 1c 18 02 20 1e 38 01 ad];
+    };
+
     /* request_id: 3 keymap { remove_layer { layer_index: 1 } } */
     request_220 {
         at-ms = <220>;
@@ -57,6 +66,12 @@
         frame = [ab 08 06 2a 06 5a 04 08 01 10 01 ad];
     };
 
+    /* request_id: 12 settings { read_slots { feature: FEATURE_COMBOS count: 32 } } */
+    request_255 {
+        at-ms = <255>;
+        frame = [ab 08 0c aa 06 06 12 04 08 02 18 20 ad];
+    };
+
     /* request_id: 7 keymap { remove_layer { layer_index: 1 } } */
     request_260 {
         at-ms = <260>;
@@ -79,6 +94,12 @@
     request_290 {
         at-ms = <290>;
         frame = [ab 08 0a 2a 02 4a 00 ad];
+    };
+
+    /* request_id: 13 settings { read_slots { feature: FEATURE_COMBOS count: 32 } } */
+    request_295 {
+        at-ms = <295>;
+        frame = [ab 08 0d aa 06 06 12 04 08 02 18 20 ad];
     };
 
     exit_300 {

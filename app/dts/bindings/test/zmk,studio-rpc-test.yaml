@@ -94,6 +94,7 @@ child-binding:
         put-intent <sequence>: write the record of a save that was cut off.
         fill-store <n>: leave at most n bytes free.
         set-raw-binding <layer position id param1 param2>: set a binding without any check.
+        set-raw-combo-output <slot id param1 param2>: give a combo an output without any check.
         put-legacy-settings: write keymap entries as firmware without the partition does.
         erase-stock-settings: clear the stock settings, as a factory reset does.
         erase-store: erase the partition.
@@ -127,6 +128,7 @@ child-binding:
         - put-intent
         - fill-store
         - set-raw-binding
+        - set-raw-combo-output
         - put-legacy-settings
         - erase-stock-settings
         - erase-store

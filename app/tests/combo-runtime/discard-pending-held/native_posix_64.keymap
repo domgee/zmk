@@ -1,0 +1,69 @@
+#include "../combo_keymap.dtsi"
+
+/*
+* One combo is held with an unsaved output and the keys of another wait for a longer combo when
+ * the changes are discarded. The waiting combo fires first, and both outputs are released as they
+ * were pressed. The next press uses the saved output.
+ */
+
+&kscan {
+    events = <
+        /* 14 ms */ ZMK_MOCK_PRESS(1,3,10)
+        /* 24 ms */ ZMK_MOCK_RELEASE(1,3,190)
+        /* 214 ms */ ZMK_MOCK_PRESS(0,0,5)
+        /* 219 ms */ ZMK_MOCK_PRESS(0,1,15)
+        /* 234 ms */ ZMK_MOCK_PRESS(0,2,5)
+        /* 239 ms */ ZMK_MOCK_PRESS(0,3,35)
+        /* 274 ms */ ZMK_MOCK_RELEASE(0,0,5)
+        /* 279 ms */ ZMK_MOCK_RELEASE(0,1,5)
+        /* 284 ms */ ZMK_MOCK_RELEASE(0,2,5)
+        /* 289 ms */ ZMK_MOCK_RELEASE(0,3,125)
+        /* 414 ms */ ZMK_MOCK_PRESS(0,0,5)
+        /* 419 ms */ ZMK_MOCK_PRESS(0,1,20)
+        /* 439 ms */ ZMK_MOCK_RELEASE(0,0,5)
+        /* 444 ms */ ZMK_MOCK_RELEASE(0,1,10)
+    >;
+};
+
+&studio_test {
+    /* request_id: 1 settings { write_slot { feature: FEATURE_COMBOS slot: 0 combo { key_positions: [0, 1] binding { behavior_id: 50397 param1: 458779 } layer_mask: 1 window_ms: 30 release_on_last_key: true enabled: true } } } */
+    request_64 {
+        at-ms = <64>;
+        frame = [ab 08 01 aa 06 1c 1a 1a 08 02 1a 16 0a 02 00 01 12 08 08 ba 93 06 10 9b 80 1c 18 01 20 1e 30 01 38 01 ad];
+    };
+
+    /* request_id: 2 settings { write_slot { feature: FEATURE_COMBOS slot: 1 combo { key_positions: [2, 3] binding { behavior_id: 50397 param1: 458780 } layer_mask: 1 window_ms: 30 enabled: true } } } */
+    request_74 {
+        at-ms = <74>;
+        frame = [ab 08 02 aa 06 1c 1a 1a 08 02 10 01 1a 14 0a 02 02 03 12 08 08 ba 93 06 10 9c 80 1c 18 01 20 1e 38 01 ad];
+    };
+
+    /* request_id: 3 settings { write_slot { feature: FEATURE_COMBOS slot: 2 combo { key_positions: [2, 3, 4] binding { behavior_id: 50397 param1: 458781 } layer_mask: 1 window_ms: 30 enabled: true } } } */
+    request_84 {
+        at-ms = <84>;
+        frame = [ab 08 03 aa 06 1d 1a 1b 08 02 10 02 1a 15 0a 03 02 03 04 12 08 08 ba 93 06 10 9d 80 1c 18 01 20 1e 38 01 ad];
+    };
+
+    /* request_id: 4 keymap { save_changes: true } */
+    request_94 {
+        at-ms = <94>;
+        frame = [ab 08 04 2a 02 20 01 ad];
+    };
+
+    /* request_id: 5 settings { write_slot { feature: FEATURE_COMBOS slot: 0 combo { key_positions: [0, 1] binding { behavior_id: 50397 param1: 458782 } layer_mask: 1 window_ms: 30 release_on_last_key: true enabled: true } } } */
+    request_104 {
+        at-ms = <104>;
+        frame = [ab 08 05 aa 06 1c 1a 1a 08 02 1a 16 0a 02 00 01 12 08 08 ba 93 06 10 9e 80 1c 18 01 20 1e 30 01 38 01 ad];
+    };
+
+    /* request_id: 6 keymap { discard_changes: true } */
+    request_244 {
+        at-ms = <244>;
+        frame = [ab 08 06 2a 02 28 01 ad];
+    };
+
+    exit_614 {
+        at-ms = <614>;
+        command = "exit";
+    };
+};

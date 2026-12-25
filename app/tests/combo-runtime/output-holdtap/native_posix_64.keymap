@@ -1,0 +1,47 @@
+/* Build the behaviors that no key of the keymap file uses */
+#define ZMK_BEHAVIORS_KEEP_ALL
+
+#include "../combo_keymap.dtsi"
+
+/*
+* The output is a hold-tap. A short press gives its tap and a long one its hold. A press that is
+ * not decided yet when the combo changes still ends as the tap of the old output.
+ */
+
+&kscan {
+    events = <
+        /* 14 ms */ ZMK_MOCK_PRESS(1,3,10)
+        /* 24 ms */ ZMK_MOCK_RELEASE(1,3,90)
+        /* 114 ms */ ZMK_MOCK_PRESS(0,0,5)
+        /* 119 ms */ ZMK_MOCK_PRESS(0,1,30)
+        /* 149 ms */ ZMK_MOCK_RELEASE(0,0,5)
+        /* 154 ms */ ZMK_MOCK_RELEASE(0,1,60)
+        /* 214 ms */ ZMK_MOCK_PRESS(0,0,5)
+        /* 219 ms */ ZMK_MOCK_PRESS(0,1,300)
+        /* 519 ms */ ZMK_MOCK_RELEASE(0,0,5)
+        /* 524 ms */ ZMK_MOCK_RELEASE(0,1,90)
+        /* 614 ms */ ZMK_MOCK_PRESS(0,0,5)
+        /* 619 ms */ ZMK_MOCK_PRESS(0,1,100)
+        /* 719 ms */ ZMK_MOCK_RELEASE(0,0,5)
+        /* 724 ms */ ZMK_MOCK_RELEASE(0,1,10)
+    >;
+};
+
+&studio_test {
+    /* request_id: 1 settings { write_slot { feature: FEATURE_COMBOS slot: 0 combo { key_positions: [0, 1] binding { behavior_id: 11173 param1: 458977 param2: 458779 } layer_mask: 1 window_ms: 30 enabled: true } } } */
+    request_64 {
+        at-ms = <64>;
+        frame = [ab 08 01 aa 06 1e 1a 1c 08 02 1a 18 0a 02 00 01 12 0c 08 ca ae 01 10 e1 81 1c 18 9b 80 1c 18 01 20 1e 38 01 ad];
+    };
+
+    /* request_id: 2 settings { write_slot { feature: FEATURE_COMBOS slot: 0 combo { key_positions: [0, 1] binding { behavior_id: 50397 param1: 458781 } layer_mask: 1 window_ms: 30 enabled: true } } } */
+    request_664 {
+        at-ms = <664>;
+        frame = [ab 08 02 aa 06 1a 1a 18 08 02 1a 14 0a 02 00 01 12 08 08 ba 93 06 10 9d 80 1c 18 01 20 1e 38 01 ad];
+    };
+
+    exit_914 {
+        at-ms = <914>;
+        command = "exit";
+    };
+};

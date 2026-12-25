@@ -17,6 +17,10 @@
 #include <zmk/behavior.h>
 #include <zmk/keymap.h>
 
+#if IS_ENABLED(CONFIG_ZMK_COMBO_RUNTIME)
+#include <zmk/combo_runtime.h>
+#endif
+
 #include "../studio/test_commands.h"
 #include "store_priv.h"
 
@@ -278,6 +282,15 @@ struct binding_args {
     uint8_t position;
     struct zmk_behavior_binding binding;
 };
+
+#if IS_ENABLED(CONFIG_ZMK_COMBO_RUNTIME)
+
+static int set_combo_output_cb(void *arg) {
+    const uint32_t *args = arg;
+    return zmk_combo_set_raw_output(args[0], args[1], args[2], args[3]);
+}
+
+#endif // IS_ENABLED(CONFIG_ZMK_COMBO_RUNTIME)
 
 static int set_binding_cb(void *arg) {
     const struct binding_args *args = arg;
@@ -578,6 +591,11 @@ static void run_command(enum test_command command, const uint32_t *args) {
         CHECK(zmk_settings_apply(set_binding_cb, &binding) == 0);
         break;
     }
+#if IS_ENABLED(CONFIG_ZMK_COMBO_RUNTIME)
+    case COMMAND_set_raw_combo_output:
+        CHECK(zmk_settings_apply(set_combo_output_cb, (void *)args) == 0);
+        break;
+#endif // IS_ENABLED(CONFIG_ZMK_COMBO_RUNTIME)
     case COMMAND_put_legacy_settings:
         put_legacy_settings();
         break;

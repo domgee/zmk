@@ -1,0 +1,48 @@
+#include "../combo_keymap.dtsi"
+
+/*
+* A combo that needs 100 ms without typing does not fire 50 ms after E, and fires 300 ms after
+ * it. A combo without the requirement fires right after E.
+ */
+
+&kscan {
+    events = <
+        /* 14 ms */ ZMK_MOCK_PRESS(1,3,10)
+        /* 24 ms */ ZMK_MOCK_RELEASE(1,3,90)
+        /* 114 ms */ ZMK_MOCK_PRESS(1,0,10)
+        /* 124 ms */ ZMK_MOCK_RELEASE(1,0,40)
+        /* 164 ms */ ZMK_MOCK_PRESS(0,0,5)
+        /* 169 ms */ ZMK_MOCK_PRESS(0,1,60)
+        /* 229 ms */ ZMK_MOCK_RELEASE(0,0,5)
+        /* 234 ms */ ZMK_MOCK_RELEASE(0,1,180)
+        /* 414 ms */ ZMK_MOCK_PRESS(0,0,5)
+        /* 419 ms */ ZMK_MOCK_PRESS(0,1,20)
+        /* 439 ms */ ZMK_MOCK_RELEASE(0,0,5)
+        /* 444 ms */ ZMK_MOCK_RELEASE(0,1,170)
+        /* 614 ms */ ZMK_MOCK_PRESS(1,0,10)
+        /* 624 ms */ ZMK_MOCK_RELEASE(1,0,10)
+        /* 634 ms */ ZMK_MOCK_PRESS(0,2,5)
+        /* 639 ms */ ZMK_MOCK_PRESS(0,3,20)
+        /* 659 ms */ ZMK_MOCK_RELEASE(0,2,5)
+        /* 664 ms */ ZMK_MOCK_RELEASE(0,3,10)
+    >;
+};
+
+&studio_test {
+    /* request_id: 1 settings { write_slot { feature: FEATURE_COMBOS slot: 0 combo { key_positions: [0, 1] binding { behavior_id: 50397 param1: 458779 } layer_mask: 1 window_ms: 30 idle_ms: 100 enabled: true } } } */
+    request_64 {
+        at-ms = <64>;
+        frame = [ab 08 01 aa 06 1c 1a 1a 08 02 1a 16 0a 02 00 01 12 08 08 ba 93 06 10 9b 80 1c 18 01 20 1e 28 64 38 01 ad];
+    };
+
+    /* request_id: 2 settings { write_slot { feature: FEATURE_COMBOS slot: 1 combo { key_positions: [2, 3] binding { behavior_id: 50397 param1: 458780 } layer_mask: 1 window_ms: 30 enabled: true } } } */
+    request_74 {
+        at-ms = <74>;
+        frame = [ab 08 02 aa 06 1c 1a 1a 08 02 10 01 1a 14 0a 02 02 03 12 08 08 ba 93 06 10 9c 80 1c 18 01 20 1e 38 01 ad];
+    };
+
+    exit_814 {
+        at-ms = <814>;
+        command = "exit";
+    };
+};

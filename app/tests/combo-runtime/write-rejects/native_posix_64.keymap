@@ -1,0 +1,156 @@
+#include "../combo_keymap.dtsi"
+
+/*
+* Each write, clear and read with one wrong value gets its status. Nothing is unsaved afterwards,
+ * no slot is in use and the keys of the refused combos are typed.
+ */
+
+&kscan {
+    events = <
+        /* 14 ms */ ZMK_MOCK_PRESS(1,3,10)
+        /* 24 ms */ ZMK_MOCK_RELEASE(1,3,490)
+        /* 514 ms */ ZMK_MOCK_PRESS(0,0,5)
+        /* 519 ms */ ZMK_MOCK_PRESS(0,1,60)
+        /* 579 ms */ ZMK_MOCK_RELEASE(0,0,5)
+        /* 584 ms */ ZMK_MOCK_RELEASE(0,1,10)
+    >;
+};
+
+&studio_test {
+    /* request_id: 1 settings { write_slot { feature: FEATURE_COMBOS slot: 32 combo { key_positions: [0, 1] binding { behavior_id: 50397 param1: 458779 } layer_mask: 1 window_ms: 30 enabled: true } } } */
+    request_64 {
+        at-ms = <64>;
+        frame = [ab 08 01 aa 06 1c 1a 1a 08 02 10 20 1a 14 0a 02 00 01 12 08 08 ba 93 06 10 9b 80 1c 18 01 20 1e 38 01 ad];
+    };
+
+    /* request_id: 2 settings { write_slot { feature: FEATURE_COMBOS slot: 0 combo { key_positions: [0] binding { behavior_id: 50397 param1: 458779 } layer_mask: 1 window_ms: 30 enabled: true } } } */
+    request_74 {
+        at-ms = <74>;
+        frame = [ab 08 02 aa 06 19 1a 17 08 02 1a 13 0a 01 00 12 08 08 ba 93 06 10 9b 80 1c 18 01 20 1e 38 01 ad];
+    };
+
+    /* request_id: 3 settings { write_slot { feature: FEATURE_COMBOS slot: 0 combo { key_positions: [0, 0] binding { behavior_id: 50397 param1: 458779 } layer_mask: 1 window_ms: 30 enabled: true } } } */
+    request_84 {
+        at-ms = <84>;
+        frame = [ab 08 03 aa 06 1a 1a 18 08 02 1a 14 0a 02 00 00 12 08 08 ba 93 06 10 9b 80 1c 18 01 20 1e 38 01 ad];
+    };
+
+    /* request_id: 4 settings { write_slot { feature: FEATURE_COMBOS slot: 0 combo { key_positions: [0, 8] binding { behavior_id: 50397 param1: 458779 } layer_mask: 1 window_ms: 30 enabled: true } } } */
+    request_94 {
+        at-ms = <94>;
+        frame = [ab 08 04 aa 06 1a 1a 18 08 02 1a 14 0a 02 00 08 12 08 08 ba 93 06 10 9b 80 1c 18 01 20 1e 38 01 ad];
+    };
+
+    /* request_id: 5 settings { write_slot { feature: FEATURE_COMBOS slot: 0 combo { key_positions: [0, 1] binding { behavior_id: 70000 param1: 458779 } layer_mask: 1 window_ms: 30 enabled: true } } } */
+    request_104 {
+        at-ms = <104>;
+        frame = [ab 08 05 aa 06 1a 1a 18 08 02 1a 14 0a 02 00 01 12 08 08 e0 c5 08 10 9b 80 1c 18 01 20 1e 38 01 ad];
+    };
+
+    /* request_id: 6 settings { write_slot { feature: FEATURE_COMBOS slot: 0 combo { key_positions: [0, 1] binding { behavior_id: -1 param1: 458779 } layer_mask: 1 window_ms: 30 enabled: true } } } */
+    request_114 {
+        at-ms = <114>;
+        frame = [ab 08 06 aa 06 18 1a 16 08 02 1a 12 0a 02 00 01 12 06 08 01 10 9b 80 1c 18 01 20 1e 38 01 ad];
+    };
+
+    /* request_id: 7 settings { write_slot { feature: FEATURE_COMBOS slot: 0 combo { key_positions: [0, 1] binding { behavior_id: 12345 param1: 458779 } layer_mask: 1 window_ms: 30 enabled: true } } } */
+    request_124 {
+        at-ms = <124>;
+        frame = [ab 08 07 aa 06 1a 1a 18 08 02 1a 14 0a 02 00 01 12 08 08 f2 c0 01 10 9b 80 1c 18 01 20 1e 38 01 ad];
+    };
+
+    /* request_id: 8 settings { write_slot { feature: FEATURE_COMBOS slot: 0 combo { key_positions: [0, 1] binding { behavior_id: 54567 param1: 9 } layer_mask: 1 window_ms: 30 enabled: true } } } */
+    request_134 {
+        at-ms = <134>;
+        frame = [ab 08 08 aa 06 18 1a 16 08 02 1a 12 0a 02 00 01 12 06 08 ce d4 06 10 09 18 01 20 1e 38 01 ad];
+    };
+
+    /* request_id: 9 settings { write_slot { feature: FEATURE_COMBOS slot: 0 combo { key_positions: [0, 1] binding { behavior_id: 50397 param1: 458779 } layer_mask: 8 window_ms: 30 enabled: true } } } */
+    request_144 {
+        at-ms = <144>;
+        frame = [ab 08 09 aa 06 1a 1a 18 08 02 1a 14 0a 02 00 01 12 08 08 ba 93 06 10 9b 80 1c 18 08 20 1e 38 01 ad];
+    };
+
+    /* request_id: 10 settings { write_slot { feature: FEATURE_COMBOS slot: 0 combo { key_positions: [0, 1] binding { behavior_id: 50397 param1: 458779 } layer_mask: 1 window_ms: 0 enabled: true } } } */
+    request_154 {
+        at-ms = <154>;
+        frame = [ab 08 0a aa 06 18 1a 16 08 02 1a 12 0a 02 00 01 12 08 08 ba 93 06 10 9b 80 1c 18 01 38 01 ad];
+    };
+
+    /* request_id: 11 settings { write_slot { feature: FEATURE_COMBOS slot: 0 combo { key_positions: [0, 1] binding { behavior_id: 50397 param1: 458779 } layer_mask: 1 window_ms: 501 enabled: true } } } */
+    request_164 {
+        at-ms = <164>;
+        frame = [ab 08 0b aa 06 1b 1a 19 08 02 1a 15 0a 02 00 01 12 08 08 ba 93 06 10 9b 80 1c 18 01 20 f5 03 38 01 ad];
+    };
+
+    /* request_id: 12 settings { write_slot { feature: FEATURE_COMBOS slot: 0 combo { key_positions: [0, 1] binding { behavior_id: 50397 param1: 458779 } layer_mask: 1 window_ms: 30 idle_ms: 1001 enabled: true } } } */
+    request_174 {
+        at-ms = <174>;
+        frame = [ab 08 0c aa 06 1d 1a 1b 08 02 1a 17 0a 02 00 01 12 08 08 ba 93 06 10 9b 80 1c 18 01 20 1e 28 e9 07 38 01 ad];
+    };
+
+    /* request_id: 13 settings { write_slot { feature: FEATURE_KEYMAP slot: 0 combo { key_positions: [0, 1] binding { behavior_id: 50397 param1: 458779 } layer_mask: 1 window_ms: 30 enabled: true } } } */
+    request_184 {
+        at-ms = <184>;
+        frame = [ab 08 0d aa 06 1a 1a 18 08 01 1a 14 0a 02 00 01 12 08 08 ba 93 06 10 9b 80 1c 18 01 20 1e 38 01 ad];
+    };
+
+    /* request_id: 14 settings { write_slot { feature: FEATURE_COMBOS slot: 0 } } */
+    request_194 {
+        at-ms = <194>;
+        frame = [ab 08 0e aa 06 04 1a 02 08 02 ad];
+    };
+
+    /* request_id: 15 settings { clear_slot { feature: FEATURE_COMBOS slot: 32 } } */
+    request_204 {
+        at-ms = <204>;
+        frame = [ab 08 0f aa 06 06 22 04 08 02 10 20 ad];
+    };
+
+    /* request_id: 16 settings { clear_slot { feature: FEATURE_KEYMAP slot: 0 } } */
+    request_214 {
+        at-ms = <214>;
+        frame = [ab 08 10 aa 06 04 22 02 08 01 ad];
+    };
+
+    /* request_id: 17 settings { read_slots { feature: FEATURE_KEYMAP count: 32 } } */
+    request_224 {
+        at-ms = <224>;
+        frame = [ab 08 11 aa 06 06 12 04 08 01 18 20 ad];
+    };
+
+    /* request_id: 18 settings { read_slots { feature: FEATURE_COMBOS count: 33 } } */
+    request_234 {
+        at-ms = <234>;
+        frame = [ab 08 12 aa 06 06 12 04 08 02 18 21 ad];
+    };
+
+    /* request_id: 19 settings { read_slots { feature: FEATURE_COMBOS start: 33 } } */
+    request_244 {
+        at-ms = <244>;
+        frame = [ab 08 13 aa 06 06 12 04 08 02 10 21 ad];
+    };
+
+    /* request_id: 20 settings { clear_slot { feature: FEATURE_COMBOS slot: 5 } } */
+    request_254 {
+        at-ms = <254>;
+        frame = [ab 08 14 aa 06 06 22 04 08 02 10 05 ad];
+    };
+
+    /* request_id: 21 settings { read_slots { feature: FEATURE_COMBOS count: 32 } } */
+    request_264 {
+        at-ms = <264>;
+        frame = [ab 08 15 aa 06 06 12 04 08 02 18 20 ad];
+    };
+
+    /* request_id: 22 keymap { check_unsaved_changes: true } */
+    request_274 {
+        at-ms = <274>;
+        frame = [ab 08 16 2a 02 18 01 ad];
+    };
+
+    exit_714 {
+        at-ms = <714>;
+        command = "exit";
+    };
+};
