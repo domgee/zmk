@@ -168,6 +168,19 @@ static void send_split_key(uint8_t position, bool pressed) {
     uart_emul_put_rx_data(split_uart, (uint8_t *)&message, sizeof(message));
 }
 
+static bool is_intact(const uint8_t *data, size_t len) {
+    const struct msg_prefix *prefix = (const struct msg_prefix *)data;
+    if (len < MSG_EXTRA_SIZE || prefix->payload_size > sizeof(struct command_payload) ||
+        len < MSG_EXTRA_SIZE + prefix->payload_size) {
+        return false;
+    }
+
+    size_t size = sizeof(*prefix) + prefix->payload_size;
+    const struct msg_postfix *postfix = (const struct msg_postfix *)&data[size];
+
+    return crc32_ieee(data, size) == postfix->crc;
+}
+
 static void log_split(void) {
     static uint8_t sent[DT_PROP(DT_PHANDLE(SPLIT_NODE, device), tx_fifo_size)];
     size_t len = uart_emul_get_tx_data(split_uart, sent, sizeof(sent));
@@ -181,6 +194,12 @@ static void log_split(void) {
                    sizeof(envelope.prefix.magic_prefix)) != 0) {
             LOG_INF("studio_test: boot %d split sent an unknown byte 0x%02x", boot, sent[pos]);
             pos++;
+            continue;
+        }
+
+        if (!is_intact(&sent[pos], len - pos)) {
+            LOG_INF("studio_test: boot %d split sent a damaged command", boot);
+            pos += sizeof(envelope.prefix);
             continue;
         }
 

@@ -321,6 +321,8 @@ static void detect_pin_irq_callback_handler(const struct device *port, struct gp
 
 #endif
 
+static bool is_enabled;
+
 // One bit for each position the peripheral holds. Only the system work queue uses it.
 static uint8_t held_positions[(UINT8_MAX + 1) / 8];
 
@@ -427,6 +429,8 @@ static int split_central_wired_get_available_source_ids(uint8_t *sources) {
 }
 
 static int split_central_wired_set_enabled(bool enabled) {
+    is_enabled = enabled;
+
     if (enabled) {
         // Forget what was received but ignored while another transport was in use
         memset(held_positions, 0, sizeof(held_positions));
@@ -498,8 +502,9 @@ ZMK_SPLIT_TRANSPORT_CENTRAL_REGISTER(wired_central, &central_api, CONFIG_ZMK_SPL
 static void notify_transport_status(void) {
     struct zmk_split_transport_status status = split_central_wired_get_status();
 
-    // Do it here too, since this transport stays in use when there is no other
-    if (status.connections == ZMK_SPLIT_TRANSPORT_CONNECTIONS_STATUS_DISCONNECTED) {
+    // Do it here too, since this transport stays in use when there is no other. Leave the keys and
+    // buttons alone while another one is in use.
+    if (is_enabled && status.connections == ZMK_SPLIT_TRANSPORT_CONNECTIONS_STATUS_DISCONNECTED) {
         handle_peripheral_gone();
     }
 
