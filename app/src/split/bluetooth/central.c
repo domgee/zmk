@@ -1259,12 +1259,20 @@ static struct zmk_split_transport_status split_central_bt_get_status() {
     };
 }
 
+static bool split_central_bt_can_invoke_behavior(uint8_t source) {
+    // The handle is found a while after the connection, and commands are dropped until then
+    return source < ARRAY_SIZE(peripherals) &&
+           peripherals[source].state == PERIPHERAL_SLOT_STATE_CONNECTED &&
+           peripherals[source].run_behavior_handle != 0;
+}
+
 static const struct zmk_split_transport_central_api central_api = {
     .send_command = split_central_bt_send_command,
     .get_available_source_ids = split_central_bt_get_available_source_ids,
     .set_enabled = split_central_bt_set_enabled,
     .set_status_callback = split_central_bt_set_status_callback,
     .get_status = split_central_bt_get_status,
+    .can_invoke_behavior = split_central_bt_can_invoke_behavior,
 };
 
 ZMK_SPLIT_TRANSPORT_CENTRAL_REGISTER(bt_central, &central_api, CONFIG_ZMK_SPLIT_BLE_PRIORITY);

@@ -122,6 +122,10 @@ bool zmk_split_central_peripheral_connected(uint8_t source) {
         return false;
     }
 
+    if (transport->api->can_invoke_behavior && !transport->api->can_invoke_behavior(source)) {
+        return false;
+    }
+
     uint8_t source_ids[ZMK_SPLIT_CENTRAL_PERIPHERAL_COUNT];
     int count = transport->api->get_available_source_ids(source_ids);
 

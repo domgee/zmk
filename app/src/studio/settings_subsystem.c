@@ -138,8 +138,12 @@ static zmk_settings_UsbState get_usb_state(void) {
 #define BOOTLOADER_NODE DT_NODELABEL(bootloader)
 #define HAS_BOOTLOADER_BEHAVIOR DT_NODE_HAS_STATUS(BOOTLOADER_NODE, okay)
 
-static bool encode_halves(pb_ostream_t *stream, const pb_field_t *field, void *const *arg) {
-    zmk_settings_Half central = {
+// Read the state once for each request. The encoder runs once for the size and once while the
+// response is sent, and a change in between would break the response.
+static zmk_settings_Half halves[PERIPHERAL_COUNT + 1];
+
+static void read_halves(void) {
+    halves[0] = (zmk_settings_Half){
         .id = CENTRAL_HALF_ID,
         .name = CONFIG_ZMK_STUDIO_HALF_NAME_CENTRAL,
         .connected = true,
@@ -147,13 +151,11 @@ static bool encode_halves(pb_ostream_t *stream, const pb_field_t *field, void *c
         .usb = get_usb_state(),
     };
 
-    if (!encode_message(stream, field, &zmk_settings_Half_msg, &central)) {
-        return false;
-    }
-
 #if PERIPHERAL_COUNT > 0
     for (int source = 0; source < PERIPHERAL_COUNT; source++) {
-        zmk_settings_Half peripheral = {
+        zmk_settings_Half *peripheral = &halves[source + 1];
+
+        *peripheral = (zmk_settings_Half){
             .id = source + 1,
             .name = CONFIG_ZMK_STUDIO_HALF_NAME_PERIPHERAL,
             .connected = zmk_split_central_peripheral_connected(source),
@@ -162,15 +164,19 @@ static bool encode_halves(pb_ostream_t *stream, const pb_field_t *field, void *c
         };
 
         if (PERIPHERAL_COUNT > 1) {
-            snprintf(peripheral.name, sizeof(peripheral.name), "%.12s %d",
+            snprintf(peripheral->name, sizeof(peripheral->name), "%.12s %d",
                      CONFIG_ZMK_STUDIO_HALF_NAME_PERIPHERAL, source + 1);
-        }
-
-        if (!encode_message(stream, field, &zmk_settings_Half_msg, &peripheral)) {
-            return false;
         }
     }
 #endif // PERIPHERAL_COUNT > 0
+}
+
+static bool encode_halves(pb_ostream_t *stream, const pb_field_t *field, void *const *arg) {
+    for (int i = 0; i < ARRAY_SIZE(halves); i++) {
+        if (!encode_message(stream, field, &zmk_settings_Half_msg, &halves[i])) {
+            return false;
+        }
+    }
 
     return true;
 }
@@ -195,6 +201,7 @@ zmk_studio_Response get_info(const zmk_studio_Request *req) {
     };
 
     add_storage_info(&info);
+    read_halves();
 
     return SETTINGS_RESPONSE(get_info, info);
 }
