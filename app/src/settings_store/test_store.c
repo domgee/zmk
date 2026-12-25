@@ -183,6 +183,20 @@ static void age_store(uint32_t room) {
     }
 }
 
+/**
+ * @brief Do the same, but leave exactly this room.
+ */
+static void age_store_exactly(uint32_t room) {
+    struct nvs_fs *fs = zmk_settings_store_test_get_fs();
+    age_store(room + 128);
+
+    ssize_t len = fs->ate_wra - fs->data_wra - room - NVS_ENTRY_SIZE;
+    CHECK(len > 0);
+    memset(record, 0, len);
+    CHECK(nvs_write(fs, STORE_ID_RECORD(62, 1, 1), record, len) > 0);
+    CHECK(fs->ate_wra - fs->data_wra == room);
+}
+
 // The settings backend uses only ids from 0x8000
 #define STOCK_TEST_ID 0x0100
 
@@ -737,8 +751,11 @@ static void run_command(enum test_command command, const uint32_t *args) {
     case COMMAND_fail_flash_matrix:
         run_flash_matrix(args[0] != 0, args[1], args[2], args[3], args[4]);
         break;
-    case COMMAND_fail_stock_flash:
-        set_flash_fault(true, args[0], args[1], args[2]);
+    case COMMAND_age_store:
+        age_store_exactly(args[0]);
+        break;
+    case COMMAND_fail_flash:
+        set_flash_fault(args[0] != 0, args[1], args[2], args[3]);
         break;
     case COMMAND_fill_stock:
         fill_stock();

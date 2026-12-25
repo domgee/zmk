@@ -25,6 +25,7 @@
 // The settings backend uses only ids from 0x8000, so these stay clear of it
 #define MARKER_ID_FIRST 0x5A53
 #define MARKER_ID_SECOND 0x5A54
+#define MARKER_ID_FILLER 0x5A55
 
 #define HEADER_SIZE 16
 #define HEADER_MAGIC 0x3153535A

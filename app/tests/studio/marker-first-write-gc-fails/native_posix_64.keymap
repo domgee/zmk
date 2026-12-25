@@ -36,10 +36,10 @@
         args = <16>;
     };
 
-    fail_stock_flash_240_boot_0 {
+    fail_flash_240_boot_0 {
         at-ms = <240>;
-        command = "fail-stock-flash";
-        args = <1 1 0>;
+        command = "fail-flash";
+        args = <1 1 1 0>;
     };
 
     reload_store_250_boot_0 {

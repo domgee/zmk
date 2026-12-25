@@ -113,13 +113,14 @@ child-binding:
           and check that it reports what loads after it. The ops are 0 read, 1 write and 2 erase. The
           modes are 0 one failure, 1 one call that is lost without an error, 2 one failure in the
           middle and 3 every call from then on. It takes the first 16 calls and then every step-th.
-        fail-stock-flash <op n mode>: fail calls of the flash driver for the stock settings after n
-          more of them, with the ops and modes of fail-flash-matrix.
+        fail-flash <0|1 op n mode>: fail calls of the flash driver after n more of them, for the
+          partition or for the stock settings, with the ops and modes of fail-flash-matrix.
         fill-stock: write entries to the stock settings until none fits anymore.
         age-stock <n>: leave n bytes in the sector the stock settings use now, so a marker
           starts a garbage collection.
         fail-stock-matrix <n op mode step>: the same as fail-flash-matrix for the stock settings
           during a reset, and check that no later save is lost at a restart.
+        age-store <n>: leave n bytes in the sector the partition uses now.
       enum:
         - set-tx-mode
         - complete-tx
@@ -155,10 +156,11 @@ child-binding:
         - damage-entry
         - log-record
         - log-flash-calls
-        - fail-stock-flash
+        - fail-flash
         - fill-stock
         - age-stock
         - fail-stock-matrix
+        - age-store
     args:
       type: array
       default: [0, 0]

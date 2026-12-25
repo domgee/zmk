@@ -244,6 +244,23 @@ static int read_markers(uint32_t *generation, int *other) {
     return first == -ENOENT ? second : first;
 }
 
+/**
+ * @brief Use up some bytes if the next marker would fill the sector exactly.
+ *
+ * NVS cannot mount the stock settings anymore after a power loss within such an entry, and the
+ * bonds would be gone. The marker goes to the next sector then. A cut within the entry here is
+ * harmless, since it does not fill the sector.
+ */
+static int avoid_full_sector(struct nvs_fs *stock_fs) {
+    if (stock_fs->ate_wra - stock_fs->data_wra != MARKER_ENTRY_SIZE) {
+        return 0;
+    }
+
+    const uint32_t filler = 0;
+    int err = nvs_write(stock_fs, MARKER_ID_FILLER, &filler, sizeof(filler));
+    return err < 0 ? err : nvs_delete(stock_fs, MARKER_ID_FILLER);
+}
+
 static int write_marker(uint16_t id, uint32_t generation) {
     struct nvs_fs *stock_fs = get_stock_fs();
     if (!stock_fs) {
@@ -259,7 +276,11 @@ static int write_marker(uint16_t id, uint32_t generation) {
     int err = zmk_settings_store_test_fault(STORE_OP_MARKER_WRITE);
     if (err == 0) {
         k_mutex_lock(&settings_lock, K_FOREVER);
-        err = nvs_write(stock_fs, id, marker, sizeof(marker));
+        err = avoid_full_sector(stock_fs);
+        if (err == 0) {
+            err = nvs_write(stock_fs, id, marker, sizeof(marker));
+        }
+
         k_mutex_unlock(&settings_lock);
     }
 
@@ -445,6 +466,17 @@ static int init_fs(void) {
 }
 
 /**
+ * @brief Whether a mount ended with a positive value only because the sector in use is full.
+ *
+ * NVS returns 1 when it looks for the first free byte and finds none. That happens after a write
+ * was cut off within the last entry of a sector. Both write positions are set by then, and the next
+ * write starts a new sector. NVS only leaves out the lookup cache, so do not go on with one.
+ */
+static bool is_only_sector_full(int err) {
+    return err > 0 && fs.ate_wra == fs.data_wra && !IS_ENABLED(CONFIG_NVS_LOOKUP_CACHE);
+}
+
+/**
  * @brief Mount the partition again, as the next boot will. Everything that uses it holds the store
  *        lock, so nothing reads it meanwhile.
  */
@@ -453,6 +485,13 @@ static int mount(void) {
     zmk_settings_flash_guard_clear();
 
     int err = nvs_mount(&fs);
+    if (is_only_sector_full(err)) {
+        fs.ready = true;
+        err = 0;
+    } else if (err > 0) {
+        err = -EIO;
+    }
+
     if (err == 0 && zmk_settings_flash_guard_has_failed()) {
         // The mount takes a failed read for a used sector and goes on
         fs.ready = false;

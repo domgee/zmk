@@ -49,10 +49,11 @@ enum test_command {
     COMMAND_damage_entry,
     COMMAND_log_record,
     COMMAND_log_flash_calls,
-    COMMAND_fail_stock_flash,
+    COMMAND_fail_flash,
     COMMAND_fill_stock,
     COMMAND_age_stock,
     COMMAND_fail_stock_matrix,
+    COMMAND_age_store,
 };
 
 /**
