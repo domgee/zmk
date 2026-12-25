@@ -58,12 +58,14 @@ zmk_studio_Response zmk_rpc_subsystem_delegate_to_subs(const struct zmk_rpc_subs
 static zmk_studio_Response handle_request(const zmk_studio_Request *req) {
     zmk_studio_core_reschedule_lock_timeout();
     struct zmk_rpc_subsystem *sub = find_subsystem_for_choice(req->which_subsystem);
-    if (!sub) {
+    zmk_studio_Response resp;
+    if (sub) {
+        resp = sub->func(sub, req);
+    } else {
         LOG_WRN("No subsystem found for choice %d", req->which_subsystem);
-        return ZMK_RPC_RESPONSE(meta, simple_error, zmk_meta_ErrorConditions_RPC_NOT_FOUND);
+        resp = ZMK_RPC_SIMPLE_ERR(RPC_NOT_FOUND);
     }
 
-    zmk_studio_Response resp = sub->func(sub, req);
     resp.type.request_response.request_id = req->request_id;
 
     return resp;
