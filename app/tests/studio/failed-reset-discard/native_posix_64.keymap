@@ -1,0 +1,114 @@
+#include "../behavior_keymap.dtsi"
+
+/*
+ * The first or second marker cannot be deleted. The Discard after it gives the defaults with their order.
+ * The restart has the saved settings.
+ */
+
+&kscan {
+    events = <
+        ZMK_MOCK_PRESS(0,0,50)
+        ZMK_MOCK_RELEASE(0,0,10)
+    >;
+};
+
+&studio_test {
+    /* request_id: 1 keymap { set_layer_binding { layer_id: 0 key_position: 0 binding { behavior_id: 50397 param1: 458779 param2: 0 } } } */
+    request_200_boot_0 {
+        at-ms = <200>;
+        frame = [ab 08 01 2a 0c 12 0a 1a 08 08 ba 93 06 10 9b 80 1c ad];
+    };
+
+    /* request_id: 2 keymap { move_layer { start_index: 1 dest_index: 2 } } */
+    request_210_boot_0 {
+        at-ms = <210>;
+        frame = [ab 08 02 2a 06 42 04 08 01 10 02 ad];
+    };
+
+    /* request_id: 3 keymap { save_changes: true } */
+    request_220_boot_0 {
+        at-ms = <220>;
+        frame = [ab 08 03 2a 02 20 01 ad];
+    };
+
+    fail_store_op_230_boot_0 {
+        at-ms = <230>;
+        command = "fail-store-op";
+        args = <5 1 1>;
+    };
+
+    /* request_id: 4 core { reset_settings: true } */
+    request_240_boot_0 {
+        at-ms = <240>;
+        frame = [ab 08 04 1a 02 20 01 ad];
+    };
+
+    /* request_id: 5 keymap { discard_changes: true } */
+    request_250_boot_0 {
+        at-ms = <250>;
+        frame = [ab 08 05 2a 02 28 01 ad];
+    };
+
+    /* request_id: 6 keymap { get_keymap: true } */
+    request_260_boot_0 {
+        at-ms = <260>;
+        frame = [ab 08 06 2a 02 08 01 ad];
+    };
+
+    exit_300_boot_0 {
+        at-ms = <300>;
+        command = "exit";
+    };
+
+    /* request_id: 7 keymap { get_keymap: true } */
+    request_200_boot_1 {
+        at-ms = <200>;
+        boot = <1>;
+        frame = [ab 08 07 2a 02 08 01 ad];
+    };
+
+    log_store_210_boot_1 {
+        at-ms = <210>;
+        boot = <1>;
+        command = "log-store";
+    };
+
+    fail_store_op_220_boot_1 {
+        at-ms = <220>;
+        boot = <1>;
+        command = "fail-store-op";
+        args = <5 2 1>;
+    };
+
+    /* request_id: 8 core { reset_settings: true } */
+    request_230_boot_1 {
+        at-ms = <230>;
+        boot = <1>;
+        frame = [ab 08 08 1a 02 20 01 ad];
+    };
+
+    exit_300_boot_1 {
+        at-ms = <300>;
+        boot = <1>;
+        command = "exit";
+    };
+
+    /* request_id: 9 keymap { get_keymap: true } */
+    request_200_boot_2 {
+        at-ms = <200>;
+        boot = <2>;
+        frame = [ab 08 09 2a 02 08 01 ad];
+    };
+
+    log_store_210_boot_2 {
+        at-ms = <210>;
+        boot = <2>;
+        command = "log-store";
+    };
+
+    exit_300_boot_2 {
+        at-ms = <300>;
+        boot = <2>;
+        command = "exit";
+    };
+};

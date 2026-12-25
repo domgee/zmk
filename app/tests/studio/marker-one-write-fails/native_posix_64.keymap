@@ -1,0 +1,64 @@
+#include "../behavior_keymap.dtsi"
+
+/*
+ * One marker is enough, and the next boot writes the other
+ */
+
+&kscan {
+    events = <
+        ZMK_MOCK_PRESS(0,0,50)
+        ZMK_MOCK_RELEASE(0,0,10)
+    >;
+};
+
+&studio_test {
+    fail-in-boot = <0 4 1 1>;
+
+    /* request_id: 1 keymap { set_layer_binding { layer_id: 0 key_position: 0 binding { behavior_id: 50397 param1: 458779 param2: 0 } } } */
+    request_200_boot_0 {
+        at-ms = <200>;
+        frame = [ab 08 01 2a 0c 12 0a 1a 08 08 ba 93 06 10 9b 80 1c ad];
+    };
+
+    /* request_id: 2 keymap { save_changes: true } */
+    request_210_boot_0 {
+        at-ms = <210>;
+        frame = [ab 08 02 2a 02 20 01 ad];
+    };
+
+    exit_300_boot_0 {
+        at-ms = <300>;
+        command = "exit";
+    };
+
+    log_store_200_boot_1 {
+        at-ms = <200>;
+        boot = <1>;
+        command = "log-store";
+    };
+
+    damage_entry_210_boot_1 {
+        at-ms = <210>;
+        boot = <1>;
+        command = "damage-entry";
+        args = <1 23124>;
+    };
+
+    exit_300_boot_1 {
+        at-ms = <300>;
+        boot = <1>;
+        command = "exit";
+    };
+
+    log_store_200_boot_2 {
+        at-ms = <200>;
+        boot = <2>;
+        command = "log-store";
+    };
+
+    exit_300_boot_2 {
+        at-ms = <300>;
+        boot = <2>;
+        command = "exit";
+    };
+};

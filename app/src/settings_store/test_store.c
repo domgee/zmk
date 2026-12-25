@@ -61,8 +61,8 @@ int zmk_settings_store_test_fault(enum store_op op) {
     set_boot_fault();
 
     // Nothing reaches the stock settings either once the power is off
-    if (zmk_settings_store_test_is_cut() &&
-        (op == STORE_OP_MARKER_WRITE || op == STORE_OP_MARKER_DELETE)) {
+    if ((op == STORE_OP_MARKER_WRITE || op == STORE_OP_MARKER_DELETE) &&
+        zmk_settings_store_test_cut_marker()) {
         return -EIO;
     }
 
@@ -78,7 +78,7 @@ int zmk_settings_store_test_fault(enum store_op op) {
     fault.count--;
     fault_reached = true;
 
-    return -EIO;
+    return op == STORE_OP_APPLY ? -EBUSY : -EIO;
 }
 
 // Records
@@ -103,6 +103,35 @@ static void change_record(struct nvs_fs *fs, uint16_t id, uint32_t offset, uint8
     }
 
     CHECK(nvs_write(fs, id, record, new_len > 0 ? new_len : len) > 0);
+}
+
+/**
+ * @brief Damage the NVS entries of an id, so NVS does not find it anymore.
+ */
+static void damage_entries(struct nvs_fs *fs, uint16_t id) {
+    const struct device *flash = DEVICE_DT_GET(STORE_FLASH_NODE);
+    int damaged = 0;
+
+    CHECK(fs->sector_size == sizeof(record));
+    for (int i = 0; i < fs->sector_count; i++) {
+        off_t offset = fs->offset + i * fs->sector_size;
+        flash_read(flash, offset, record, sizeof(record));
+
+        // An entry starts with its id and ends with a CRC of the rest
+        for (int j = 0; j < sizeof(record); j += NVS_ENTRY_SIZE) {
+            uint8_t *entry = &record[j];
+            if (sys_get_le16(entry) == id && crc8_ccitt(0xff, entry, 7) == entry[7]) {
+                entry[7] ^= 1;
+                damaged++;
+            }
+        }
+
+        CHECK(flash_erase(flash, offset, sizeof(record)) == 0);
+        CHECK(flash_write(flash, offset, record, sizeof(record)) == 0);
+    }
+
+    uint8_t value;
+    CHECK(damaged > 0 && nvs_read(fs, id, &value, sizeof(value)) == -ENOENT);
 }
 
 static void put_intent(uint32_t sequence) {
@@ -184,10 +213,13 @@ static void log_store(void) {
     struct nvs_fs *fs = zmk_settings_store_test_get_fs();
     uint32_t boot = zmk_studio_test_get_boot();
 
-    uint32_t crc = 0;
+    // A CRC would be the same for any content, since every record ends with its own CRC
+    uint32_t checksum = 2166136261;
     for (size_t done = 0; done < DT_REG_SIZE(STORE_PARTITION); done += sizeof(record)) {
         flash_read(fs->flash_device, fs->offset + done, record, sizeof(record));
-        crc = crc32_ieee_update(crc, record, sizeof(record));
+        for (int i = 0; i < sizeof(record); i++) {
+            checksum = (checksum ^ record[i]) * 16777619;
+        }
     }
 
     int legacy_count = 0;
@@ -198,7 +230,7 @@ static void log_store(void) {
             "checksum %08x",
             boot, zmk_settings_store_state(), zmk_settings_store_unsaved(),
             zmk_settings_store_save_interrupted(), zmk_settings_store_unreadable_records(),
-            legacy_count, crc);
+            legacy_count, checksum);
 
     if (!fs->ready) {
         return;
@@ -212,6 +244,31 @@ static void log_store(void) {
         }
     }
     LOG_INF("zss: boot %d records%s", boot, ids);
+}
+
+static void log_record(uint16_t id, uint32_t offset, uint32_t count) {
+    ssize_t len = nvs_read(zmk_settings_store_test_get_fs(), id, record, sizeof(record) / 2);
+    char bytes[100] = "";
+
+    for (int i = 0; i < count && offset + i < len && 3 * i < sizeof(bytes) - 4; i++) {
+        snprintf(&bytes[3 * i], 4, " %02x", record[offset + i]);
+    }
+
+    LOG_INF("zss: boot %d record %04x from %d:%s", zmk_studio_test_get_boot(), id, offset, bytes);
+}
+
+static void log_flash_calls(void) {
+    static uint32_t last[STORE_FLASH_OP_COUNT];
+    uint32_t counts[STORE_FLASH_OP_COUNT];
+
+    for (int op = 0; op < STORE_FLASH_OP_COUNT; op++) {
+        uint32_t calls = zmk_settings_store_test_get_flash_calls(op);
+        counts[op] = calls - last[op];
+        last[op] = calls;
+    }
+
+    LOG_INF("zss: flash calls: %d reads, %d writes, %d erases", counts[STORE_FLASH_READ],
+            counts[STORE_FLASH_WRITE], counts[STORE_FLASH_ERASE]);
 }
 
 // Settings the matrices tell apart
@@ -349,8 +406,11 @@ static void run_cut_matrix(bool cut_reset, uint32_t room, enum store_cut kind) {
 
     LOG_INF("zss: cut each %s of a %s with room %d: %d cuts, %d old, %d new, %d interrupted, "
             "%d failures",
-            kind == STORE_CUT_ERASE ? "erase" : "write", cut_reset ? "reset" : "save", room, cuts,
-            old_count, new_count, interrupted_count, failures);
+            kind == STORE_CUT_ERASE    ? "erase"
+            : kind == STORE_CUT_MARKER ? "marker change"
+                                       : "write",
+            cut_reset ? "reset" : "save", room, cuts, old_count, new_count, interrupted_count,
+            failures);
 }
 
 static void run_fail_matrix(enum store_op op) {
@@ -391,6 +451,77 @@ static void run_fail_matrix(enum store_op op) {
     }
 }
 
+static int run_faulty(bool reset, uint32_t room, enum store_flash_op op, uint32_t mode,
+                      uint32_t skip, bool *reached) {
+    // The last mode is a flash that does not recover
+    bool is_permanent = mode > STORE_FLASH_FAULT_HALF;
+
+    set_up_save(room);
+    zmk_settings_store_test_set_flash_fault(op, skip, is_permanent ? UINT32_MAX : 1,
+                                            is_permanent ? STORE_FLASH_FAULT_FAIL : mode);
+    int result = reset ? zmk_settings_store_reset() : zmk_settings_store_save();
+    *reached = zmk_settings_store_test_clear_flash_fault();
+
+    return result;
+}
+
+/**
+ * @brief Fail single calls of the flash driver. Whatever a save reports must be what a restart
+ *        finds, and no fault may leave a mix.
+ */
+static void run_flash_matrix(bool reset, uint32_t room, enum store_flash_op op, uint32_t mode,
+                             uint32_t step) {
+    int faults = 0, good_count = 0, new_count = 0, next_count = 0, failures = 0;
+    char new_state = reset ? '-' : 'E';
+    bool reached = true;
+
+    // The first calls close a sector when little room is left, so take each of them
+    for (uint32_t skip = 0; reached; skip += skip < 16 ? 1 : step) {
+        int result = run_faulty(reset, room, op, mode, skip, &reached);
+        bool unsaved = zmk_settings_store_unsaved();
+        reload();
+
+        char loaded = get_state();
+        bool is_good =
+            result == 0 ? loaded == new_state && !unsaved : loaded == new_state || loaded == 'B';
+        if (!is_good || zmk_settings_store_state() != ZMK_SETTINGS_STORE_READY) {
+            LOG_ERR("zss: fault after %d calls: result %d, then %c in state %d", skip, result,
+                    loaded, zmk_settings_store_state());
+            failures++;
+        }
+
+        CHECK(can_save_again());
+
+        // Once more, with another try before the restart
+        run_faulty(reset, room, op, mode, skip, &reached);
+        int next_result = reset ? zmk_settings_store_reset() : zmk_settings_store_save();
+        reload();
+
+        char next_loaded = get_state();
+        if (next_result == 0 ? next_loaded != new_state
+                             : next_loaded != new_state && next_loaded != 'B') {
+            LOG_ERR("zss: fault after %d calls: next result %d, then %c", skip, next_result,
+                    next_loaded);
+            failures++;
+        }
+
+        CHECK(can_save_again());
+
+        faults += reached ? 1 : 0;
+        good_count += reached && result == 0 ? 1 : 0;
+        new_count += reached && loaded == new_state ? 1 : 0;
+        next_count += reached && next_result == 0 ? 1 : 0;
+    }
+
+    static const char *const ops[] = {"read", "write", "erase"};
+    static const char *const modes[] = {"fails", "is lost", "fails in its middle",
+                                        "fails for good"};
+    LOG_INF("zss: %s %s in a %s with room %d: %d faults, %d reported as done, %d new after a "
+            "restart, %d done at the next try, %d failures",
+            ops[op], modes[mode], reset ? "reset" : "save", room, faults, good_count, new_count,
+            next_count, failures);
+}
+
 static void run_command(enum test_command command, const uint32_t *args) {
     struct nvs_fs *fs = zmk_settings_store_test_get_fs();
 
@@ -414,7 +545,23 @@ static void run_command(enum test_command command, const uint32_t *args) {
         change_record(fs, args[0], args[1], args[2], args[3] != 0, 0);
         break;
     case COMMAND_change_marker:
-        change_record(get_stock_fs(), MARKER_ID, args[0], args[1], args[2] != 0, args[3]);
+        if (args[4] != 2) {
+            change_record(get_stock_fs(), MARKER_ID_FIRST, args[0], args[1], args[2] != 0, args[3]);
+        }
+
+        if (args[4] != 1) {
+            change_record(get_stock_fs(), MARKER_ID_SECOND, args[0], args[1], args[2] != 0,
+                          args[3]);
+        }
+        break;
+    case COMMAND_damage_entry:
+        damage_entries(args[0] != 0 ? get_stock_fs() : fs, args[1]);
+        break;
+    case COMMAND_log_record:
+        log_record(args[0], args[1], args[2]);
+        break;
+    case COMMAND_log_flash_calls:
+        log_flash_calls();
         break;
     case COMMAND_put_intent:
         put_intent(args[0]);
@@ -444,10 +591,13 @@ static void run_command(enum test_command command, const uint32_t *args) {
         garble_store();
         break;
     case COMMAND_cut_matrix:
-        run_cut_matrix(args[0] != 0, args[1], args[2] != 0 ? STORE_CUT_ERASE : STORE_CUT_WRITE);
+        run_cut_matrix(args[0] != 0, args[1], STORE_CUT_WRITE + args[2]);
         break;
     case COMMAND_fail_matrix:
         run_fail_matrix(args[0]);
+        break;
+    case COMMAND_fail_flash_matrix:
+        run_flash_matrix(args[0] != 0, args[1], args[2], args[3], args[4]);
         break;
     default:
         CHECK(false);

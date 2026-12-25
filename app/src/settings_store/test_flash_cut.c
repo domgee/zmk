@@ -25,7 +25,42 @@ static bool cut;
 static bool cut_in_half;
 static uint32_t calls_left;
 
+static struct {
+    enum store_flash_op op;
+    enum store_flash_fault fault;
+    uint32_t skip;
+    uint32_t count;
+    bool reached;
+} flash_fault;
+
+static uint32_t flash_calls[STORE_FLASH_OP_COUNT];
+
+/**
+ * @brief Count a call and get whether it has to fail.
+ */
+static bool take_fault(enum store_flash_op op) {
+    flash_calls[op]++;
+
+    if (op != flash_fault.op || flash_fault.count == 0) {
+        return false;
+    }
+
+    if (flash_fault.skip > 0) {
+        flash_fault.skip--;
+        return false;
+    }
+
+    flash_fault.count--;
+    flash_fault.reached = true;
+
+    return true;
+}
+
 static int cut_flash_read(const struct device *dev, off_t offset, void *data, size_t len) {
+    if (take_fault(STORE_FLASH_READ)) {
+        return -EIO;
+    }
+
     return flash_read(real_flash, offset, data, len);
 }
 
@@ -34,9 +69,18 @@ static int cut_flash_write(const struct device *dev, off_t offset, const void *d
         return 0;
     }
 
+    size_t half = ROUND_DOWN(len / 2, flash_get_write_block_size(real_flash));
+
+    if (take_fault(STORE_FLASH_WRITE)) {
+        if (flash_fault.fault == STORE_FLASH_FAULT_HALF && half > 0) {
+            flash_write(real_flash, offset, data, half);
+        }
+
+        return flash_fault.fault == STORE_FLASH_FAULT_DROP ? 0 : -EIO;
+    }
+
     if (armed == STORE_CUT_WRITE && calls_left == 0) {
         cut = true;
-        size_t half = ROUND_DOWN(len / 2, flash_get_write_block_size(real_flash));
         return cut_in_half && half > 0 ? flash_write(real_flash, offset, data, half) : 0;
     }
 
@@ -64,6 +108,14 @@ static int erase_first_half(off_t offset, size_t size) {
 static int cut_flash_erase(const struct device *dev, off_t offset, size_t size) {
     if (cut) {
         return 0;
+    }
+
+    if (take_fault(STORE_FLASH_ERASE)) {
+        if (flash_fault.fault == STORE_FLASH_FAULT_HALF) {
+            erase_first_half(offset, size);
+        }
+
+        return flash_fault.fault == STORE_FLASH_FAULT_DROP ? 0 : -EIO;
     }
 
     if (armed == STORE_CUT_ERASE) {
@@ -116,7 +168,14 @@ void zmk_settings_store_test_cut_flash(enum store_cut kind, uint32_t calls, bool
     cut = kind == STORE_CUT_WRITE && calls == 0 && !half;
 }
 
-bool zmk_settings_store_test_is_cut(void) { return cut; }
+bool zmk_settings_store_test_cut_marker(void) {
+    if (armed == STORE_CUT_MARKER && !cut) {
+        cut = calls_left == 0;
+        calls_left -= cut ? 0 : 1;
+    }
+
+    return cut;
+}
 
 bool zmk_settings_store_test_clear_cut(void) {
     bool was_cut = cut;
@@ -125,3 +184,19 @@ bool zmk_settings_store_test_clear_cut(void) {
 
     return was_cut;
 }
+
+void zmk_settings_store_test_set_flash_fault(enum store_flash_op op, uint32_t skip, uint32_t count,
+                                             enum store_flash_fault fault) {
+    flash_fault.op = op;
+    flash_fault.skip = skip;
+    flash_fault.count = count;
+    flash_fault.fault = fault;
+    flash_fault.reached = false;
+}
+
+bool zmk_settings_store_test_clear_flash_fault(void) {
+    flash_fault.count = 0;
+    return flash_fault.reached;
+}
+
+uint32_t zmk_settings_store_test_get_flash_calls(enum store_flash_op op) { return flash_calls[op]; }

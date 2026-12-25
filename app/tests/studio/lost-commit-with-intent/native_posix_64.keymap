@@ -1,0 +1,126 @@
+#include "../behavior_keymap.dtsi"
+
+/*
+ * The intent of the second save tells that there was a first one, so its copies are kept
+ */
+
+&kscan {
+    events = <
+        ZMK_MOCK_PRESS(0,0,50)
+        ZMK_MOCK_RELEASE(0,0,10)
+    >;
+};
+
+&studio_test {
+    /* request_id: 1 keymap { set_layer_binding { layer_id: 0 key_position: 0 binding { behavior_id: 50397 param1: 458779 param2: 0 } } } */
+    request_200_boot_0 {
+        at-ms = <200>;
+        frame = [ab 08 01 2a 0c 12 0a 1a 08 08 ba 93 06 10 9b 80 1c ad];
+    };
+
+    /* request_id: 2 keymap { save_changes: true } */
+    request_210_boot_0 {
+        at-ms = <210>;
+        frame = [ab 08 02 2a 02 20 01 ad];
+    };
+
+    put_intent_220_boot_0 {
+        at-ms = <220>;
+        command = "put-intent";
+        args = <2>;
+    };
+
+    damage_entry_230_boot_0 {
+        at-ms = <230>;
+        command = "damage-entry";
+        args = <0 2>;
+    };
+
+    log_store_240_boot_0 {
+        at-ms = <240>;
+        command = "log-store";
+    };
+
+    exit_300_boot_0 {
+        at-ms = <300>;
+        command = "exit";
+    };
+
+    log_store_200_boot_1 {
+        at-ms = <200>;
+        boot = <1>;
+        command = "log-store";
+    };
+
+    /* request_id: 3 keymap { set_layer_binding { layer_id: 0 key_position: 0 binding { behavior_id: 50397 param1: 458779 param2: 0 } } } */
+    request_210_boot_1 {
+        at-ms = <210>;
+        boot = <1>;
+        frame = [ab 08 03 2a 0c 12 0a 1a 08 08 ba 93 06 10 9b 80 1c ad];
+    };
+
+    /* request_id: 4 keymap { save_changes: true } */
+    request_220_boot_1 {
+        at-ms = <220>;
+        boot = <1>;
+        frame = [ab 08 04 2a 02 20 01 ad];
+    };
+
+    /* request_id: 5 keymap { discard_changes: true } */
+    request_230_boot_1 {
+        at-ms = <230>;
+        boot = <1>;
+        frame = [ab 08 05 2a 02 28 01 ad];
+    };
+
+    log_store_240_boot_1 {
+        at-ms = <240>;
+        boot = <1>;
+        command = "log-store";
+    };
+
+    /* request_id: 6 core { reset_settings: true } */
+    request_300_boot_1 {
+        at-ms = <300>;
+        boot = <1>;
+        frame = [ab 08 06 1a 02 20 01 ad];
+    };
+
+    /* request_id: 7 keymap { set_layer_binding { layer_id: 0 key_position: 0 binding { behavior_id: 50397 param1: 458779 param2: 0 } } } */
+    request_310_boot_1 {
+        at-ms = <310>;
+        boot = <1>;
+        frame = [ab 08 07 2a 0c 12 0a 1a 08 08 ba 93 06 10 9b 80 1c ad];
+    };
+
+    /* request_id: 8 keymap { save_changes: true } */
+    request_320_boot_1 {
+        at-ms = <320>;
+        boot = <1>;
+        frame = [ab 08 08 2a 02 20 01 ad];
+    };
+
+    log_store_330_boot_1 {
+        at-ms = <330>;
+        boot = <1>;
+        command = "log-store";
+    };
+
+    exit_400_boot_1 {
+        at-ms = <400>;
+        boot = <1>;
+        command = "exit";
+    };
+
+    log_store_200_boot_2 {
+        at-ms = <200>;
+        boot = <2>;
+        command = "log-store";
+    };
+
+    exit_400_boot_2 {
+        at-ms = <400>;
+        boot = <2>;
+        command = "exit";
+    };
+};

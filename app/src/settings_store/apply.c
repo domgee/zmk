@@ -23,8 +23,12 @@ static void apply_change_cb(struct k_work *work) {
 
 static K_WORK_DEFINE(apply_change_work, apply_change_cb);
 
+bool zmk_settings_is_key_thread(void) {
+    return k_current_get() == k_work_queue_thread_get(&k_sys_work_q);
+}
+
 int zmk_settings_apply(int (*fn)(void *arg), void *arg) {
-    if (k_current_get() == k_work_queue_thread_get(&k_sys_work_q)) {
+    if (zmk_settings_is_key_thread()) {
         return fn(arg);
     }
 

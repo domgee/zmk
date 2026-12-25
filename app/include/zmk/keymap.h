@@ -93,9 +93,10 @@ void zmk_keymap_load_stored_order(const uint8_t *order);
 /**
  * @brief Write the current layer order with its unused entries.
  *
+ * @param previous The last stored order or NULL. Its layers that this firmware lacks are kept.
  * @retval true if it differs from the order of the keymap file.
  */
-bool zmk_keymap_get_stored_order(uint8_t *order);
+bool zmk_keymap_get_stored_order(uint8_t *order, const uint8_t *previous);
 
 /**
  * @brief Whether the layer order changed since the last load or save.

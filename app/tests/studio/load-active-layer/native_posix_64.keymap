@@ -1,0 +1,62 @@
+#include "../behavior_keymap.dtsi"
+
+/*
+ * Discard and Reset drop the added layer from the order while it is on, and turn it off
+ */
+
+/ {
+    keymap {
+        default_layer {
+            bindings = <
+                &kp A &kp B
+                &tog 1 &tog 3
+            >;
+        };
+
+        spare_layer {
+            status = "reserved";
+        };
+    };
+};
+
+&kscan {
+    events = <
+        ZMK_MOCK_PRESS(0,0,50)
+        ZMK_MOCK_RELEASE(0,0,200)
+        ZMK_MOCK_PRESS(1,1,10)
+        ZMK_MOCK_RELEASE(1,1,290)
+        ZMK_MOCK_PRESS(1,1,10)
+        ZMK_MOCK_RELEASE(1,1,10)
+    >;
+};
+
+&studio_test {
+    /* request_id: 1 keymap { add_layer {} } */
+    request_200 {
+        at-ms = <200>;
+        frame = [ab 08 01 2a 02 4a 00 ad];
+    };
+
+    /* request_id: 2 keymap { discard_changes: true } */
+    request_400 {
+        at-ms = <400>;
+        frame = [ab 08 02 2a 02 28 01 ad];
+    };
+
+    /* request_id: 3 keymap { add_layer {} } */
+    request_500 {
+        at-ms = <500>;
+        frame = [ab 08 03 2a 02 4a 00 ad];
+    };
+
+    /* request_id: 4 core { reset_settings: true } */
+    request_700 {
+        at-ms = <700>;
+        frame = [ab 08 04 1a 02 20 01 ad];
+    };
+
+    exit_900 {
+        at-ms = <900>;
+        command = "exit";
+    };
+};

@@ -1,0 +1,61 @@
+#include "../behavior_keymap.dtsi"
+
+/*
+ * The save closes a sector and collects garbage in its middle. NVS ignores a failed close.
+ */
+
+&kscan {
+    events = <
+        ZMK_MOCK_PRESS(0,0,50)
+        ZMK_MOCK_RELEASE(0,0,10)
+    >;
+};
+
+&studio_test {
+    fail_flash_matrix_200 {
+        at-ms = <200>;
+        command = "fail-flash-matrix";
+        args = <0 100 1 0 59>;
+    };
+
+    fail_flash_matrix_300 {
+        at-ms = <300>;
+        command = "fail-flash-matrix";
+        args = <0 100 1 1 97>;
+    };
+
+    fail_flash_matrix_400 {
+        at-ms = <400>;
+        command = "fail-flash-matrix";
+        args = <0 100 1 2 97>;
+    };
+
+    fail_flash_matrix_500 {
+        at-ms = <500>;
+        command = "fail-flash-matrix";
+        args = <0 100 2 0 1>;
+    };
+
+    fail_flash_matrix_600 {
+        at-ms = <600>;
+        command = "fail-flash-matrix";
+        args = <0 100 2 1 1>;
+    };
+
+    fail_flash_matrix_700 {
+        at-ms = <700>;
+        command = "fail-flash-matrix";
+        args = <0 100 2 2 1>;
+    };
+
+    fail_flash_matrix_800 {
+        at-ms = <800>;
+        command = "fail-flash-matrix";
+        args = <0 100 0 0 9999>;
+    };
+
+    exit_3000 {
+        at-ms = <3000>;
+        command = "exit";
+    };
+};

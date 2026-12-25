@@ -1,0 +1,45 @@
+#include "../behavior_keymap.dtsi"
+
+&kscan {
+    events = <
+        ZMK_MOCK_PRESS(0,0,50)
+        ZMK_MOCK_RELEASE(0,0,10)
+    >;
+};
+
+&studio_test {
+    fail_flash_matrix_200 {
+        at-ms = <200>;
+        command = "fail-flash-matrix";
+        args = <1 0 1 0 1>;
+    };
+
+    fail_flash_matrix_300 {
+        at-ms = <300>;
+        command = "fail-flash-matrix";
+        args = <1 0 1 1 1>;
+    };
+
+    fail_flash_matrix_400 {
+        at-ms = <400>;
+        command = "fail-flash-matrix";
+        args = <1 0 2 0 1>;
+    };
+
+    fail_flash_matrix_500 {
+        at-ms = <500>;
+        command = "fail-flash-matrix";
+        args = <1 0 2 1 1>;
+    };
+
+    fail_flash_matrix_600 {
+        at-ms = <600>;
+        command = "fail-flash-matrix";
+        args = <1 0 0 0 61>;
+    };
+
+    exit_3000 {
+        at-ms = <3000>;
+        command = "exit";
+    };
+};

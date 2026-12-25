@@ -52,7 +52,20 @@ zss: format
 zss: apply took 0 us
 zss: apply took 0 us
 zss: boot state 0, interrupted 0, unreadable 0, saves 2
-zss: fail op 0 call 4: save 0, unsaved 0, live E, state 0, after restart E, interrupted 0, or next save 0, after restart E, state 0
+zss: fail op 0 call 4: save -5, unsaved 1, live E, state 3, after restart E, interrupted 0, or next save -95, after restart E, state 0
+zss: apply took 0 us
+zss: boot state 0, interrupted 0, unreadable 0, saves 3
+zss: format
+zss: apply took 0 us
+zss: apply took 0 us
+zss: boot state 0, interrupted 0, unreadable 0, saves 2
+zss: apply took 0 us
+zss: boot state 0, interrupted 0, unreadable 0, saves 3
+zss: format
+zss: apply took 0 us
+zss: apply took 0 us
+zss: boot state 0, interrupted 0, unreadable 0, saves 2
+zss: fail op 0 call 5: save 0, unsaved 0, live E, state 0, after restart E, interrupted 0, or next save 0, after restart E, state 0
 zss: apply took 0 us
 zss: boot state 0, interrupted 0, unreadable 0, saves 3
 zss: format
@@ -104,7 +117,7 @@ zss: format
 zss: apply took 0 us
 zss: apply took 0 us
 zss: boot state 0, interrupted 0, unreadable 0, saves 2
-zss: fail op 1 call 4: save -125, unsaved 1, live E, state 0, after restart B, interrupted 0, or next save 0, after restart E, state 0
+zss: fail op 1 call 4: save -5, unsaved 1, live E, state 0, after restart B, interrupted 0, or next save 0, after restart E, state 0
 zss: apply took 0 us
 zss: boot state 0, interrupted 0, unreadable 0, saves 3
 zss: format

@@ -31,11 +31,13 @@ LOG_MODULE_DECLARE(zmk, CONFIG_ZMK_LOG_LEVEL);
  * Every slot has two copies. A save writes the changed slots to the copies that are not live, then
  * one commit record that names the live copies, then deletes the old ones. A save that is cut off
  * leaves the old or the new settings as a whole. The intent record exists only during a save and
- * tells the next boot to look for leftover copies.
+ * tells the next boot to look for leftover copies. A save counts as done only when a fresh mount
+ * finds its commit record, since NVS can report success for what the next mount erases.
  *
- * A marker in the stock settings holds the same generation as the header here. A factory reset
- * erases the marker, so a missing marker means that this partition has to be cleared too. Nothing
- * else ever clears it except a reset by the user. Any doubt leaves the bytes as they are.
+ * Two markers in the stock settings hold the same generation as the header here. A factory reset
+ * erases both, so this partition has to be cleared too when both are missing. NVS reports a damaged
+ * entry as missing, so one marker alone could not tell. Nothing else ever clears the partition
+ * except a reset by the user. Any doubt leaves the bytes as they are.
  */
 
 BUILD_ASSERT(IS_ENABLED(CONFIG_ZMK_BEHAVIOR_LOCAL_ID_TYPE_CRC16),
@@ -68,7 +70,6 @@ BUILD_ASSERT(ZMK_KEYMAP_LAYERS_LEN <= ZMK_KEYMAP_STORED_ORDER_LEN,
 extern struct k_mutex settings_lock;
 
 static struct nvs_fs fs = {
-    .flash_device = DEVICE_DT_GET(STORE_FLASH_NODE),
     .offset = DT_REG_ADDR(STORE_PARTITION),
 };
 
@@ -81,6 +82,8 @@ static bool intent_left;
 static uint32_t unreadable_records;
 static uint32_t last_apply_us;
 static bool notified_unsaved;
+// Whether storage lost its records while the live settings stayed
+static bool all_changed;
 
 struct commit {
     uint8_t data[COMMIT_MAX_SIZE];
@@ -140,10 +143,10 @@ static struct nvs_fs *get_stock_fs(void) {
 
 /**
  * @retval 0 if the marker is present and intact.
- * @retval -ENOENT if there is certainly no marker.
+ * @retval -ENOENT if NVS does not find it.
  * @retval <0 if that is not known.
  */
-static int read_marker(uint32_t *generation) {
+static int read_marker(uint16_t id, uint32_t *generation) {
     struct nvs_fs *stock_fs = get_stock_fs();
     if (!stock_fs) {
         return -ENODEV;
@@ -153,7 +156,7 @@ static int read_marker(uint32_t *generation) {
     ssize_t len = zmk_settings_store_test_fault(STORE_OP_MARKER_READ);
     if (len == 0) {
         k_mutex_lock(&settings_lock, K_FOREVER);
-        len = nvs_read(stock_fs, MARKER_ID, marker, sizeof(marker));
+        len = nvs_read(stock_fs, id, marker, sizeof(marker));
         k_mutex_unlock(&settings_lock);
     }
 
@@ -171,7 +174,36 @@ static int read_marker(uint32_t *generation) {
     return 0;
 }
 
-static int write_marker(uint32_t generation) {
+/**
+ * @brief Read both markers. One intact marker is enough.
+ *
+ * @param complete Whether both are intact.
+ * @retval 0 if there is a marker.
+ * @retval -ENOENT if both are missing, as after a factory reset.
+ * @retval <0 if that is not known, or if they disagree.
+ */
+static int read_markers(uint32_t *generation, bool *complete) {
+    uint32_t second_generation;
+    int first = read_marker(MARKER_ID_FIRST, generation);
+    int second = read_marker(MARKER_ID_SECOND, &second_generation);
+
+    *complete = first == 0 && second == 0;
+    if (*complete) {
+        return *generation == second_generation ? 0 : -EBADMSG;
+    }
+
+    if (second == 0) {
+        *generation = second_generation;
+    }
+
+    if (first == 0 || second == 0) {
+        return 0;
+    }
+
+    return first == -ENOENT ? second : first;
+}
+
+static int write_marker(uint16_t id, uint32_t generation) {
     struct nvs_fs *stock_fs = get_stock_fs();
     if (!stock_fs) {
         return -ENODEV;
@@ -186,7 +218,7 @@ static int write_marker(uint32_t generation) {
     int err = zmk_settings_store_test_fault(STORE_OP_MARKER_WRITE);
     if (err == 0) {
         k_mutex_lock(&settings_lock, K_FOREVER);
-        err = nvs_write(stock_fs, MARKER_ID, marker, sizeof(marker));
+        err = nvs_write(stock_fs, id, marker, sizeof(marker));
         k_mutex_unlock(&settings_lock);
     }
 
@@ -195,7 +227,7 @@ static int write_marker(uint32_t generation) {
     }
 
     uint32_t written;
-    err = read_marker(&written);
+    err = read_marker(id, &written);
     if (err < 0) {
         return err;
     }
@@ -203,20 +235,46 @@ static int write_marker(uint32_t generation) {
     return written == generation ? 0 : -EIO;
 }
 
-static int delete_marker(void) {
+/**
+ * @brief Write the markers that are not intact. NVS skips the others.
+ *
+ * @retval <0 if there is none afterwards. With one the next boot writes the other.
+ */
+static int write_markers(uint32_t generation) {
+    int first = write_marker(MARKER_ID_FIRST, generation);
+    int second = write_marker(MARKER_ID_SECOND, generation);
+    if (first < 0 || second < 0) {
+        LOG_ERR("Failed to write a marker of the settings partition (%d, %d)", first, second);
+    }
+
+    return first < 0 && second < 0 ? first : 0;
+}
+
+/**
+ * @brief Delete both markers. A power loss in between leaves one, so the settings stay whole.
+ */
+static int delete_markers(void) {
+    static const uint16_t ids[] = {MARKER_ID_FIRST, MARKER_ID_SECOND};
+
     struct nvs_fs *stock_fs = get_stock_fs();
     if (!stock_fs) {
         return -ENODEV;
     }
 
-    int err = zmk_settings_store_test_fault(STORE_OP_MARKER_DELETE);
-    if (err == 0) {
-        k_mutex_lock(&settings_lock, K_FOREVER);
-        err = nvs_delete(stock_fs, MARKER_ID);
-        k_mutex_unlock(&settings_lock);
+    for (int i = 0; i < ARRAY_SIZE(ids); i++) {
+        int err = zmk_settings_store_test_fault(STORE_OP_MARKER_DELETE);
+        if (err == 0) {
+            k_mutex_lock(&settings_lock, K_FOREVER);
+            err = nvs_delete(stock_fs, ids[i]);
+            k_mutex_unlock(&settings_lock);
+        }
+
+        if (err < 0) {
+            return err;
+        }
     }
 
-    return err;
+    return 0;
 }
 
 /**
@@ -250,13 +308,12 @@ static int is_blank(off_t offset, size_t size) {
 }
 
 static int init_fs(void) {
-#if IS_ENABLED(CONFIG_ZMK_STUDIO_TRANSPORT_TEST)
-    fs.flash_device = zmk_settings_store_test_get_flash();
-#endif
-
-    if (!device_is_ready(fs.flash_device)) {
+    fs.flash_device = zmk_settings_flash_guard_get();
+    if (!fs.flash_device) {
         return -ENODEV;
     }
+
+    zmk_settings_flash_guard_clear();
 
     struct flash_pages_info page;
     int err = flash_get_page_info_by_offs(fs.flash_device, fs.offset, &page);
@@ -269,6 +326,24 @@ static int init_fs(void) {
     fs.sector_count = DT_REG_SIZE(STORE_PARTITION) / page.size;
 
     return 0;
+}
+
+/**
+ * @brief Mount the partition again, as the next boot will. Everything that uses it holds the store
+ *        lock, so nothing reads it meanwhile.
+ */
+static int mount(void) {
+    fs.ready = false;
+    zmk_settings_flash_guard_clear();
+
+    int err = nvs_mount(&fs);
+    if (err == 0 && zmk_settings_flash_guard_has_failed()) {
+        // The mount takes a failed read for a used sector and goes on
+        fs.ready = false;
+        err = -EIO;
+    }
+
+    return err;
 }
 
 static int wipe(void) {
@@ -287,6 +362,10 @@ static int wipe(void) {
             int err = flash_erase(fs.flash_device, offset, fs.sector_size);
             if (err < 0) {
                 return err;
+            }
+
+            if (is_blank(offset, fs.sector_size) != 1) {
+                return -EIO;
             }
         }
     }
@@ -334,8 +413,20 @@ static int read_header(uint32_t *generation) {
 }
 
 /**
- * @brief Clear the partition and tie it to a new marker. There is no marker when this starts, so
- *        a boot after a power loss in here starts it again.
+ * @brief Write the markers of an empty partition. Without one nothing may be saved, since the next
+ *        boot would clear it.
+ */
+static enum zmk_settings_store_state tie_to_markers(uint32_t generation) {
+    // Make room for the markers first
+    zmk_settings_store_delete_legacy_entries();
+
+    return write_markers(generation) < 0 ? ZMK_SETTINGS_STORE_MARKER_UNREADABLE
+                                         : ZMK_SETTINGS_STORE_READY;
+}
+
+/**
+ * @brief Clear the partition and tie it to new markers. There is none when this starts, so a boot
+ *        after a power loss in here starts it again.
  */
 static enum zmk_settings_store_state format_storage(void) {
     uint32_t generation = 0;
@@ -350,7 +441,7 @@ static enum zmk_settings_store_state format_storage(void) {
 
     int err = wipe();
     if (err == 0) {
-        err = nvs_mount(&fs);
+        err = mount();
     }
 
     if (err == 0) {
@@ -362,17 +453,7 @@ static enum zmk_settings_store_state format_storage(void) {
         return ZMK_SETTINGS_STORE_MOUNT_FAILED;
     }
 
-    // Make room for the marker first
-    zmk_settings_store_delete_legacy_entries();
-
-    // Write the marker last. Without it nothing may be saved, since the next boot clears it again.
-    err = write_marker(generation);
-    if (err < 0) {
-        LOG_ERR("Failed to write the marker of the settings partition (%d)", err);
-        return ZMK_SETTINGS_STORE_MARKER_UNREADABLE;
-    }
-
-    return ZMK_SETTINGS_STORE_READY;
+    return tie_to_markers(generation);
 }
 
 // Commit record
@@ -487,6 +568,66 @@ static enum zmk_settings_store_state check_commit(struct commit *commit) {
 }
 
 /**
+ * @retval 0 if storage holds this commit record, or none if nothing is saved.
+ * @retval -ECANCELED if it holds another one.
+ * @retval <0 if it could not be read.
+ */
+static int check_stored_commit(const struct commit *commit) {
+    static uint8_t stored[COMMIT_MAX_SIZE];
+
+    ssize_t len = store_read(STORE_ID_COMMIT, stored, sizeof(stored));
+    if (len < 0 && len != -ENOENT) {
+        return len;
+    }
+
+    bool is_same = commit->len == 0
+                       ? len == -ENOENT
+                       : len == commit->len && memcmp(stored, commit->data, commit->len) == 0;
+
+    return is_same ? 0 : -ECANCELED;
+}
+
+/**
+ * @brief Mount the partition again and check that the live commit is still there. Do this after
+ *        every failure too, since NVS does not repair what it left behind before the next mount.
+ */
+static int recheck_live_commit(void) {
+    int err = mount();
+    return err < 0 ? err : check_stored_commit(&live_commit);
+}
+
+/**
+ * @brief Stop saving until a restart or a reset, and leave the bytes as they are.
+ */
+static void refuse_saves(void) {
+    state = ZMK_SETTINGS_STORE_CORRUPT;
+    live_commit.len = 0;
+}
+
+/**
+ * @retval 1 if storage holds a record of a feature, named by a commit or not.
+ * @retval 0 if not.
+ * @retval <0 if it could not be read.
+ */
+static int has_records(void) {
+    uint8_t version;
+
+    FOREACH_FEATURE(feature) {
+        for (int slot = 0; slot < feature->slot_count; slot++) {
+            for (int copy = 0; copy < 2; copy++) {
+                ssize_t len =
+                    store_read(STORE_ID_RECORD(feature->id, copy, slot), &version, sizeof(version));
+                if (len != -ENOENT) {
+                    return len < 0 ? len : 1;
+                }
+            }
+        }
+    }
+
+    return 0;
+}
+
+/**
  * @brief Delete every copy that the live commit does not name, then the intent record.
  */
 static int sweep_leftovers(void) {
@@ -530,24 +671,45 @@ static enum zmk_settings_store_state load_commit(void) {
     uint8_t intent[INTENT_SIZE];
     len = store_read(STORE_ID_INTENT, intent, sizeof(intent));
     if (len == -ENOENT) {
-        return ZMK_SETTINGS_STORE_READY;
+        // A save writes the intent before its records, so records alone mean that a commit is lost
+        return live_commit.len == 0 && has_records() != 0 ? ZMK_SETTINGS_STORE_CORRUPT
+                                                          : ZMK_SETTINGS_STORE_READY;
     }
 
-    if (len < 0) {
+    bool is_intent_valid = len == INTENT_SIZE && is_crc_valid(intent, INTENT_SIZE);
+    uint32_t sequence = is_intent_valid ? sys_get_le32(&intent[4]) : 0;
+
+    // The commit before the save that was cut off must be there, else no copy may be deleted
+    if (len < 0 ||
+        (is_intent_valid ? sequence > get_sequence(&live_commit) + 1 : live_commit.len == 0)) {
+        LOG_ERR("The commit record before save %d is lost", sequence);
         live_commit.len = 0;
         return ZMK_SETTINGS_STORE_CORRUPT;
     }
 
-    save_interrupted = len != INTENT_SIZE || !is_crc_valid(intent, INTENT_SIZE) ||
-                       sys_get_le32(&intent[4]) != get_sequence(&live_commit);
+    save_interrupted = !is_intent_valid || sequence != get_sequence(&live_commit);
 
     intent_left = true;
     int err = sweep_leftovers();
     if (err < 0) {
         LOG_WRN("Failed to delete old records, try again at the next save (%d)", err);
+
+        if (recheck_live_commit() < 0) {
+            live_commit.len = 0;
+            return ZMK_SETTINGS_STORE_CORRUPT;
+        }
     }
 
     return ZMK_SETTINGS_STORE_READY;
+}
+
+/**
+ * @brief Whether the partition was cleared but its markers could not be written.
+ */
+static bool is_only_header_left(void) {
+    uint8_t value;
+    return store_read(STORE_ID_COMMIT, &value, sizeof(value)) == -ENOENT &&
+           store_read(STORE_ID_INTENT, &value, sizeof(value)) == -ENOENT && has_records() == 0;
 }
 
 static enum zmk_settings_store_state open_storage(void) {
@@ -560,9 +722,10 @@ static enum zmk_settings_store_state open_storage(void) {
     }
 
     uint32_t marker_generation;
-    int marker = read_marker(&marker_generation);
+    bool are_markers_complete;
+    int marker = read_markers(&marker_generation, &are_markers_complete);
     if (marker < 0 && marker != -ENOENT) {
-        LOG_ERR("Failed to read the marker of the settings partition (%d)", marker);
+        LOG_ERR("Failed to read the markers of the settings partition (%d)", marker);
         return ZMK_SETTINGS_STORE_MARKER_UNREADABLE;
     }
 
@@ -574,7 +737,7 @@ static enum zmk_settings_store_state open_storage(void) {
 
     uint32_t generation = 0;
     if (!blank) {
-        int err = nvs_mount(&fs);
+        int err = mount();
         if (err < 0 && marker == 0) {
             LOG_ERR("Failed to mount the settings partition (%d)", err);
             return ZMK_SETTINGS_STORE_MOUNT_FAILED;
@@ -592,12 +755,22 @@ static enum zmk_settings_store_state open_storage(void) {
         }
 
         if (marker == 0 && generation == marker_generation) {
+            if (!are_markers_complete) {
+                LOG_WRN("Write the lost marker of the settings partition again");
+                write_markers(generation);
+            }
+
             return load_commit();
+        }
+
+        // Try only the markers again then, so a boot that cannot write them erases nothing
+        if (marker == -ENOENT && header == 0 && generation != 0 && is_only_header_left()) {
+            return tie_to_markers(generation);
         }
     }
 
-    // Delete the marker first, so a power loss from here on ends in a new start as well
-    if (marker == 0 && delete_marker() < 0) {
+    // Delete the markers first, so a power loss from here on ends in a new start as well
+    if (marker == 0 && delete_markers() < 0) {
         return ZMK_SETTINGS_STORE_MARKER_UNREADABLE;
     }
 
@@ -653,9 +826,17 @@ static int stage_records(void) {
 
 static void mark_all_clean(void) {
     FOREACH_FEATURE(feature) { feature->mark_clean(); }
+    all_changed = false;
 }
 
 static int apply_staged_cb(void *order) {
+    ZMK_SETTINGS_ASSERT_KEY_THREAD();
+
+    int fault = zmk_settings_store_test_fault(STORE_OP_APPLY);
+    if (fault < 0) {
+        return fault;
+    }
+
     uint32_t start = k_cycle_get_32();
 
     FOREACH_FEATURE(feature) {
@@ -693,7 +874,9 @@ static int apply_staged_cb(void *order) {
 }
 
 static int apply_staged(void) {
-    return zmk_settings_apply(apply_staged_cb, (void *)get_saved_order(&live_commit));
+    // The defaults go with the order of the keymap file, also while a commit is still in RAM
+    const uint8_t *order = state == ZMK_SETTINGS_STORE_READY ? get_saved_order(&live_commit) : NULL;
+    return zmk_settings_apply(apply_staged_cb, (void *)order);
 }
 
 static int apply_staged_with_retry(void) {
@@ -752,16 +935,18 @@ int zmk_settings_store_discard(void) {
 }
 
 int zmk_settings_store_reset(void) {
-    // The storage is not usable until the new marker is written
+    // The storage is not usable until a new marker is written
     state = ZMK_SETTINGS_STORE_MARKER_UNREADABLE;
-    int err = delete_marker();
+    int err = delete_markers();
     if (err < 0) {
-        LOG_ERR("Failed to delete the marker of the settings partition (%d)", err);
+        LOG_ERR("Failed to delete the markers of the settings partition (%d)", err);
         return err;
     }
 
     err = init_fs();
     state = err < 0 ? ZMK_SETTINGS_STORE_MOUNT_FAILED : format_storage();
+    // Until the defaults are applied the live settings differ from storage
+    all_changed = true;
     if (state == ZMK_SETTINGS_STORE_MOUNT_FAILED) {
         return -EIO;
     }
@@ -770,6 +955,7 @@ int zmk_settings_store_reset(void) {
     stage_defaults();
     err = apply_staged_with_retry();
     if (err < 0) {
+        LOG_ERR("The storage is cleared, but the settings in use could not be reset (%d)", err);
         return err;
     }
 
@@ -792,6 +978,15 @@ static int get_copy_only_in(struct commit *commit, struct commit *other, uint8_t
     return is_slot_live(other, feature_id, slot, copy) ? -1 : copy;
 }
 
+static bool is_slot_changed(const struct zmk_settings_feature *feature, uint16_t slot) {
+    if (!all_changed && !feature->slot_dirty(slot)) {
+        return false;
+    }
+
+    // A slot that was added and removed again has nothing to save or delete
+    return feature->slot_in_use(slot) || get_live_copy(&live_commit, feature->id, slot) >= 0;
+}
+
 static bool has_changes(void) {
     if (zmk_keymap_stored_order_changed()) {
         return true;
@@ -799,7 +994,7 @@ static bool has_changes(void) {
 
     FOREACH_FEATURE(feature) {
         for (int slot = 0; slot < feature->slot_count; slot++) {
-            if (feature->slot_dirty(slot)) {
+            if (is_slot_changed(feature, slot)) {
                 return true;
             }
         }
@@ -836,7 +1031,7 @@ static int prepare_next_commit(void) {
     data[0] = COMMIT_VERSION;
     sys_put_le32(get_sequence(&live_commit) + 1, &data[COMMIT_SEQUENCE]);
 
-    if (zmk_keymap_get_stored_order(&data[COMMIT_ORDER])) {
+    if (zmk_keymap_get_stored_order(&data[COMMIT_ORDER], get_saved_order(&live_commit))) {
         data[COMMIT_FLAGS] |= COMMIT_FLAG_ORDER;
 
         if (!zmk_keymap_is_stored_order_valid(&data[COMMIT_ORDER])) {
@@ -872,7 +1067,7 @@ static int prepare_next_commit(void) {
             uint8_t mask = BIT(slot % 8);
             if (!feature->slot_in_use(slot)) {
                 present[slot / 8] &= ~mask;
-            } else if (feature->slot_dirty(slot)) {
+            } else if (is_slot_changed(feature, slot)) {
                 // Leave the live copy alone until the commit
                 bool to_second_copy = get_live_copy(&live_commit, feature->id, slot) == 0;
                 present[slot / 8] |= mask;
@@ -986,45 +1181,46 @@ static void delete_copies_only_in(struct commit *commit, struct commit *other) {
     intent_left = store_delete(STORE_ID_INTENT) < 0;
 }
 
-/**
- * @brief Write the commit record and find out which one storage holds afterwards.
- *
- * @retval 0 if it is the new one.
- * @retval -ECANCELED if it is still the old one.
- * @retval <0 if it is not known.
- */
-static int write_commit(void) {
-    static uint8_t stored[COMMIT_MAX_SIZE];
-
-    int write_err = store_write(STORE_ID_COMMIT, next_commit.data, next_commit.len);
-    if (write_err < 0) {
-        LOG_ERR("Failed to write the commit record (%d)", write_err);
-    }
-
-    ssize_t len = store_read(STORE_ID_COMMIT, stored, sizeof(stored));
-    if (len == next_commit.len && memcmp(stored, next_commit.data, len) == 0) {
-        return 0;
-    }
-
-    bool is_old = live_commit.len == 0
-                      ? len == -ENOENT
-                      : len == live_commit.len && memcmp(stored, live_commit.data, len) == 0;
-
-    return is_old ? -ECANCELED : -EIO;
-}
-
 static int mark_saved_cb(void *arg) {
     mark_all_clean();
     zmk_keymap_mark_order_stored();
     return 0;
 }
 
-static int save_records(void) {
-    int err = intent_left ? sweep_leftovers() : 0;
+/**
+ * @brief Write the intent, the new copies and the commit record.
+ */
+static int write_next_commit(void) {
+    int err = write_intent();
     if (err == 0) {
-        err = prepare_next_commit();
+        err = write_new_copies();
     }
 
+    if (err == 0) {
+        err = store_write(STORE_ID_COMMIT, next_commit.data, next_commit.len);
+    }
+
+    return err;
+}
+
+static int save_records(void) {
+    // A read may have failed since the last mount, and then nothing can be written
+    int err = zmk_settings_flash_guard_has_failed() ? recheck_live_commit() : 0;
+    if (err < 0) {
+        refuse_saves();
+        return err;
+    }
+
+    err = intent_left ? sweep_leftovers() : 0;
+    if (err < 0) {
+        if (recheck_live_commit() < 0) {
+            refuse_saves();
+        }
+
+        return err;
+    }
+
+    err = prepare_next_commit();
     if (err == 0) {
         err = check_space();
     }
@@ -1033,28 +1229,43 @@ static int save_records(void) {
         return err;
     }
 
-    err = write_intent();
+    int write_err = write_next_commit();
+
+    // Storage decides which commit is live, whatever the writes reported
+    err = mount();
     if (err == 0) {
-        err = write_new_copies();
+        err = check_stored_commit(&next_commit);
     }
 
-    if (err == 0) {
-        err = write_commit();
-        if (err < 0 && err != -ECANCELED) {
-            // Either commit may be the one the next boot finds, so keep the copies of both
-            state = ZMK_SETTINGS_STORE_CORRUPT;
-            live_commit.len = 0;
-            return err;
-        }
+    bool is_saved = err == 0;
+    if (err == -ECANCELED) {
+        err = check_stored_commit(&live_commit);
     }
 
     if (err < 0) {
-        delete_copies_only_in(&next_commit, &live_commit);
+        // Either commit may be the one the next boot finds, so keep the copies of both
+        refuse_saves();
         return err;
     }
 
-    delete_copies_only_in(&live_commit, &next_commit);
-    live_commit = next_commit;
+    if (is_saved) {
+        delete_copies_only_in(&live_commit, &next_commit);
+        live_commit = next_commit;
+    } else {
+        delete_copies_only_in(&next_commit, &live_commit);
+    }
+
+    // The clean-up can move records too, so look again before the result is final
+    err = recheck_live_commit();
+    if (err < 0) {
+        refuse_saves();
+        return err;
+    }
+
+    if (!is_saved) {
+        return write_err < 0 ? write_err : -EIO;
+    }
+
     save_interrupted = false;
 
     return zmk_settings_apply(mark_saved_cb, NULL);

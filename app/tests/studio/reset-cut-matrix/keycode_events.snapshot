@@ -12,7 +12,38 @@ zss: boot state 0, interrupted 0, unreadable 0, saves 2
 zss: format
 zss: apply took 0 us
 zss: format
+zss: format
 zss: apply took 0 us
+zss: boot state 0, interrupted 0, unreadable 0, saves 0
+zss: apply took 0 us
+zss: boot state 0, interrupted 0, unreadable 0, saves 1
+zss: format
+zss: apply took 0 us
+zss: format
+zss: format
+zss: apply took 0 us
+zss: boot state 0, interrupted 0, unreadable 0, saves 0
+zss: apply took 0 us
+zss: boot state 0, interrupted 0, unreadable 0, saves 1
+zss: format
+zss: apply took 0 us
+zss: format
+zss: format
+zss: apply took 0 us
+zss: boot state 0, interrupted 0, unreadable 0, saves 0
+zss: apply took 0 us
+zss: boot state 0, interrupted 0, unreadable 0, saves 1
+zss: format
+zss: apply took 0 us
+zss: format
+zss: format
+zss: apply took 0 us
+zss: boot state 0, interrupted 0, unreadable 0, saves 0
+zss: apply took 0 us
+zss: boot state 0, interrupted 0, unreadable 0, saves 1
+zss: format
+zss: apply took 0 us
+zss: format
 zss: format
 zss: apply took 0 us
 zss: boot state 0, interrupted 0, unreadable 0, saves 0
@@ -22,43 +53,6 @@ zss: format
 zss: apply took 0 us
 zss: format
 zss: apply took 0 us
-zss: format
-zss: apply took 0 us
-zss: boot state 0, interrupted 0, unreadable 0, saves 0
-zss: apply took 0 us
-zss: boot state 0, interrupted 0, unreadable 0, saves 1
-zss: format
-zss: apply took 0 us
-zss: format
-zss: apply took 0 us
-zss: format
-zss: apply took 0 us
-zss: boot state 0, interrupted 0, unreadable 0, saves 0
-zss: apply took 0 us
-zss: boot state 0, interrupted 0, unreadable 0, saves 1
-zss: format
-zss: apply took 0 us
-zss: format
-zss: apply took 0 us
-zss: format
-zss: apply took 0 us
-zss: boot state 0, interrupted 0, unreadable 0, saves 0
-zss: apply took 0 us
-zss: boot state 0, interrupted 0, unreadable 0, saves 1
-zss: format
-zss: apply took 0 us
-zss: format
-zss: apply took 0 us
-zss: format
-zss: apply took 0 us
-zss: boot state 0, interrupted 0, unreadable 0, saves 0
-zss: apply took 0 us
-zss: boot state 0, interrupted 0, unreadable 0, saves 1
-zss: format
-zss: apply took 0 us
-zss: format
-zss: apply took 0 us
-zss: format
 zss: apply took 0 us
 zss: boot state 0, interrupted 0, unreadable 0, saves 0
 zss: apply took 0 us
@@ -81,7 +75,38 @@ zss: boot state 0, interrupted 0, unreadable 0, saves 2
 zss: format
 zss: apply took 0 us
 zss: format
+zss: format
 zss: apply took 0 us
+zss: boot state 0, interrupted 0, unreadable 0, saves 0
+zss: apply took 0 us
+zss: boot state 0, interrupted 0, unreadable 0, saves 1
+zss: format
+zss: apply took 0 us
+zss: format
+zss: format
+zss: apply took 0 us
+zss: boot state 0, interrupted 0, unreadable 0, saves 0
+zss: apply took 0 us
+zss: boot state 0, interrupted 0, unreadable 0, saves 1
+zss: format
+zss: apply took 0 us
+zss: format
+zss: format
+zss: apply took 0 us
+zss: boot state 0, interrupted 0, unreadable 0, saves 0
+zss: apply took 0 us
+zss: boot state 0, interrupted 0, unreadable 0, saves 1
+zss: format
+zss: apply took 0 us
+zss: format
+zss: format
+zss: apply took 0 us
+zss: boot state 0, interrupted 0, unreadable 0, saves 0
+zss: apply took 0 us
+zss: boot state 0, interrupted 0, unreadable 0, saves 1
+zss: format
+zss: apply took 0 us
+zss: format
 zss: format
 zss: apply took 0 us
 zss: boot state 0, interrupted 0, unreadable 0, saves 0
@@ -91,43 +116,6 @@ zss: format
 zss: apply took 0 us
 zss: format
 zss: apply took 0 us
-zss: format
-zss: apply took 0 us
-zss: boot state 0, interrupted 0, unreadable 0, saves 0
-zss: apply took 0 us
-zss: boot state 0, interrupted 0, unreadable 0, saves 1
-zss: format
-zss: apply took 0 us
-zss: format
-zss: apply took 0 us
-zss: format
-zss: apply took 0 us
-zss: boot state 0, interrupted 0, unreadable 0, saves 0
-zss: apply took 0 us
-zss: boot state 0, interrupted 0, unreadable 0, saves 1
-zss: format
-zss: apply took 0 us
-zss: format
-zss: apply took 0 us
-zss: format
-zss: apply took 0 us
-zss: boot state 0, interrupted 0, unreadable 0, saves 0
-zss: apply took 0 us
-zss: boot state 0, interrupted 0, unreadable 0, saves 1
-zss: format
-zss: apply took 0 us
-zss: format
-zss: apply took 0 us
-zss: format
-zss: apply took 0 us
-zss: boot state 0, interrupted 0, unreadable 0, saves 0
-zss: apply took 0 us
-zss: boot state 0, interrupted 0, unreadable 0, saves 1
-zss: format
-zss: apply took 0 us
-zss: format
-zss: apply took 0 us
-zss: format
 zss: apply took 0 us
 zss: boot state 0, interrupted 0, unreadable 0, saves 0
 zss: apply took 0 us
@@ -144,7 +132,6 @@ zss: cut each write of a reset with room 100: 7 cuts, 1 old, 7 new, 0 interrupte
 zss: format
 zss: apply took 0 us
 zss: format
-zss: apply took 0 us
 zss: format
 zss: apply took 0 us
 zss: boot state 0, interrupted 0, unreadable 0, saves 0
@@ -153,7 +140,6 @@ zss: boot state 0, interrupted 0, unreadable 0, saves 1
 zss: format
 zss: apply took 0 us
 zss: format
-zss: apply took 0 us
 zss: format
 zss: apply took 0 us
 zss: boot state 0, interrupted 0, unreadable 0, saves 0
@@ -162,7 +148,6 @@ zss: boot state 0, interrupted 0, unreadable 0, saves 1
 zss: format
 zss: apply took 0 us
 zss: format
-zss: apply took 0 us
 zss: format
 zss: apply took 0 us
 zss: boot state 0, interrupted 0, unreadable 0, saves 0
@@ -171,7 +156,6 @@ zss: boot state 0, interrupted 0, unreadable 0, saves 1
 zss: format
 zss: apply took 0 us
 zss: format
-zss: apply took 0 us
 zss: format
 zss: apply took 0 us
 zss: boot state 0, interrupted 0, unreadable 0, saves 0
@@ -180,7 +164,6 @@ zss: boot state 0, interrupted 0, unreadable 0, saves 1
 zss: format
 zss: apply took 0 us
 zss: format
-zss: apply took 0 us
 zss: format
 zss: apply took 0 us
 zss: boot state 0, interrupted 0, unreadable 0, saves 0
@@ -189,7 +172,6 @@ zss: boot state 0, interrupted 0, unreadable 0, saves 1
 zss: format
 zss: apply took 0 us
 zss: format
-zss: apply took 0 us
 zss: format
 zss: apply took 0 us
 zss: boot state 0, interrupted 0, unreadable 0, saves 0
@@ -198,7 +180,6 @@ zss: boot state 0, interrupted 0, unreadable 0, saves 1
 zss: format
 zss: apply took 0 us
 zss: format
-zss: apply took 0 us
 zss: format
 zss: apply took 0 us
 zss: boot state 0, interrupted 0, unreadable 0, saves 0
@@ -207,7 +188,6 @@ zss: boot state 0, interrupted 0, unreadable 0, saves 1
 zss: format
 zss: apply took 0 us
 zss: format
-zss: apply took 0 us
 zss: format
 zss: apply took 0 us
 zss: boot state 0, interrupted 0, unreadable 0, saves 0
@@ -216,7 +196,6 @@ zss: boot state 0, interrupted 0, unreadable 0, saves 1
 zss: format
 zss: apply took 0 us
 zss: format
-zss: apply took 0 us
 zss: format
 zss: apply took 0 us
 zss: boot state 0, interrupted 0, unreadable 0, saves 0
@@ -225,7 +204,6 @@ zss: boot state 0, interrupted 0, unreadable 0, saves 1
 zss: format
 zss: apply took 0 us
 zss: format
-zss: apply took 0 us
 zss: format
 zss: apply took 0 us
 zss: boot state 0, interrupted 0, unreadable 0, saves 0
@@ -234,7 +212,6 @@ zss: boot state 0, interrupted 0, unreadable 0, saves 1
 zss: format
 zss: apply took 0 us
 zss: format
-zss: apply took 0 us
 zss: format
 zss: apply took 0 us
 zss: boot state 0, interrupted 0, unreadable 0, saves 0
@@ -243,7 +220,6 @@ zss: boot state 0, interrupted 0, unreadable 0, saves 1
 zss: format
 zss: apply took 0 us
 zss: format
-zss: apply took 0 us
 zss: format
 zss: apply took 0 us
 zss: boot state 0, interrupted 0, unreadable 0, saves 0
@@ -252,7 +228,6 @@ zss: boot state 0, interrupted 0, unreadable 0, saves 1
 zss: format
 zss: apply took 0 us
 zss: format
-zss: apply took 0 us
 zss: format
 zss: apply took 0 us
 zss: boot state 0, interrupted 0, unreadable 0, saves 0
@@ -261,7 +236,6 @@ zss: boot state 0, interrupted 0, unreadable 0, saves 1
 zss: format
 zss: apply took 0 us
 zss: format
-zss: apply took 0 us
 zss: format
 zss: apply took 0 us
 zss: boot state 0, interrupted 0, unreadable 0, saves 0
@@ -270,7 +244,6 @@ zss: boot state 0, interrupted 0, unreadable 0, saves 1
 zss: format
 zss: apply took 0 us
 zss: format
-zss: apply took 0 us
 zss: format
 zss: apply took 0 us
 zss: boot state 0, interrupted 0, unreadable 0, saves 0
@@ -279,7 +252,6 @@ zss: boot state 0, interrupted 0, unreadable 0, saves 1
 zss: format
 zss: apply took 0 us
 zss: format
-zss: apply took 0 us
 zss: format
 zss: apply took 0 us
 zss: boot state 0, interrupted 0, unreadable 0, saves 0
@@ -288,7 +260,6 @@ zss: boot state 0, interrupted 0, unreadable 0, saves 1
 zss: format
 zss: apply took 0 us
 zss: format
-zss: apply took 0 us
 zss: format
 zss: apply took 0 us
 zss: boot state 0, interrupted 0, unreadable 0, saves 0
@@ -297,7 +268,6 @@ zss: boot state 0, interrupted 0, unreadable 0, saves 1
 zss: format
 zss: apply took 0 us
 zss: format
-zss: apply took 0 us
 zss: format
 zss: apply took 0 us
 zss: boot state 0, interrupted 0, unreadable 0, saves 0
@@ -306,7 +276,6 @@ zss: boot state 0, interrupted 0, unreadable 0, saves 1
 zss: format
 zss: apply took 0 us
 zss: format
-zss: apply took 0 us
 zss: format
 zss: apply took 0 us
 zss: boot state 0, interrupted 0, unreadable 0, saves 0
@@ -315,7 +284,6 @@ zss: boot state 0, interrupted 0, unreadable 0, saves 1
 zss: format
 zss: apply took 0 us
 zss: format
-zss: apply took 0 us
 zss: format
 zss: apply took 0 us
 zss: boot state 0, interrupted 0, unreadable 0, saves 0
@@ -324,7 +292,6 @@ zss: boot state 0, interrupted 0, unreadable 0, saves 1
 zss: format
 zss: apply took 0 us
 zss: format
-zss: apply took 0 us
 zss: format
 zss: apply took 0 us
 zss: boot state 0, interrupted 0, unreadable 0, saves 0
@@ -333,7 +300,6 @@ zss: boot state 0, interrupted 0, unreadable 0, saves 1
 zss: format
 zss: apply took 0 us
 zss: format
-zss: apply took 0 us
 zss: format
 zss: apply took 0 us
 zss: boot state 0, interrupted 0, unreadable 0, saves 0
@@ -342,7 +308,6 @@ zss: boot state 0, interrupted 0, unreadable 0, saves 1
 zss: format
 zss: apply took 0 us
 zss: format
-zss: apply took 0 us
 zss: format
 zss: apply took 0 us
 zss: boot state 0, interrupted 0, unreadable 0, saves 0
@@ -351,7 +316,6 @@ zss: boot state 0, interrupted 0, unreadable 0, saves 1
 zss: format
 zss: apply took 0 us
 zss: format
-zss: apply took 0 us
 zss: format
 zss: apply took 0 us
 zss: boot state 0, interrupted 0, unreadable 0, saves 0
@@ -360,7 +324,6 @@ zss: boot state 0, interrupted 0, unreadable 0, saves 1
 zss: format
 zss: apply took 0 us
 zss: format
-zss: apply took 0 us
 zss: format
 zss: apply took 0 us
 zss: boot state 0, interrupted 0, unreadable 0, saves 0
@@ -369,7 +332,6 @@ zss: boot state 0, interrupted 0, unreadable 0, saves 1
 zss: format
 zss: apply took 0 us
 zss: format
-zss: apply took 0 us
 zss: format
 zss: apply took 0 us
 zss: boot state 0, interrupted 0, unreadable 0, saves 0
@@ -378,7 +340,6 @@ zss: boot state 0, interrupted 0, unreadable 0, saves 1
 zss: format
 zss: apply took 0 us
 zss: format
-zss: apply took 0 us
 zss: format
 zss: apply took 0 us
 zss: boot state 0, interrupted 0, unreadable 0, saves 0
@@ -387,7 +348,6 @@ zss: boot state 0, interrupted 0, unreadable 0, saves 1
 zss: format
 zss: apply took 0 us
 zss: format
-zss: apply took 0 us
 zss: format
 zss: apply took 0 us
 zss: boot state 0, interrupted 0, unreadable 0, saves 0
@@ -396,7 +356,6 @@ zss: boot state 0, interrupted 0, unreadable 0, saves 1
 zss: format
 zss: apply took 0 us
 zss: format
-zss: apply took 0 us
 zss: format
 zss: apply took 0 us
 zss: boot state 0, interrupted 0, unreadable 0, saves 0
@@ -405,7 +364,6 @@ zss: boot state 0, interrupted 0, unreadable 0, saves 1
 zss: format
 zss: apply took 0 us
 zss: format
-zss: apply took 0 us
 zss: format
 zss: apply took 0 us
 zss: boot state 0, interrupted 0, unreadable 0, saves 0
@@ -428,4 +386,77 @@ zss: boot state 0, interrupted 0, unreadable 0, saves 0
 zss: apply took 0 us
 zss: boot state 0, interrupted 0, unreadable 0, saves 1
 zss: cut each erase of a reset with room 100: 30 cuts, 0 old, 32 new, 0 interrupted, 0 failures
+zss: format
+zss: apply took 0 us
+zss: apply took 0 us
+zss: boot state 0, interrupted 0, unreadable 0, saves 1
+zss: apply took 0 us
+zss: boot state 0, interrupted 0, unreadable 0, saves 2
+zss: format
+zss: apply took 0 us
+zss: apply took 0 us
+zss: boot state 0, interrupted 0, unreadable 0, saves 1
+zss: apply took 0 us
+zss: boot state 0, interrupted 0, unreadable 0, saves 2
+zss: format
+zss: apply took 0 us
+zss: apply took 0 us
+zss: boot state 0, interrupted 0, unreadable 0, saves 1
+zss: apply took 0 us
+zss: boot state 0, interrupted 0, unreadable 0, saves 2
+zss: format
+zss: apply took 0 us
+zss: apply took 0 us
+zss: boot state 0, interrupted 0, unreadable 0, saves 1
+zss: apply took 0 us
+zss: boot state 0, interrupted 0, unreadable 0, saves 2
+zss: format
+zss: apply took 0 us
+zss: format
+zss: apply took 0 us
+zss: apply took 0 us
+zss: boot state 0, interrupted 0, unreadable 0, saves 0
+zss: apply took 0 us
+zss: boot state 0, interrupted 0, unreadable 0, saves 1
+zss: format
+zss: apply took 0 us
+zss: format
+zss: apply took 0 us
+zss: apply took 0 us
+zss: boot state 0, interrupted 0, unreadable 0, saves 0
+zss: apply took 0 us
+zss: boot state 0, interrupted 0, unreadable 0, saves 1
+zss: format
+zss: apply took 0 us
+zss: format
+zss: apply took 0 us
+zss: apply took 0 us
+zss: boot state 0, interrupted 0, unreadable 0, saves 0
+zss: apply took 0 us
+zss: boot state 0, interrupted 0, unreadable 0, saves 1
+zss: format
+zss: apply took 0 us
+zss: format
+zss: apply took 0 us
+zss: apply took 0 us
+zss: boot state 0, interrupted 0, unreadable 0, saves 0
+zss: apply took 0 us
+zss: boot state 0, interrupted 0, unreadable 0, saves 1
+zss: format
+zss: apply took 0 us
+zss: format
+zss: apply took 0 us
+zss: apply took 0 us
+zss: boot state 0, interrupted 0, unreadable 0, saves 0
+zss: apply took 0 us
+zss: boot state 0, interrupted 0, unreadable 0, saves 1
+zss: format
+zss: apply took 0 us
+zss: format
+zss: apply took 0 us
+zss: apply took 0 us
+zss: boot state 0, interrupted 0, unreadable 0, saves 0
+zss: apply took 0 us
+zss: boot state 0, interrupted 0, unreadable 0, saves 1
+zss: cut each marker change of a reset with room 0: 8 cuts, 4 old, 6 new, 0 interrupted, 0 failures
 boot 0 exit

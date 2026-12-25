@@ -1,0 +1,21 @@
+zss: format
+zss: apply took 0 us
+zss: boot state 0, interrupted 0, unreadable 0, saves 0
+pressed: usage_page 0x07 keycode 0x04 implicit_mods 0x00 explicit_mods 0x00
+released: usage_page 0x07 keycode 0x04 implicit_mods 0x00 explicit_mods 0x00
+boot 0 usb reply ab0a1808012a144a120a100803120c080312001a001a001a001a00ad
+boot 0 usb reply ab12042a020801ad
+layer_changed: layer 3 state 1
+layer_changed: layer 3 state 0
+zss: apply took 0 us
+boot 0 usb reply ab0a0608022a022801ad
+boot 0 usb reply ab12042a020800ad
+boot 0 usb reply ab0a1808032a144a120a100803120c080312001a001a001a001a00ad
+boot 0 usb reply ab12042a020801ad
+layer_changed: layer 3 state 1
+zss: format
+layer_changed: layer 3 state 0
+zss: apply took 0 us
+boot 0 usb reply ab0a0608041a022001ad
+boot 0 usb reply ab12042a020800ad
+boot 0 exit

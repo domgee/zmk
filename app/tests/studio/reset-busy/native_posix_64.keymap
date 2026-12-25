@@ -1,0 +1,113 @@
+#include "../behavior_keymap.dtsi"
+
+/*
+ * Storage is cleared while the settings in use stay. They count as unsaved, and a Save or a Discard repairs
+ * that.
+ */
+
+&kscan {
+    events = <
+        ZMK_MOCK_PRESS(0,0,50)
+        ZMK_MOCK_RELEASE(0,0,3400)
+        ZMK_MOCK_PRESS(0,0,50)
+        ZMK_MOCK_RELEASE(0,0,500)
+        ZMK_MOCK_PRESS(0,0,10)
+        ZMK_MOCK_RELEASE(0,0,10)
+    >;
+};
+
+&studio_test {
+    /* request_id: 1 keymap { set_layer_binding { layer_id: 0 key_position: 0 binding { behavior_id: 50397 param1: 458779 param2: 0 } } } */
+    request_200_boot_0 {
+        at-ms = <200>;
+        frame = [ab 08 01 2a 0c 12 0a 1a 08 08 ba 93 06 10 9b 80 1c ad];
+    };
+
+    /* request_id: 2 keymap { move_layer { start_index: 1 dest_index: 2 } } */
+    request_210_boot_0 {
+        at-ms = <210>;
+        frame = [ab 08 02 2a 06 42 04 08 01 10 02 ad];
+    };
+
+    /* request_id: 3 keymap { save_changes: true } */
+    request_220_boot_0 {
+        at-ms = <220>;
+        frame = [ab 08 03 2a 02 20 01 ad];
+    };
+
+    fail_store_op_230_boot_0 {
+        at-ms = <230>;
+        command = "fail-store-op";
+        args = <7 1 101>;
+    };
+
+    /* request_id: 4 core { reset_settings: true } */
+    request_240_boot_0 {
+        at-ms = <240>;
+        frame = [ab 08 04 1a 02 20 01 ad];
+    };
+
+    log_store_2000_boot_0 {
+        at-ms = <2000>;
+        command = "log-store";
+    };
+
+    /* request_id: 5 keymap { check_unsaved_changes: true } */
+    request_2010_boot_0 {
+        at-ms = <2010>;
+        frame = [ab 08 05 2a 02 18 01 ad];
+    };
+
+    /* request_id: 6 keymap { save_changes: true } */
+    request_2020_boot_0 {
+        at-ms = <2020>;
+        frame = [ab 08 06 2a 02 20 01 ad];
+    };
+
+    /* request_id: 7 keymap { check_unsaved_changes: true } */
+    request_2030_boot_0 {
+        at-ms = <2030>;
+        frame = [ab 08 07 2a 02 18 01 ad];
+    };
+
+    fail_store_op_2040_boot_0 {
+        at-ms = <2040>;
+        command = "fail-store-op";
+        args = <7 1 101>;
+    };
+
+    /* request_id: 8 core { reset_settings: true } */
+    request_2050_boot_0 {
+        at-ms = <2050>;
+        frame = [ab 08 08 1a 02 20 01 ad];
+    };
+
+    /* request_id: 9 keymap { discard_changes: true } */
+    request_4000_boot_0 {
+        at-ms = <4000>;
+        frame = [ab 08 09 2a 02 28 01 ad];
+    };
+
+    /* request_id: 10 keymap { check_unsaved_changes: true } */
+    request_4010_boot_0 {
+        at-ms = <4010>;
+        frame = [ab 08 0a 2a 02 18 01 ad];
+    };
+
+    exit_4100_boot_0 {
+        at-ms = <4100>;
+        command = "exit";
+    };
+
+    log_store_200_boot_1 {
+        at-ms = <200>;
+        boot = <1>;
+        command = "log-store";
+    };
+
+    exit_4100_boot_1 {
+        at-ms = <4100>;
+        boot = <1>;
+        command = "exit";
+    };
+};

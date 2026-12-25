@@ -1,5 +1,9 @@
 #include "../behavior_keymap.dtsi"
 
+/*
+ * The next boot writes only the markers and clears nothing
+ */
+
 &kscan {
     events = <
         ZMK_MOCK_PRESS(0,0,50)
@@ -8,7 +12,7 @@
 };
 
 &studio_test {
-    fail-in-boot = <0 4 1 1>;
+    fail-in-boot = <0 4 1 2>;
 
     log_store_200_boot_0 {
         at-ms = <200>;

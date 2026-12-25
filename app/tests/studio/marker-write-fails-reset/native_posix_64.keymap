@@ -25,7 +25,7 @@
     fail_store_op_220_boot_0 {
         at-ms = <220>;
         command = "fail-store-op";
-        args = <4 1 1>;
+        args = <4 1 2>;
     };
 
     /* request_id: 3 core { reset_settings: true } */

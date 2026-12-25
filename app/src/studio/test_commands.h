@@ -41,6 +41,10 @@ enum test_command {
     COMMAND_garble_store,
     COMMAND_cut_matrix,
     COMMAND_fail_matrix,
+    COMMAND_fail_flash_matrix,
+    COMMAND_damage_entry,
+    COMMAND_log_record,
+    COMMAND_log_flash_calls,
 };
 
 /**

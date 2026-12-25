@@ -10,6 +10,7 @@
 #include <stddef.h>
 #include <stdint.h>
 
+#include <zephyr/sys/__assert.h>
 #include <zephyr/sys/iterable_sections.h>
 #include <zephyr/sys/util.h>
 
@@ -160,6 +161,15 @@ uint32_t zmk_settings_store_last_apply_us(void);
  */
 int zmk_settings_apply(int (*fn)(void *arg), void *arg);
 
+bool zmk_settings_is_key_thread(void);
+
+#if IS_ENABLED(CONFIG_ZMK_STUDIO_TRANSPORT_TEST)
+/** Fail a host test that changes live settings on another thread than the key thread. */
+#define ZMK_SETTINGS_ASSERT_KEY_THREAD()                                                           \
+    __ASSERT(zmk_settings_is_key_thread(), "Settings change on another thread than the key "       \
+                                           "thread")
+#endif // IS_ENABLED(CONFIG_ZMK_STUDIO_TRANSPORT_TEST)
+
 #else
 
 static inline void zmk_settings_store_lock(void) {}
@@ -167,3 +177,7 @@ static inline void zmk_settings_store_unlock(void) {}
 static inline int zmk_settings_apply(int (*fn)(void *arg), void *arg) { return fn(arg); }
 
 #endif // IS_ENABLED(CONFIG_ZMK_SETTINGS_STORE)
+
+#ifndef ZMK_SETTINGS_ASSERT_KEY_THREAD
+#define ZMK_SETTINGS_ASSERT_KEY_THREAD()
+#endif

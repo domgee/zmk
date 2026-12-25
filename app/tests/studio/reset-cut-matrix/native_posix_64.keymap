@@ -26,6 +26,12 @@
         args = <1 100 1>;
     };
 
+    cut_matrix_500 {
+        at-ms = <500>;
+        command = "cut-matrix";
+        args = <1 0 2>;
+    };
+
     exit_1000 {
         at-ms = <1000>;
         command = "exit";

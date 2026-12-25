@@ -22,8 +22,9 @@
 #define STORE_ID_RECORD(_feature, _copy, _slot) ((_feature) << 10 | (_copy) << 9 | (_slot))
 #define STORE_MAX_SLOTS 512
 
-// The settings backend uses only ids from 0x8000, so this one stays clear of it
-#define MARKER_ID 0x5A53
+// The settings backend uses only ids from 0x8000, so these stay clear of it
+#define MARKER_ID_FIRST 0x5A53
+#define MARKER_ID_SECOND 0x5A54
 
 #define HEADER_SIZE 16
 #define HEADER_MAGIC 0x3153535A
@@ -44,6 +45,23 @@
  */
 void zmk_settings_store_delete_legacy_entries(void);
 
+/**
+ * @brief Get the flash device for the settings partition. It refuses writes and erases after the
+ *        first failure.
+ * @return NULL if the flash is not ready.
+ */
+const struct device *zmk_settings_flash_guard_get(void);
+
+/**
+ * @brief Whether a read, write or erase failed since the last clear.
+ */
+bool zmk_settings_flash_guard_has_failed(void);
+
+/**
+ * @brief Allow writes and erases again. Only a mount may follow, since NVS has to look first.
+ */
+void zmk_settings_flash_guard_clear(void);
+
 enum store_op {
     STORE_OP_READ,
     STORE_OP_WRITE,
@@ -52,6 +70,7 @@ enum store_op {
     STORE_OP_MARKER_WRITE,
     STORE_OP_MARKER_DELETE,
     STORE_OP_BLANK_CHECK,
+    STORE_OP_APPLY,
     STORE_OP_COUNT,
 };
 
@@ -78,10 +97,12 @@ enum store_cut {
     STORE_CUT_NONE,
     STORE_CUT_WRITE,
     STORE_CUT_ERASE,
+    STORE_CUT_MARKER,
 };
 
 /**
- * @brief Cut the power of the settings partition after a number of writes or erases.
+ * @brief Cut the power after a number of writes or erases of the settings partition, or of writes
+ *        and deletes of the markers.
  *
  * @param calls Number of calls of that kind that still reach the flash.
  * @param half Whether half of the next one reaches the flash too.
@@ -89,9 +110,11 @@ enum store_cut {
 void zmk_settings_store_test_cut_flash(enum store_cut kind, uint32_t calls, bool half);
 
 /**
- * @brief Whether the power is off.
+ * @brief Count a write or delete of a marker.
+ *
+ * @retval true if the power is off, so it must not reach the flash.
  */
-bool zmk_settings_store_test_is_cut(void);
+bool zmk_settings_store_test_cut_marker(void);
 
 /**
  * @brief Let writes and erases through again.
@@ -99,6 +122,43 @@ bool zmk_settings_store_test_is_cut(void);
  * @retval true if the power was off.
  */
 bool zmk_settings_store_test_clear_cut(void);
+
+enum store_flash_op {
+    STORE_FLASH_READ,
+    STORE_FLASH_WRITE,
+    STORE_FLASH_ERASE,
+    STORE_FLASH_OP_COUNT,
+};
+
+enum store_flash_fault {
+    // Do nothing and return an error
+    STORE_FLASH_FAULT_FAIL,
+    // Do nothing and return success
+    STORE_FLASH_FAULT_DROP,
+    // Do half of it and return an error
+    STORE_FLASH_FAULT_HALF,
+};
+
+/**
+ * @brief Fail calls of the flash driver for the settings partition.
+ *
+ * @param skip Number of calls of that kind that still work first.
+ * @param count Number of calls that fail then. Later ones work again.
+ */
+void zmk_settings_store_test_set_flash_fault(enum store_flash_op op, uint32_t skip, uint32_t count,
+                                             enum store_flash_fault fault);
+
+/**
+ * @brief Let every call work again.
+ *
+ * @retval true if one failed.
+ */
+bool zmk_settings_store_test_clear_flash_fault(void);
+
+/**
+ * @brief Get the number of calls of the flash driver since boot.
+ */
+uint32_t zmk_settings_store_test_get_flash_calls(enum store_flash_op op);
 
 #else
 

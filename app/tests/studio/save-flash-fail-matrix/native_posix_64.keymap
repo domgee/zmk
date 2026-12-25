@@ -1,0 +1,55 @@
+#include "../behavior_keymap.dtsi"
+
+/*
+ * Whatever a save reports is what the restart finds
+ */
+
+&kscan {
+    events = <
+        ZMK_MOCK_PRESS(0,0,50)
+        ZMK_MOCK_RELEASE(0,0,10)
+    >;
+};
+
+&studio_test {
+    fail_flash_matrix_200 {
+        at-ms = <200>;
+        command = "fail-flash-matrix";
+        args = <0 0 1 0 1>;
+    };
+
+    fail_flash_matrix_300 {
+        at-ms = <300>;
+        command = "fail-flash-matrix";
+        args = <0 0 1 1 1>;
+    };
+
+    fail_flash_matrix_400 {
+        at-ms = <400>;
+        command = "fail-flash-matrix";
+        args = <0 0 1 2 1>;
+    };
+
+    fail_flash_matrix_500 {
+        at-ms = <500>;
+        command = "fail-flash-matrix";
+        args = <0 0 1 3 1>;
+    };
+
+    fail_flash_matrix_600 {
+        at-ms = <600>;
+        command = "fail-flash-matrix";
+        args = <0 0 0 0 29>;
+    };
+
+    fail_flash_matrix_700 {
+        at-ms = <700>;
+        command = "fail-flash-matrix";
+        args = <0 0 0 3 61>;
+    };
+
+    exit_3000 {
+        at-ms = <3000>;
+        command = "exit";
+    };
+};

@@ -324,6 +324,8 @@ static bool is_same_binding(const struct zmk_behavior_binding *a,
 
 int zmk_keymap_set_layer_binding_at_idx(zmk_keymap_layer_id_t layer_id, uint8_t binding_idx,
                                         struct zmk_behavior_binding binding) {
+    ZMK_SETTINGS_ASSERT_KEY_THREAD();
+
     if (binding_idx >= ZMK_KEYMAP_LEN) {
         return -EINVAL;
     }
@@ -379,6 +381,8 @@ static uint8_t settings_layer_orders[ZMK_KEYMAP_LAYERS_LEN];
 #endif
 
 int zmk_keymap_move_layer(zmk_keymap_layer_index_t start_idx, zmk_keymap_layer_index_t dest_idx) {
+    ZMK_SETTINGS_ASSERT_KEY_THREAD();
+
     ASSERT_LAYER_VAL(start_idx, -EINVAL)
     ASSERT_LAYER_VAL(dest_idx, -EINVAL)
 
@@ -452,6 +456,8 @@ static void load_stock_layer(uint16_t layer_id) {
 #endif // IS_ENABLED(CONFIG_ZMK_SETTINGS_STORE)
 
 int zmk_keymap_add_layer(void) {
+    ZMK_SETTINGS_ASSERT_KEY_THREAD();
+
     LOG_HEXDUMP_DBG(keymap_layer_orders, ZMK_KEYMAP_LAYERS_LEN, "Order");
 
     zmk_keymap_layer_index_t index = LAYER_ID_TO_INDEX(ZMK_KEYMAP_LAYER_ID_INVAL);
@@ -476,6 +482,8 @@ int zmk_keymap_add_layer(void) {
 }
 
 int zmk_keymap_remove_layer(zmk_keymap_layer_index_t index) {
+    ZMK_SETTINGS_ASSERT_KEY_THREAD();
+
     ASSERT_LAYER_VAL(index, -EINVAL);
 
     zmk_keymap_layer_id_t id = keymap_layer_orders[index];
@@ -511,6 +519,8 @@ int zmk_keymap_remove_layer(zmk_keymap_layer_index_t index) {
 }
 
 int zmk_keymap_restore_layer(zmk_keymap_layer_id_t id, zmk_keymap_layer_index_t at_index) {
+    ZMK_SETTINGS_ASSERT_KEY_THREAD();
+
     ASSERT_LAYER_VAL(at_index, -EINVAL);
     ASSERT_LAYER_VAL(id, -ENODEV);
 
@@ -542,6 +552,8 @@ int zmk_keymap_restore_layer(zmk_keymap_layer_id_t id, zmk_keymap_layer_index_t 
 }
 
 int zmk_keymap_set_layer_name(zmk_keymap_layer_id_t id, const char *name, size_t size) {
+    ZMK_SETTINGS_ASSERT_KEY_THREAD();
+
     ASSERT_LAYER_VAL(id, -EINVAL);
 
     if (size >= CONFIG_ZMK_KEYMAP_LAYER_NAME_MAX_LEN) {
@@ -779,9 +791,27 @@ void zmk_keymap_load_stored_order(const uint8_t *order) {
     zmk_keymap_mark_order_stored();
 }
 
-bool zmk_keymap_get_stored_order(uint8_t *order) {
+bool zmk_keymap_get_stored_order(uint8_t *order, const uint8_t *previous) {
     memset(order, ZMK_KEYMAP_LAYER_ID_INVAL, ZMK_KEYMAP_STORED_ORDER_LEN);
     memcpy(order, keymap_layer_orders, sizeof(keymap_layer_orders));
+
+    // Keep the layers of a firmware that has more of them, behind the ones of this firmware
+    int count = 0;
+    while (count < ZMK_KEYMAP_LAYERS_LEN && order[count] != ZMK_KEYMAP_LAYER_ID_INVAL) {
+        count++;
+    }
+
+    bool has_other_layers = false;
+    for (int i = 0; previous && i < ZMK_KEYMAP_STORED_ORDER_LEN; i++) {
+        if (previous[i] >= ZMK_KEYMAP_LAYERS_LEN && previous[i] != ZMK_KEYMAP_LAYER_ID_INVAL) {
+            order[count++] = previous[i];
+            has_other_layers = true;
+        }
+    }
+
+    if (has_other_layers) {
+        return true;
+    }
 
     for (int i = 0; i < ZMK_KEYMAP_LAYERS_LEN; i++) {
         uint8_t stock_id = i < STOCK_LAYER_COUNT ? i : ZMK_KEYMAP_LAYER_ID_INVAL;
