@@ -1,0 +1,14 @@
+# Copyright (c) 2026 The ZMK Contributors
+# SPDX-License-Identifier: MIT
+
+# Read after the boards, so a board can set its own names
+
+if ZMK_STUDIO_RPC
+
+config ZMK_STUDIO_HALF_NAME_CENTRAL
+    default "Central"
+
+config ZMK_STUDIO_HALF_NAME_PERIPHERAL
+    default "Peripheral"
+
+endif # ZMK_STUDIO_RPC

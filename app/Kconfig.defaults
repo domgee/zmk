@@ -111,3 +111,4 @@ config ZMK_BATTERY_REPORT_INTERVAL
 
 # Imports
 rsource "src/split/Kconfig.defaults"
+rsource "src/studio/Kconfig.defaults"
