@@ -1,0 +1,37 @@
+#include "../behavior_keymap.dtsi"
+
+/*
+ * Refuse the default layer, since no key would work without it
+ */
+
+&kscan {
+    events = <
+        ZMK_MOCK_PRESS(0,0,200)
+        ZMK_MOCK_RELEASE(0,0,10)
+    >;
+};
+
+&studio_test {
+    /* request_id: 1 keymap { remove_layer { layer_index: 0 } } */
+    request_100 {
+        at-ms = <100>;
+        frame = [ab 08 01 2a 02 52 00 ad];
+    };
+
+    /* request_id: 2 keymap { remove_layer { layer_index: 1 } } */
+    request_120 {
+        at-ms = <120>;
+        frame = [ab 08 02 2a 04 52 02 08 01 ad];
+    };
+
+    /* request_id: 3 keymap { check_unsaved_changes: true } */
+    request_150 {
+        at-ms = <150>;
+        frame = [ab 08 03 2a 02 18 01 ad];
+    };
+
+    exit_600 {
+        at-ms = <600>;
+        command = "exit";
+    };
+};

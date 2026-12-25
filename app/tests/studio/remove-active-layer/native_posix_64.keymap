@@ -1,0 +1,56 @@
+#include "../behavior_keymap.dtsi"
+
+/*
+ * The layer is on when it is removed. It is off when the add hands its id out again.
+ */
+
+/ {
+    keymap {
+        default_layer {
+            bindings = <
+                &kp A &kp B
+                &tog 1 &kp D
+            >;
+        };
+    };
+};
+
+&kscan {
+    events = <
+        ZMK_MOCK_PRESS(1,0,80)
+        ZMK_MOCK_RELEASE(1,0,10)
+        ZMK_MOCK_PRESS(0,0,10)
+        ZMK_MOCK_RELEASE(0,0,220)
+        ZMK_MOCK_PRESS(0,0,50)
+        ZMK_MOCK_RELEASE(0,0,50)
+        ZMK_MOCK_PRESS(1,0,10)
+        ZMK_MOCK_RELEASE(1,0,10)
+        ZMK_MOCK_PRESS(0,0,10)
+        ZMK_MOCK_RELEASE(0,0,10)
+    >;
+};
+
+&studio_test {
+    /* request_id: 1 keymap { remove_layer { layer_index: 1 } } */
+    request_200 {
+        at-ms = <200>;
+        frame = [ab 08 01 2a 04 52 02 08 01 ad];
+    };
+
+    /* request_id: 2 keymap { add_layer {} } */
+    request_300 {
+        at-ms = <300>;
+        frame = [ab 08 02 2a 02 4a 00 ad];
+    };
+
+    /* request_id: 3 keymap { set_layer_binding { layer_id: 1 key_position: 0 binding { behavior_id: 50397 param1: 458779 param2: 0 } } } */
+    request_310 {
+        at-ms = <310>;
+        frame = [ab 08 03 2a 0e 12 0c 08 01 1a 08 08 ba 93 06 10 9b 80 1c ad];
+    };
+
+    exit_700 {
+        at-ms = <700>;
+        command = "exit";
+    };
+};

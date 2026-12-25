@@ -459,6 +459,10 @@ zmk_studio_Response restore_layer(const zmk_studio_Request *req) {
     const zmk_keymap_RestoreLayerRequest *restore_req =
         &req->subsystem.keymap.request_type.restore_layer;
 
+    // Keep the id valid until the response is encoded, since the request is gone by then
+    static zmk_keymap_layer_id_t layer_id;
+    layer_id = restore_req->layer_id;
+
     zmk_keymap_RestoreLayerResponse resp = zmk_keymap_RestoreLayerResponse_init_zero;
 
     int ret = zmk_keymap_restore_layer(restore_req->layer_id, restore_req->at_index);
@@ -468,10 +472,10 @@ zmk_studio_Response restore_layer(const zmk_studio_Request *req) {
         resp.result.ok.id = restore_req->layer_id;
 
         resp.result.ok.name.funcs.encode = encode_layer_name;
-        resp.result.ok.name.arg = (void *)&restore_req->layer_id;
+        resp.result.ok.name.arg = &layer_id;
 
         resp.result.ok.bindings.funcs.encode = encode_layer_bindings;
-        resp.result.ok.bindings.arg = (void *)&restore_req->layer_id;
+        resp.result.ok.bindings.arg = &layer_id;
 
         raise_zmk_studio_rpc_notification((struct zmk_studio_rpc_notification){
             .notification = KEYMAP_NOTIFICATION(unsaved_changes_status_changed, true)});

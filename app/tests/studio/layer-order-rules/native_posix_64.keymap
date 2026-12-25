@@ -1,0 +1,56 @@
+#include "../behavior_keymap.dtsi"
+
+/*
+ * Refuse a restore of a layer that is there, and a move or restore that leaves a gap in the order.
+ * The restore at index 1 answers with the layer.
+ */
+
+&kscan {
+    events = <
+        ZMK_MOCK_PRESS(0,0,50)
+        ZMK_MOCK_RELEASE(0,0,10)
+    >;
+};
+
+&studio_test {
+    /* request_id: 1 keymap { remove_layer { layer_index: 2 } } */
+    request_100 {
+        at-ms = <100>;
+        frame = [ab 08 01 2a 04 52 02 08 02 ad];
+    };
+
+    /* request_id: 2 keymap { move_layer { start_index: 0 dest_index: 2 } } */
+    request_110 {
+        at-ms = <110>;
+        frame = [ab 08 02 2a 04 42 02 10 02 ad];
+    };
+
+    /* request_id: 3 keymap { restore_layer { layer_id: 1 at_index: 0 } } */
+    request_120 {
+        at-ms = <120>;
+        frame = [ab 08 03 2a 04 5a 02 08 01 ad];
+    };
+
+    /* request_id: 4 keymap { remove_layer { layer_index: 1 } } */
+    request_130 {
+        at-ms = <130>;
+        frame = [ab 08 04 2a 04 52 02 08 01 ad];
+    };
+
+    /* request_id: 5 keymap { restore_layer { layer_id: 2 at_index: 2 } } */
+    request_140 {
+        at-ms = <140>;
+        frame = [ab 08 05 2a 06 5a 04 08 02 10 02 ad];
+    };
+
+    /* request_id: 6 keymap { restore_layer { layer_id: 2 at_index: 1 } } */
+    request_150 {
+        at-ms = <150>;
+        frame = [ab 08 06 2a 06 5a 04 08 02 10 01 ad];
+    };
+
+    exit_200 {
+        at-ms = <200>;
+        command = "exit";
+    };
+};

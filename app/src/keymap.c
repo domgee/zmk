@@ -329,6 +329,12 @@ int zmk_keymap_move_layer(zmk_keymap_layer_index_t start_idx, zmk_keymap_layer_i
     ASSERT_LAYER_VAL(start_idx, -EINVAL)
     ASSERT_LAYER_VAL(dest_idx, -EINVAL)
 
+    // Unused entries stay at the end
+    if (keymap_layer_orders[start_idx] == ZMK_KEYMAP_LAYER_ID_INVAL ||
+        keymap_layer_orders[dest_idx] == ZMK_KEYMAP_LAYER_ID_INVAL) {
+        return -EINVAL;
+    }
+
     if (start_idx == dest_idx) {
         return 0;
     } else if (dest_idx > start_idx) {
@@ -378,9 +384,18 @@ int zmk_keymap_add_layer(void) {
 int zmk_keymap_remove_layer(zmk_keymap_layer_index_t index) {
     ASSERT_LAYER_VAL(index, -EINVAL);
 
-    if (keymap_layer_orders[index] == ZMK_KEYMAP_LAYER_ID_INVAL) {
+    zmk_keymap_layer_id_t id = keymap_layer_orders[index];
+    if (id == ZMK_KEYMAP_LAYER_ID_INVAL) {
         return -EINVAL;
     }
+
+    // Without the default layer no key works, not even the one that unlocks Studio
+    if (id == _zmk_keymap_layer_default) {
+        return -EPERM;
+    }
+
+    // The next layer that gets this id starts off
+    zmk_keymap_layer_deactivate(id);
 
     LOG_DBG("Removing layer index %d which is ID %d", index, keymap_layer_orders[index]);
     LOG_HEXDUMP_DBG(keymap_layer_orders, ZMK_KEYMAP_LAYERS_LEN, "Order");
@@ -400,6 +415,15 @@ int zmk_keymap_remove_layer(zmk_keymap_layer_index_t index) {
 int zmk_keymap_restore_layer(zmk_keymap_layer_id_t id, zmk_keymap_layer_index_t at_index) {
     ASSERT_LAYER_VAL(at_index, -EINVAL);
     ASSERT_LAYER_VAL(id, -ENODEV);
+
+    if (LAYER_ID_TO_INDEX(id) != ZMK_KEYMAP_LAYER_ID_INVAL) {
+        return -EEXIST;
+    }
+
+    // Leave no gap in the order
+    if (at_index > 0 && keymap_layer_orders[at_index - 1] == ZMK_KEYMAP_LAYER_ID_INVAL) {
+        return -EINVAL;
+    }
 
     for (zmk_keymap_layer_index_t index = ZMK_KEYMAP_LAYERS_LEN - 1; index > at_index; index--) {
         keymap_layer_orders[index] = keymap_layer_orders[index - 1];
