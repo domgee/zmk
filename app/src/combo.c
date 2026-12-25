@@ -434,26 +434,35 @@ static int position_state_down(const zmk_event_t *ev, struct zmk_position_state_
     int ret = capture_pressed_key(data);
     update_timeout_task();
 
-    if (num_candidates) {
-        for (int i = 0; i < ARRAY_SIZE(combos); i++) {
-            if (sys_bitfield_test_bit((mem_addr_t)&candidates, i)) {
-                const struct combo_cfg *candidate_combo = &combos[i];
-                if (candidate_is_completely_pressed(candidate_combo)) {
-                    fully_pressed_combo = i;
-                    if (num_candidates == 1) {
-                        cleanup();
-                    }
-                }
-
-                return ret;
-            }
-        }
-    } else {
+    if (!num_candidates) {
         cleanup();
         return ret;
     }
 
-    return -EINVAL;
+    // Every candidate holds all pressed keys, so one with as many keys is complete. The first one
+    // wins, and it fires at once when no candidate waits for more keys.
+    int complete_combo = INT16_MAX;
+    bool longer_candidate = false;
+    for (int i = 0; i < ARRAY_SIZE(combos); i++) {
+        if (!sys_bitfield_test_bit((mem_addr_t)&candidates, i)) {
+            continue;
+        }
+
+        if (!candidate_is_completely_pressed(&combos[i])) {
+            longer_candidate = true;
+        } else if (complete_combo == INT16_MAX) {
+            complete_combo = i;
+        }
+    }
+
+    if (complete_combo != INT16_MAX) {
+        fully_pressed_combo = complete_combo;
+        if (!longer_candidate) {
+            cleanup();
+        }
+    }
+
+    return ret;
 }
 
 static int position_state_up(const zmk_event_t *ev, struct zmk_position_state_changed *data) {
