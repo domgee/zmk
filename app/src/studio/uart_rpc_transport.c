@@ -20,8 +20,7 @@ LOG_MODULE_DECLARE(zmk_studio, CONFIG_ZMK_STUDIO_LOG_LEVEL);
 
 static const struct device *const uart_dev = DEVICE_DT_GET(UART_DEVICE_NODE);
 
-static void tx_notify(struct ring_buf *tx_ring_buf, size_t written, bool msg_done,
-                      void *user_data) {
+static int tx_notify(struct ring_buf *tx_ring_buf, size_t written, bool msg_done, void *user_data) {
     if (msg_done || (ring_buf_size_get(tx_ring_buf) > (ring_buf_capacity_get(tx_ring_buf) / 2))) {
 #if IS_ENABLED(CONFIG_UART_INTERRUPT_DRIVEN)
         uart_irq_tx_enable(uart_dev);
@@ -38,6 +37,8 @@ static void tx_notify(struct ring_buf *tx_ring_buf, size_t written, bool msg_don
         }
 #endif
     }
+
+    return 0;
 }
 
 #if !IS_ENABLED(CONFIG_UART_INTERRUPT_DRIVEN)

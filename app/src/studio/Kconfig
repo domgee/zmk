@@ -81,6 +81,13 @@ config ZMK_STUDIO_TRANSPORT_BLE_PREF_LATENCY
       When the studio UI is connected, a lower latency can be requested in order
       to make the interactions between keyboard and studio faster.
 
+config ZMK_STUDIO_TRANSPORT_TX_TIMEOUT_MS
+    int "Longest wait for one step of a send"
+    default 2000
+    help
+      When the client takes no data for this long, the rest of the message is
+      dropped.
+
 endmenu
 
 config ZMK_STUDIO_RPC_THREAD_STACK_SIZE
@@ -93,7 +100,7 @@ config ZMK_STUDIO_RPC_RX_BUF_SIZE
 
 config ZMK_STUDIO_RPC_TX_BUF_SIZE
     int "TX Buffer Size"
-    default 64
+    default 256
 
 endif
 

@@ -198,8 +198,21 @@ struct zmk_rpc_event_mapper {
 
 typedef int (*zmk_rpc_rx_start_stop_func)(void);
 
-typedef void (*zmk_rpc_tx_buffer_notify_func)(struct ring_buf *buf, size_t added, bool message_done,
-                                              void *user_data);
+/**
+ * @brief Send bytes from the TX buffer.
+ *
+ * Called on the RPC thread when the buffer is full or the message is done. The function takes bytes
+ * out of the buffer before it returns, all of them when the message is done. It may block, but only
+ * for a bounded time.
+ *
+ * @param added Number of bytes added since the last call for this message.
+ *
+ * @retval 0 if the buffer has room again, or is empty when the message is done.
+ * @retval -ENOTCONN if no client is connected.
+ * @retval <0 on any other failure.
+ */
+typedef int (*zmk_rpc_tx_buffer_notify_func)(struct ring_buf *buf, size_t added, bool message_done,
+                                             void *user_data);
 typedef void *(*zmk_rpc_tx_user_data_func)(void);
 
 struct zmk_rpc_transport {

@@ -9,6 +9,7 @@ zephyr_linker_sources(SECTIONS ../../include/linker/zmk-rpc-transport.ld)
 
 target_sources(app PRIVATE msg_framing.c)
 target_sources(app PRIVATE rpc.c)
+target_sources(app PRIVATE tx_op.c)
 target_sources(app PRIVATE core.c)
 target_sources(app PRIVATE behavior_subsystem.c)
 target_sources(app PRIVATE core_subsystem.c)

@@ -16,6 +16,7 @@
 #include <zmk/event_manager.h>
 #include <zmk/events/ble_active_profile_changed.h>
 #include <zmk/studio/rpc.h>
+#include <zmk/studio/tx_op.h>
 
 #include "uuid.h"
 
@@ -24,8 +25,6 @@
 LOG_MODULE_DECLARE(zmk_studio, CONFIG_ZMK_STUDIO_LOG_LEVEL);
 
 static bool handling_rx = false;
-
-static atomic_t notify_size;
 
 static void rpc_ccc_cfg_changed(const struct bt_gatt_attr *attr, uint16_t value) {
     ARG_UNUSED(attr);
@@ -87,29 +86,7 @@ BT_GATT_SERVICE_DEFINE(
                            write_rpc_req, NULL),
     BT_GATT_CCC(rpc_ccc_cfg_changed, BT_GATT_PERM_READ_ENCRYPT | BT_GATT_PERM_WRITE_ENCRYPT));
 
-static uint16_t get_notify_size_for_conn(struct bt_conn *conn) {
-    uint16_t notify_size = 23; // Default MTU size unless negotiated higher
-    struct bt_conn_info conn_info;
-    if (conn && bt_conn_get_info(conn, &conn_info) >= 0) {
-        notify_size = conn_info.le.data_len->tx_max_len;
-    }
-
-    return notify_size;
-}
-
-static void refresh_notify_size(void) {
-    struct bt_conn *conn = zmk_ble_active_profile_conn();
-
-    uint16_t ns = get_notify_size_for_conn(conn);
-    if (conn) {
-        bt_conn_unref(conn);
-    }
-
-    atomic_set(&notify_size, ns);
-}
-
 static int gatt_start_rx() {
-    refresh_notify_size();
     handling_rx = true;
     return 0;
 }
@@ -119,86 +96,80 @@ static int gatt_stop_rx(void) {
     return 0;
 }
 
-static struct bt_gatt_indicate_params rpc_indicate_params = {
-    .attr = &rpc_interface.attrs[1],
-};
+// An indication has a 3 byte header
+#define TX_CHUNK_MAX MIN(CONFIG_BT_L2CAP_TX_MTU - 3, CONFIG_ZMK_STUDIO_RPC_TX_BUF_SIZE)
 
-static void notif_rpc_tx_cb(struct k_work *work) {
+ZMK_RPC_TX_OP_DEFINE(tx_op);
+
+static void indicate_done(struct bt_conn *conn, struct bt_gatt_indicate_params *params,
+                          uint8_t err) {
+    zmk_rpc_tx_op_complete(&tx_op, err == 0 ? 0 : -EIO);
+}
+
+// Called after indicate_done on the same thread, also when the connection is lost
+static void indicate_destroyed(struct bt_gatt_indicate_params *params) {
+    zmk_rpc_tx_op_release(&tx_op);
+}
+
+static int send_chunk(struct bt_conn *conn, struct ring_buf *tx_buf, size_t len) {
+    // The Bluetooth stack uses the parameters until indicate_destroyed
+    static struct bt_gatt_indicate_params params = {
+        .attr = &rpc_interface.attrs[1],
+        .func = indicate_done,
+        .destroy = indicate_destroyed,
+    };
+    static uint8_t chunk[TX_CHUNK_MAX];
+
+    int err = zmk_rpc_tx_op_start(&tx_op);
+    if (err < 0) {
+        return err;
+    }
+
+    params.data = chunk;
+    params.len = ring_buf_get(tx_buf, chunk, len);
+
+    err = bt_gatt_indicate(conn, &params);
+    if (err < 0) {
+        // No callback follows a refused send
+        zmk_rpc_tx_op_release(&tx_op);
+        return err;
+    }
+
+    // Keep the operation busy after a timeout, since the confirmation can still arrive
+    return zmk_rpc_tx_op_wait(&tx_op, K_MSEC(CONFIG_ZMK_STUDIO_TRANSPORT_TX_TIMEOUT_MS));
+}
+
+static int gatt_tx_notify(struct ring_buf *tx_buf, size_t added, bool msg_done, void *user_data) {
     struct bt_conn *conn = zmk_ble_active_profile_conn();
-    struct ring_buf *tx_buf = zmk_rpc_get_tx_buf();
-
     if (!conn) {
-        LOG_WRN("No active connection for queued data, dropping");
-        ring_buf_reset(tx_buf);
-        return;
+        return -ENOTCONN;
     }
 
-    uint16_t notify_size = get_notify_size_for_conn(conn);
-    uint8_t notify_bytes[notify_size];
+    int err = 0;
+    uint16_t mtu = bt_gatt_get_mtu(conn);
+    if (mtu <= 3) {
+        err = -ENOTCONN;
+        goto exit;
+    }
 
-    while (ring_buf_size_get(tx_buf) > 0) {
-        uint16_t added = 0;
-        while (added < notify_size && ring_buf_size_get(tx_buf) > 0) {
-            uint8_t *buf;
-            int len = ring_buf_get_claim(tx_buf, &buf, notify_size - added);
-
-            memcpy(notify_bytes + added, buf, len);
-
-            added += len;
-            ring_buf_get_finish(tx_buf, len);
+    size_t chunk_size = MIN(mtu - 3, TX_CHUNK_MAX);
+    size_t left;
+    while ((left = ring_buf_size_get(tx_buf)) >= chunk_size || (msg_done && left > 0)) {
+        err = send_chunk(conn, tx_buf, MIN(left, chunk_size));
+        if (err < 0) {
+            LOG_WRN("Failed to send a part of a message %d", err);
+            goto exit;
         }
-
-        rpc_indicate_params.data = notify_bytes;
-        rpc_indicate_params.len = added;
-
-        int notify_attempts = 5;
-        do {
-            int err = bt_gatt_indicate(conn, &rpc_indicate_params);
-            if (err >= 0) {
-                break;
-            }
-
-            LOG_WRN("Failed to notify the response %d", err);
-            k_sleep(K_MSEC(200));
-        } while (notify_attempts-- > 0);
     }
 
+exit:
     bt_conn_unref(conn);
+    return err;
 }
 
-static K_WORK_DEFINE(notify_tx_work, notif_rpc_tx_cb);
-
-struct gatt_write_state {
-    size_t pending_notify;
-};
-
-static void gatt_tx_notify(struct ring_buf *tx_buf, size_t added, bool msg_done, void *user_data) {
-    struct gatt_write_state *state = (struct gatt_write_state *)user_data;
-
-    state->pending_notify += added;
-
-    atomic_t ns = atomic_get(&notify_size);
-
-    if (msg_done || state->pending_notify > ns) {
-        k_work_submit(&notify_tx_work);
-        state->pending_notify = 0;
-    }
-}
-
-static struct gatt_write_state tx_state = {};
-
-static void *gatt_tx_user_data(void) {
-    memset(&tx_state, sizeof(tx_state), 0);
-
-    return &tx_state;
-}
-
-ZMK_RPC_TRANSPORT(gatt, ZMK_TRANSPORT_BLE, gatt_start_rx, gatt_stop_rx, gatt_tx_user_data,
-                  gatt_tx_notify);
+ZMK_RPC_TRANSPORT(gatt, ZMK_TRANSPORT_BLE, gatt_start_rx, gatt_stop_rx, NULL, gatt_tx_notify);
 
 static int gatt_rpc_listener(const zmk_event_t *eh) {
-    refresh_notify_size();
-
 #if IS_ENABLED(CONFIG_ZMK_STUDIO_LOCK_ON_DISCONNECT)
     struct bt_conn *conn = zmk_ble_active_profile_conn();
 
