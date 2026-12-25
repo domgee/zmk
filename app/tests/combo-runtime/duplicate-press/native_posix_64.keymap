@@ -1,0 +1,37 @@
+#include "../combo_keymap.dtsi"
+
+/*
+* A key that waits for a combo is pressed a second time without a release. The second press does
+ * not count as the other key of the combo, and the key is typed once.
+ *
+ * A combo that ends with its last key is still held by A when A is pressed again. The combo is
+ * released first and the press is typed, so its release does not end up at the combo.
+ */
+
+&kscan {
+    events = <
+        /* 14 ms */ ZMK_MOCK_PRESS(1,3,10)
+        /* 24 ms */ ZMK_MOCK_RELEASE(1,3,90)
+        /* 114 ms */ ZMK_MOCK_PRESS(0,0,5)
+        /* 119 ms */ ZMK_MOCK_PRESS(0,0,55)
+        /* 174 ms */ ZMK_MOCK_RELEASE(0,0,40)
+        /* 214 ms */ ZMK_MOCK_PRESS(0,0,5)
+        /* 219 ms */ ZMK_MOCK_PRESS(0,1,15)
+        /* 234 ms */ ZMK_MOCK_RELEASE(0,1,20)
+        /* 254 ms */ ZMK_MOCK_PRESS(0,0,60)
+        /* 314 ms */ ZMK_MOCK_RELEASE(0,0,10)
+    >;
+};
+
+&studio_test {
+    /* request_id: 1 settings { write_slot { feature: FEATURE_COMBOS slot: 0 combo { key_positions: [0, 1] binding { behavior_id: 50397 param1: 458779 } layer_mask: 1 window_ms: 30 release_on_last_key: true enabled: true } } } */
+    request_64 {
+        at-ms = <64>;
+        frame = [ab 08 01 aa 06 1c 1a 1a 08 02 1a 16 0a 02 00 01 12 08 08 ba 93 06 10 9b 80 1c 18 01 20 1e 30 01 38 01 ad];
+    };
+
+    exit_514 {
+        at-ms = <514>;
+        command = "exit";
+    };
+};

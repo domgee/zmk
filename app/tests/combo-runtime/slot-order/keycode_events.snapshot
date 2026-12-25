@@ -6,10 +6,11 @@ boot 0 usb reply ab12042a020801ad
 boot 0 usb reply ab0a070802aa06021800ad
 boot 0 usb reply ab0a070803aa06021800ad
 boot 0 usb reply ab0a070804aa06021800ad
+boot 0 usb reply ab0a0608052a021801ad
 pressed: usage_page 0x07 keycode 0x1C implicit_mods 0x00 explicit_mods 0x00
+boot 0 usb reply ab0a0608062a021801ad
 released: usage_page 0x07 keycode 0x1C implicit_mods 0x00 explicit_mods 0x00
 pressed: usage_page 0x07 keycode 0x1D implicit_mods 0x00 explicit_mods 0x00
-pressed: usage_page 0x07 keycode 0x08 implicit_mods 0x00 explicit_mods 0x00
-released: usage_page 0x07 keycode 0x08 implicit_mods 0x00 explicit_mods 0x00
+boot 0 usb reply ab0a0608072a021801ad
 released: usage_page 0x07 keycode 0x1D implicit_mods 0x00 explicit_mods 0x00
 boot 0 exit

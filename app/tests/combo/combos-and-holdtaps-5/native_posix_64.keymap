@@ -1,0 +1,53 @@
+#include <dt-bindings/zmk/keys.h>
+#include <behaviors.dtsi>
+#include <dt-bindings/zmk/kscan_mock.h>
+
+&mt {
+    flavor = "hold-preferred";
+};
+
+/*
+The output of the combo of A and B is a hold-tap, and C is a hold-tap of its own. C is pressed while
+A and B wait for the longer combo, so it is left over when the combo is pressed. It has to start
+again at the hold-tap listener. Passed on behind the combo listener it would reach the keymap while
+the first hold-tap is undecided, which refuses a second one, and C would be lost.
+*/
+/ {
+    combos {
+        compatible = "zmk,combos";
+
+        combo_ab {
+            timeout-ms = <50>;
+            key-positions = <0 1>;
+            bindings = <&mt LEFT_SHIFT X>;
+        };
+
+        combo_abd {
+            timeout-ms = <50>;
+            key-positions = <0 1 3>;
+            bindings = <&kp Y>;
+        };
+    };
+
+    keymap {
+        compatible = "zmk,keymap";
+
+        default_layer {
+            bindings = <
+                &kp A &kp B
+                &mt LEFT_CONTROL C &kp D
+            >;
+        };
+    };
+};
+
+&kscan {
+    events = <
+        ZMK_MOCK_PRESS(0,0,10)
+        ZMK_MOCK_PRESS(0,1,10)
+        ZMK_MOCK_PRESS(1,0,10)
+        ZMK_MOCK_RELEASE(0,0,10)
+        ZMK_MOCK_RELEASE(0,1,10)
+        ZMK_MOCK_RELEASE(1,0,300)
+    >;
+};

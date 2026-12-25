@@ -7,7 +7,8 @@ boot 0 usb reply ab0a070802aa06021800ad
 boot 0 usb reply ab0a070803aa06021800ad
 boot 0 usb reply ab0a070804aa06021800ad
 boot 0 usb reply ab0a070805aa06021800ad
-boot 0 usb reply ab0a0808062a0422020801ad
+boot 0 usb reply ab0a070806aa06021800ad
+boot 0 usb reply ab0a0808072a0422020801ad
 boot 0 usb reply ab12042a020800ad
 pressed: usage_page 0x07 keycode 0x1B implicit_mods 0x00 explicit_mods 0x00
 released: usage_page 0x07 keycode 0x1B implicit_mods 0x00 explicit_mods 0x00
@@ -18,9 +19,14 @@ zss: record 0x0800 is not readable
 zss: record 0x0801 is not readable
 zss: record 0x0802 is not readable
 zss: record 0x0803 is not readable
+zss: record 0x0805 is not readable
 zss: apply took 0 us
-zss: boot state 0, interrupted 0, unreadable 4, saves 1
-boot 1 usb reply ab0a210807aa061c121a1218080412140a020304120808ba9306109d801c1801201e3801ad
+zss: boot state 0, interrupted 0, unreadable 5, saves 1
+boot 1 usb reply ab0a210808aa061c121a1218080412140a020304120808ba9306109d801c1801201e3801ad
+boot 1 usb reply ab0a070809aa06021800ad
+boot 1 usb reply ab12042a020801ad
+boot 1 usb reply ab0a08080a2a0422020801ad
+boot 1 usb reply ab12042a020800ad
 pressed: usage_page 0x07 keycode 0x04 implicit_mods 0x00 explicit_mods 0x00
 pressed: usage_page 0x07 keycode 0x05 implicit_mods 0x00 explicit_mods 0x00
 released: usage_page 0x07 keycode 0x04 implicit_mods 0x00 explicit_mods 0x00
@@ -28,3 +34,32 @@ released: usage_page 0x07 keycode 0x05 implicit_mods 0x00 explicit_mods 0x00
 pressed: usage_page 0x07 keycode 0x1D implicit_mods 0x00 explicit_mods 0x00
 released: usage_page 0x07 keycode 0x1D implicit_mods 0x00 explicit_mods 0x00
 boot 1 exit
+zss: record 0x0800 is not readable
+zss: record 0x0801 is not readable
+zss: record 0x0802 is not readable
+zss: record 0x0803 is not readable
+zss: record 0x0805 is not readable
+zss: apply took 0 us
+zss: boot state 0, interrupted 0, unreadable 5, saves 2
+boot 2 usb reply ab0a07080baa06021800ad
+boot 2 usb reply ab12042a020801ad
+boot 2 usb reply ab0a08080c2a0422020801ad
+boot 2 usb reply ab12042a020800ad
+pressed: usage_page 0x07 keycode 0x1B implicit_mods 0x00 explicit_mods 0x00
+released: usage_page 0x07 keycode 0x1B implicit_mods 0x00 explicit_mods 0x00
+pressed: usage_page 0x07 keycode 0x1D implicit_mods 0x00 explicit_mods 0x00
+released: usage_page 0x07 keycode 0x1D implicit_mods 0x00 explicit_mods 0x00
+boot 2 exit
+zss: record 0x0801 is not readable
+zss: record 0x0802 is not readable
+zss: record 0x0803 is not readable
+zss: record 0x0805 is not readable
+zss: apply took 0 us
+zss: boot state 0, interrupted 0, unreadable 4, saves 3
+boot 3 usb reply ab0a53080daa064e124c121612140a020001120808ba9306109b801c1801201e38011218080412140a020304120808ba9306109d801c1801201e380112180809
+boot 3 usb more 12140a020004120808ba9306109c801c1801201e3801ad
+pressed: usage_page 0x07 keycode 0x1B implicit_mods 0x00 explicit_mods 0x00
+released: usage_page 0x07 keycode 0x1B implicit_mods 0x00 explicit_mods 0x00
+pressed: usage_page 0x07 keycode 0x1D implicit_mods 0x00 explicit_mods 0x00
+released: usage_page 0x07 keycode 0x1D implicit_mods 0x00 explicit_mods 0x00
+boot 3 exit

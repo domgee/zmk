@@ -1,8 +1,9 @@
 #include "../combo_keymap.dtsi"
 
 /*
-* The combo AB is in a higher slot than ABC and fires when the window of ABC ends. Of two equal
- * combos the one in the lower slot fires, at once.
+* The combo AB is in a higher slot than ABC and has the longer window. It does not fire when the
+ * window of ABC ends, and fires when its own window ends, before the keys are released. Of two
+ * equal combos the one in the lower slot fires, at once. The requests in between show the time.
  */
 
 &kscan {
@@ -10,15 +11,13 @@
         /* 14 ms */ ZMK_MOCK_PRESS(1,3,10)
         /* 24 ms */ ZMK_MOCK_RELEASE(1,3,90)
         /* 114 ms */ ZMK_MOCK_PRESS(0,0,5)
-        /* 119 ms */ ZMK_MOCK_PRESS(0,1,60)
-        /* 179 ms */ ZMK_MOCK_RELEASE(0,0,5)
-        /* 184 ms */ ZMK_MOCK_RELEASE(0,1,130)
+        /* 119 ms */ ZMK_MOCK_PRESS(0,1,95)
+        /* 214 ms */ ZMK_MOCK_RELEASE(0,0,5)
+        /* 219 ms */ ZMK_MOCK_RELEASE(0,1,95)
         /* 314 ms */ ZMK_MOCK_PRESS(0,2,5)
-        /* 319 ms */ ZMK_MOCK_PRESS(0,3,5)
-        /* 324 ms */ ZMK_MOCK_PRESS(1,0,10)
-        /* 334 ms */ ZMK_MOCK_RELEASE(1,0,10)
-        /* 344 ms */ ZMK_MOCK_RELEASE(0,2,10)
-        /* 354 ms */ ZMK_MOCK_RELEASE(0,3,10)
+        /* 319 ms */ ZMK_MOCK_PRESS(0,3,95)
+        /* 414 ms */ ZMK_MOCK_RELEASE(0,2,5)
+        /* 419 ms */ ZMK_MOCK_RELEASE(0,3,10)
     >;
 };
 
@@ -29,10 +28,10 @@
         frame = [ab 08 01 aa 06 1b 1a 19 08 02 1a 15 0a 03 00 01 02 12 08 08 ba 93 06 10 9b 80 1c 18 01 20 1e 38 01 ad];
     };
 
-    /* request_id: 2 settings { write_slot { feature: FEATURE_COMBOS slot: 1 combo { key_positions: [0, 1] binding { behavior_id: 50397 param1: 458780 } layer_mask: 1 window_ms: 30 enabled: true } } } */
+    /* request_id: 2 settings { write_slot { feature: FEATURE_COMBOS slot: 1 combo { key_positions: [0, 1] binding { behavior_id: 50397 param1: 458780 } layer_mask: 1 window_ms: 60 enabled: true } } } */
     request_74 {
         at-ms = <74>;
-        frame = [ab 08 02 aa 06 1c 1a 1a 08 02 10 01 1a 14 0a 02 00 01 12 08 08 ba 93 06 10 9c 80 1c 18 01 20 1e 38 01 ad];
+        frame = [ab 08 02 aa 06 1c 1a 1a 08 02 10 01 1a 14 0a 02 00 01 12 08 08 ba 93 06 10 9c 80 1c 18 01 20 3c 38 01 ad];
     };
 
     /* request_id: 3 settings { write_slot { feature: FEATURE_COMBOS slot: 2 combo { key_positions: [2, 3] binding { behavior_id: 50397 param1: 458781 } layer_mask: 1 window_ms: 30 enabled: true } } } */
@@ -47,8 +46,26 @@
         frame = [ab 08 04 aa 06 1c 1a 1a 08 02 10 03 1a 14 0a 02 02 03 12 08 08 ba 93 06 10 9e 80 1c 18 01 20 1e 38 01 ad];
     };
 
-    exit_514 {
-        at-ms = <514>;
+    /* request_id: 5 keymap { check_unsaved_changes: true } */
+    request_159 {
+        at-ms = <159>;
+        frame = [ab 08 05 2a 02 18 01 ad];
+    };
+
+    /* request_id: 6 keymap { check_unsaved_changes: true } */
+    request_189 {
+        at-ms = <189>;
+        frame = [ab 08 06 2a 02 18 01 ad];
+    };
+
+    /* request_id: 7 keymap { check_unsaved_changes: true } */
+    request_329 {
+        at-ms = <329>;
+        frame = [ab 08 07 2a 02 18 01 ad];
+    };
+
+    exit_614 {
+        at-ms = <614>;
         command = "exit";
     };
 };

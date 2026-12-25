@@ -1204,9 +1204,15 @@ static int prepare_next_commit(void) {
 
         for (int slot = 0; slot < feature->slot_count; slot++) {
             uint8_t mask = BIT(slot % 8);
+            // Keep the record of a slot that nobody touched, also one that this firmware cannot
+            // read and therefore shows as not in use
+            if (!is_slot_changed(feature, slot)) {
+                continue;
+            }
+
             if (!feature->slot_in_use(slot)) {
                 present[slot / 8] &= ~mask;
-            } else if (is_slot_changed(feature, slot)) {
+            } else {
                 // Leave the live copy alone until the commit
                 bool to_second_copy = get_live_copy(&live_commit, feature->id, slot) == 0;
                 present[slot / 8] |= mask;

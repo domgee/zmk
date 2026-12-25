@@ -295,9 +295,11 @@ BUILD_ASSERT(CONFIG_ZMK_COMBO_RUNTIME_MAX_KEYS <=
              "The combo message has no room for this many keys");
 
 static bool encode_combo_slots(pb_ostream_t *stream, const pb_field_t *field, void *const *arg) {
-    const zmk_settings_ReadSlotsRequest *read_req = *arg;
+    // The range is in the argument itself, since the request is gone when the response is encoded
+    uint32_t start = (uintptr_t)*arg >> 8;
+    uint32_t count = (uintptr_t)*arg & 0xFF;
 
-    for (uint32_t slot = read_req->start; slot < read_req->start + read_req->count; slot++) {
+    for (uint32_t slot = start; slot < start + count; slot++) {
         struct zmk_combo_config config;
         if (zmk_combo_get(slot, &config) < 0) {
             continue;
@@ -337,7 +339,6 @@ static bool encode_combo_slots(pb_ostream_t *stream, const pb_field_t *field, vo
 }
 
 zmk_studio_Response read_slots(const zmk_studio_Request *req) {
-    // The response is encoded after this function returned, while the request still exists
     const zmk_settings_ReadSlotsRequest *read_req =
         &req->subsystem.settings.request_type.read_slots;
 
@@ -350,7 +351,7 @@ zmk_studio_Response read_slots(const zmk_studio_Request *req) {
         resp.status = zmk_settings_ReadSlotsStatus_READ_ERR_INVALID_RANGE;
     } else {
         resp.slots.funcs.encode = encode_combo_slots;
-        resp.slots.arg = (void *)read_req;
+        resp.slots.arg = (void *)(uintptr_t)(read_req->start << 8 | read_req->count);
     }
 
     return SETTINGS_RESPONSE(read_slots, resp);

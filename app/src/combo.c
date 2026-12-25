@@ -153,6 +153,28 @@ BUILD_ASSERT(COMBO_CHILDREN_COUNT <= COMBO_COUNT,
              "The keymap file has more combos than CONFIG_ZMK_COMBO_RUNTIME_SLOTS");
 BUILD_ASSERT(COMBO_COUNT <= 32, "The slot bitmaps have 32 bits");
 
+#if IS_ENABLED(CONFIG_ZMK_SETTINGS_STORE)
+
+// Hold the combos of the keymap file to the ranges of a write, so the app can write back whatever
+// it reads and a save can load again. Without the idle requirement the keymap file has -1.
+#define COMBO_ASSERT_KEY(n, prop, idx)                                                             \
+    BUILD_ASSERT(DT_PROP_BY_IDX(n, prop, idx) < ZMK_KEYMAP_LEN,                                    \
+                 "A combo of the keymap file has a key that is not on the keyboard");
+
+#define COMBO_ASSERT_RANGES(n)                                                                     \
+    BUILD_ASSERT(DT_PROP_LEN(n, key_positions) >= 2,                                               \
+                 "A combo of the keymap file has fewer than 2 keys");                              \
+    BUILD_ASSERT(                                                                                  \
+        IN_RANGE(DT_PROP(n, timeout_ms), ZMK_COMBO_WINDOW_MIN_MS, ZMK_COMBO_WINDOW_MAX_MS),        \
+        "A combo of the keymap file has a timeout-ms outside 1 to 500");                           \
+    BUILD_ASSERT(DT_PROP(n, require_prior_idle_ms) <= ZMK_COMBO_IDLE_MAX_MS,                       \
+                 "A combo of the keymap file has a require-prior-idle-ms above 1000");             \
+    DT_FOREACH_PROP_ELEM(n, key_positions, COMBO_ASSERT_KEY)
+
+COMBO_FOREACH_CHILD(COMBO_ASSERT_RANGES)
+
+#endif // IS_ENABLED(CONFIG_ZMK_SETTINGS_STORE)
+
 // The combos of the keymap file are the defaults of the first slots
 static const struct combo_cfg stock_combos[] = COMBO_INITIALIZER;
 
@@ -341,6 +363,11 @@ static int64_t first_candidate_timeout() {
         }
     }
 
+    // No candidate means no timeout, and adding to the largest value would overflow
+    if (first_timeout == LLONG_MAX) {
+        return LLONG_MAX;
+    }
+
     return pressed_keys[0].data.timestamp + first_timeout;
 }
 
@@ -388,22 +415,32 @@ static int capture_pressed_key(const struct zmk_position_state_changed *ev) {
 
 const struct zmk_listener zmk_listener_combo;
 
-static int release_pressed_keys() {
+// Pass the pending keys on and get the number that started again at the first listener.
+//
+// The first key goes on behind this listener, since nothing in front of it changed after it came
+// through. That does not hold when a combo was just pressed for the keys before it. The output of
+// that combo can be a hold-tap that has to see every later key, so all of them start again then.
+static int release_pressed_keys(bool combo_pressed) {
     uint8_t count = pressed_keys_count;
+    int raised = 0;
+
     pressed_keys_count = 0;
     for (int i = 0; i < count; i++) {
-        struct zmk_position_state_changed_event *ev = &pressed_keys[i];
-        if (i == 0) {
-            LOG_DBG("combo: releasing position event %d", ev->data.position);
-            ZMK_EVENT_RELEASE(*ev);
+        // A key that is raised can be captured again, in a place at or before its own
+        struct zmk_position_state_changed_event ev = pressed_keys[i];
+
+        if (i == 0 && !combo_pressed) {
+            LOG_DBG("combo: releasing position event %d", ev.data.position);
+            ZMK_EVENT_RELEASE(ev);
         } else {
             // reprocess events (see tests/combo/fully-overlapping-combos-3 for why this is needed)
-            LOG_DBG("combo: reraising position event %d", ev->data.position);
-            ZMK_EVENT_RAISE(*ev);
+            LOG_DBG("combo: reraising position event %d", ev.data.position);
+            ZMK_EVENT_RAISE(ev);
+            raised++;
         }
     }
 
-    return count;
+    return raised;
 }
 
 static inline int press_combo_behavior(int combo_idx, const struct zmk_behavior_binding *behavior,
@@ -464,12 +501,11 @@ static struct active_combo *store_active_combo(int32_t combo_idx) {
     return NULL;
 }
 
-static void activate_combo(int combo_idx) {
+// Press the combo for the first pending keys. Without room for it the keys stay pending.
+static bool activate_combo(int combo_idx) {
     struct active_combo *active_combo = store_active_combo(combo_idx);
     if (active_combo == NULL) {
-        // unable to store combo
-        release_pressed_keys();
-        return;
+        return false;
     }
 
     active_combo->behavior = combos[combo_idx].behavior;
@@ -481,6 +517,8 @@ static void activate_combo(int combo_idx) {
     struct zmk_behavior_binding behavior = active_combo->behavior;
     press_combo_behavior(combo_idx, &behavior,
                          active_combo->key_positions_pressed[0].data.timestamp);
+
+    return true;
 }
 
 static void deactivate_combo(int active_combo_index) {
@@ -536,11 +574,15 @@ static int cleanup() {
     // falls on the same time
     timeout_task_timeout_at = 0;
     memset(candidates, 0, BYTES_FOR_COMBOS_MASK * sizeof(uint32_t));
+
+    bool combo_pressed = false;
     if (fully_pressed_combo != INT16_MAX) {
-        activate_combo(fully_pressed_combo);
+        int combo_idx = fully_pressed_combo;
         fully_pressed_combo = INT16_MAX;
+        combo_pressed = activate_combo(combo_idx);
     }
-    return release_pressed_keys();
+
+    return release_pressed_keys(combo_pressed);
 }
 
 static void update_timeout_task() {
@@ -559,6 +601,20 @@ static void update_timeout_task() {
 }
 
 static int position_state_down(const zmk_event_t *ev, struct zmk_position_state_changed *data) {
+    // A second press of a key that still waits would count as another key of a combo
+    for (int i = 0; i < pressed_keys_count; i++) {
+        if (pressed_keys[i].data.position == data->position) {
+            LOG_WRN("Position %d is pressed twice, ignore the second press", data->position);
+            return ZMK_EV_EVENT_HANDLED;
+        }
+    }
+
+    // Release a key that a combo still holds before its second press, as the keymap does, else
+    // the release of the second press would end up at the combo
+    if (active_combo_count > 0) {
+        release_combo_key(data->position, data->timestamp);
+    }
+
     int num_candidates;
     if (!pressed_keys_count) {
         num_candidates = setup_candidates_for_first_keypress(data->position, data->timestamp);
@@ -611,12 +667,12 @@ static int position_state_up(const zmk_event_t *ev, struct zmk_position_state_ch
         return ZMK_EV_EVENT_BUBBLE;
     }
 
-    int released_keys = cleanup();
+    int raised_keys = cleanup();
     if (release_combo_key(data->position, data->timestamp)) {
         return ZMK_EV_EVENT_HANDLED;
     }
-    if (released_keys > 1) {
-        // The second and further key down events are re-raised. To preserve
+    if (raised_keys > 0) {
+        // Some key down events are re-raised. To preserve
         // correct order for e.g. hold-taps, reraise the key up event too.
         struct zmk_position_state_changed_event dupe_ev =
             copy_raised_zmk_position_state_changed(data);
@@ -631,6 +687,11 @@ static void combo_timeout_handler(struct k_work *item) {
         // timer was cancelled or rescheduled.
         return;
     }
+
+    if (pressed_keys_count == 0) {
+        return;
+    }
+
     if (filter_timed_out_candidates(timeout_task_timeout_at) == 0) {
         LOG_DBG("CLEANUP!");
         cleanup();
@@ -676,8 +737,9 @@ ZMK_SUBSCRIPTION(combo, zmk_keycode_state_changed);
 
 #if IS_ENABLED(CONFIG_ZMK_COMBO_RUNTIME)
 
-// Rounds that settle the pending keys. Each round passes one key on for good, and a key comes back
-// only when an undecided hold-tap held it.
+// Rounds that settle the pending keys. Each round presses a combo for at least two of them or
+// passes the first one on, and the rest can be pending again. A key that a hold-tap captured comes
+// back here once, when that hold-tap is decided. The cap is only a guard against a loop.
 #ifdef CONFIG_ZMK_BEHAVIOR_HOLD_TAP_MAX_CAPTURED_EVENTS
 #define DRAIN_MAX_ROUNDS (2 * (MAX_COMBO_KEYS + CONFIG_ZMK_BEHAVIOR_HOLD_TAP_MAX_CAPTURED_EVENTS))
 #else
@@ -965,45 +1027,9 @@ static size_t encode_combo(uint16_t slot, uint8_t *buf) {
     return STORED_COMBO_KEYS + 2 * config.key_count;
 }
 
-static bool verify_combo(uint16_t slot, const uint8_t *buf, size_t len) {
-    if (len < STORED_COMBO_KEYS) {
-        return false;
-    }
-
-    size_t key_count = buf[STORED_COMBO_KEY_COUNT];
-    if (key_count == 0) {
-        return true;
-    }
-
-    if (!IN_RANGE(key_count, 2, MAX_COMBO_KEYS) || len < STORED_COMBO_KEYS + 2 * key_count ||
-        sys_get_le16(&buf[STORED_COMBO_WINDOW]) == 0 ||
-        sys_get_le16(&buf[STORED_COMBO_IDLE]) > INT16_MAX) {
-        return false;
-    }
-
-    // The lookup table has one entry per key and the key matching needs different keys
-    for (int i = 0; i < key_count; i++) {
-        uint16_t position = sys_get_le16(&buf[STORED_COMBO_KEYS + 2 * i]);
-        if (position >= ZMK_KEYMAP_LEN) {
-            return false;
-        }
-
-        for (int j = 0; j < i; j++) {
-            if (position == sys_get_le16(&buf[STORED_COMBO_KEYS + 2 * j])) {
-                return false;
-            }
-        }
-    }
-
-    return true;
-}
-
-static void load_combo(uint16_t slot, const uint8_t *buf, size_t len) {
-    ZMK_SETTINGS_ASSERT_KEY_THREAD();
-
-    remembered_outputs[slot].valid = false;
-
-    struct zmk_combo_config config = {
+// Get the fields of a record. The key count is 0 when the record does not hold its keys.
+static void decode_combo(const uint8_t *buf, size_t len, struct zmk_combo_config *config) {
+    *config = (struct zmk_combo_config){
         .key_count = buf[STORED_COMBO_KEY_COUNT],
         .enabled = (buf[STORED_COMBO_FLAGS] & STORED_COMBO_FLAG_ENABLED) != 0,
         .release_on_last_key =
@@ -1016,13 +1042,44 @@ static void load_combo(uint16_t slot, const uint8_t *buf, size_t len) {
         .param2 = sys_get_le32(&buf[STORED_COMBO_PARAM2]),
     };
 
-    if (config.key_count == 0) {
-        empty_slot(slot);
+    if (config->key_count > MAX_COMBO_KEYS || len < STORED_COMBO_KEYS + 2 * config->key_count) {
+        config->key_count = 0;
         return;
     }
 
-    for (int i = 0; i < config.key_count; i++) {
-        config.key_positions[i] = sys_get_le16(&buf[STORED_COMBO_KEYS + 2 * i]);
+    for (int i = 0; i < config->key_count; i++) {
+        config->key_positions[i] = sys_get_le16(&buf[STORED_COMBO_KEYS + 2 * i]);
+    }
+}
+
+static bool verify_combo(uint16_t slot, const uint8_t *buf, size_t len) {
+    if (len < STORED_COMBO_KEYS) {
+        return false;
+    }
+
+    // An empty slot is stored without keys
+    if (buf[STORED_COMBO_KEY_COUNT] == 0) {
+        return true;
+    }
+
+    // Hold a record to the ranges of a write, so the app can write back whatever it reads
+    struct zmk_combo_config config;
+    decode_combo(buf, len, &config);
+
+    return zmk_combo_check(&config) == 0;
+}
+
+static void load_combo(uint16_t slot, const uint8_t *buf, size_t len) {
+    ZMK_SETTINGS_ASSERT_KEY_THREAD();
+
+    remembered_outputs[slot].valid = false;
+
+    struct zmk_combo_config config;
+    decode_combo(buf, len, &config);
+
+    if (config.key_count == 0) {
+        empty_slot(slot);
+        return;
     }
 
     uint16_t id = sys_get_le16(&buf[STORED_COMBO_BEHAVIOR]);

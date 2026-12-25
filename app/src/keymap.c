@@ -327,9 +327,23 @@ static bool is_same_binding(const struct zmk_behavior_binding *a,
            a->param1 == b->param1 && a->param2 == b->param2;
 }
 
+// Type the keys that wait for a combo with the keymap they were pressed on, before it changes. Call
+// it first, since such a key can change the layers that the rest of the change looks at.
+static int settle_pending_keys(void) {
+#if IS_ENABLED(CONFIG_ZMK_COMBO_RUNTIME)
+    return zmk_combo_drain_pending();
+#else
+    return 0;
+#endif // IS_ENABLED(CONFIG_ZMK_COMBO_RUNTIME)
+}
+
 int zmk_keymap_set_layer_binding_at_idx(zmk_keymap_layer_id_t layer_id, uint8_t binding_idx,
                                         struct zmk_behavior_binding binding) {
     ZMK_SETTINGS_ASSERT_KEY_THREAD();
+
+    if (settle_pending_keys() < 0) {
+        return -EBUSY;
+    }
 
     if (binding_idx >= ZMK_KEYMAP_LEN) {
         return -EINVAL;
@@ -387,6 +401,10 @@ static uint8_t settings_layer_orders[ZMK_KEYMAP_LAYERS_LEN];
 
 int zmk_keymap_move_layer(zmk_keymap_layer_index_t start_idx, zmk_keymap_layer_index_t dest_idx) {
     ZMK_SETTINGS_ASSERT_KEY_THREAD();
+
+    if (settle_pending_keys() < 0) {
+        return -EBUSY;
+    }
 
     ASSERT_LAYER_VAL(start_idx, -EINVAL)
     ASSERT_LAYER_VAL(dest_idx, -EINVAL)
@@ -463,6 +481,10 @@ static void load_stock_layer(uint16_t layer_id) {
 int zmk_keymap_add_layer(void) {
     ZMK_SETTINGS_ASSERT_KEY_THREAD();
 
+    if (settle_pending_keys() < 0) {
+        return -EBUSY;
+    }
+
     LOG_HEXDUMP_DBG(keymap_layer_orders, ZMK_KEYMAP_LAYERS_LEN, "Order");
 
     zmk_keymap_layer_index_t index = LAYER_ID_TO_INDEX(ZMK_KEYMAP_LAYER_ID_INVAL);
@@ -472,11 +494,6 @@ int zmk_keymap_add_layer(void) {
     }
 
 #if IS_ENABLED(CONFIG_ZMK_COMBO_RUNTIME)
-    // Settle the pending combo keys with the layers they were pressed on
-    if (zmk_combo_drain_pending() < 0) {
-        return -EBUSY;
-    }
-
     // No combo of an earlier layer with this id is on the new one
     zmk_combo_clear_layer(id);
 #endif // IS_ENABLED(CONFIG_ZMK_COMBO_RUNTIME)
@@ -499,6 +516,10 @@ int zmk_keymap_add_layer(void) {
 int zmk_keymap_remove_layer(zmk_keymap_layer_index_t index) {
     ZMK_SETTINGS_ASSERT_KEY_THREAD();
 
+    if (settle_pending_keys() < 0) {
+        return -EBUSY;
+    }
+
     ASSERT_LAYER_VAL(index, -EINVAL);
 
     zmk_keymap_layer_id_t id = keymap_layer_orders[index];
@@ -516,6 +537,8 @@ int zmk_keymap_remove_layer(zmk_keymap_layer_index_t index) {
 
 #if IS_ENABLED(CONFIG_ZMK_SETTINGS_STORE)
     WRITE_BIT(removed_layers, id, 1);
+    // The next save drops its record
+    WRITE_BIT(changed_layers, id, 1);
 #endif // IS_ENABLED(CONFIG_ZMK_SETTINGS_STORE)
 
     LOG_DBG("Removing layer index %d which is ID %d", index, keymap_layer_orders[index]);
@@ -535,6 +558,10 @@ int zmk_keymap_remove_layer(zmk_keymap_layer_index_t index) {
 
 int zmk_keymap_restore_layer(zmk_keymap_layer_id_t id, zmk_keymap_layer_index_t at_index) {
     ZMK_SETTINGS_ASSERT_KEY_THREAD();
+
+    if (settle_pending_keys() < 0) {
+        return -EBUSY;
+    }
 
     ASSERT_LAYER_VAL(at_index, -EINVAL);
     ASSERT_LAYER_VAL(id, -ENODEV);

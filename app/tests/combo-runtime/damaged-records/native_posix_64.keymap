@@ -1,9 +1,12 @@
 #include "../combo_keymap.dtsi"
 
 /*
-* Four saved combos get a wrong value with a correct CRC. A key position that is not on the
- * keyboard, a key count of 9, a newer version and one key twice. None of them is loaded and their
- * keys are typed. The fifth combo loads and fires.
+* Five saved combos get a wrong value with a correct CRC. A key position that is not on the
+ * keyboard, a key count of 9, a newer version, one key twice and a window of 542 ms. None of them
+ * is loaded and their keys are typed. The sixth combo loads and fires.
+ *
+ * A save of another slot keeps the five records, so a firmware that can read them still finds them.
+ * A write to one of the slots replaces its record.
  */
 
 &kscan {
@@ -52,10 +55,16 @@
         frame = [ab 08 05 aa 06 1c 1a 1a 08 02 10 04 1a 14 0a 02 03 04 12 08 08 ba 93 06 10 9d 80 1c 18 01 20 1e 38 01 ad];
     };
 
-    /* request_id: 6 keymap { save_changes: true } */
+    /* request_id: 6 settings { write_slot { feature: FEATURE_COMBOS slot: 5 combo { key_positions: [1, 2] binding { behavior_id: 50397 param1: 458780 } layer_mask: 1 window_ms: 30 enabled: true } } } */
+    request_89 {
+        at-ms = <89>;
+        frame = [ab 08 06 aa 06 1c 1a 1a 08 02 10 05 1a 14 0a 02 01 02 12 08 08 ba 93 06 10 9c 80 1c 18 01 20 1e 38 01 ad];
+    };
+
+    /* request_id: 7 keymap { save_changes: true } */
     request_94 {
         at-ms = <94>;
-        frame = [ab 08 06 2a 02 20 01 ad];
+        frame = [ab 08 07 2a 02 20 01 ad];
     };
 
     command_104 {
@@ -82,11 +91,52 @@
         args = <2051 24 1 1>;
     };
 
-    /* request_id: 7 settings { read_slots { feature: FEATURE_COMBOS count: 32 } } */
+    command_124 {
+        at-ms = <124>;
+        command = "change-record";
+        args = <2053 5 2 1>;
+    };
+
+    /* request_id: 8 settings { read_slots { feature: FEATURE_COMBOS count: 32 } } */
     request_64_1 {
         at-ms = <64>;
         boot = <1>;
-        frame = [ab 08 07 aa 06 06 12 04 08 02 18 20 ad];
+        frame = [ab 08 08 aa 06 06 12 04 08 02 18 20 ad];
+    };
+
+    /* request_id: 9 settings { write_slot { feature: FEATURE_COMBOS slot: 9 combo { key_positions: [0, 4] binding { behavior_id: 50397 param1: 458780 } layer_mask: 1 window_ms: 30 enabled: true } } } */
+    request_74_1 {
+        at-ms = <74>;
+        boot = <1>;
+        frame = [ab 08 09 aa 06 1c 1a 1a 08 02 10 09 1a 14 0a 02 00 04 12 08 08 ba 93 06 10 9c 80 1c 18 01 20 1e 38 01 ad];
+    };
+
+    /* request_id: 10 keymap { save_changes: true } */
+    request_84_1 {
+        at-ms = <84>;
+        boot = <1>;
+        frame = [ab 08 0a 2a 02 20 01 ad];
+    };
+
+    /* request_id: 11 settings { write_slot { feature: FEATURE_COMBOS slot: 0 combo { key_positions: [0, 1] binding { behavior_id: 50397 param1: 458779 } layer_mask: 1 window_ms: 30 enabled: true } } } */
+    request_64_2 {
+        at-ms = <64>;
+        boot = <2>;
+        frame = [ab 08 0b aa 06 1a 1a 18 08 02 1a 14 0a 02 00 01 12 08 08 ba 93 06 10 9b 80 1c 18 01 20 1e 38 01 ad];
+    };
+
+    /* request_id: 12 keymap { save_changes: true } */
+    request_74_2 {
+        at-ms = <74>;
+        boot = <2>;
+        frame = [ab 08 0c 2a 02 20 01 ad];
+    };
+
+    /* request_id: 13 settings { read_slots { feature: FEATURE_COMBOS count: 32 } } */
+    request_64_3 {
+        at-ms = <64>;
+        boot = <3>;
+        frame = [ab 08 0d aa 06 06 12 04 08 02 18 20 ad];
     };
 
     exit_514 {
@@ -97,6 +147,18 @@
     exit_514_1 {
         at-ms = <514>;
         boot = <1>;
+        command = "exit";
+    };
+
+    exit_514_2 {
+        at-ms = <514>;
+        boot = <2>;
+        command = "exit";
+    };
+
+    exit_514_3 {
+        at-ms = <514>;
+        boot = <3>;
         command = "exit";
     };
 };
