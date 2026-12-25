@@ -1,0 +1,36 @@
+#include "../behavior_keymap.dtsi"
+
+&kscan {
+    events = <
+        ZMK_MOCK_PRESS(0,0,10)
+        ZMK_MOCK_RELEASE(0,0,10)
+    >;
+};
+
+&studio_test {
+    tx-mode = "async-ble";
+    tx-args = <50 8>;
+
+    /* request_id: 1 keymap { get_physical_layouts: true } */
+    request_100 {
+        at-ms = <100>;
+        frame = [ab 08 01 2a 02 30 01 ad];
+    };
+
+    connect_client_170 {
+        at-ms = <170>;
+        command = "connect-client";
+        args = <0 0>;
+    };
+
+    /* request_id: 2 core { get_lock_state: true } */
+    request_1000 {
+        at-ms = <1000>;
+        frame = [ab 08 02 1a 02 10 01 ad];
+    };
+
+    exit_1500 {
+        at-ms = <1500>;
+        command = "exit";
+    };
+};

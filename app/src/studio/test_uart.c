@@ -16,7 +16,8 @@
 #include "test_uart.h"
 
 // Follow cdc_acm.c. The ready state is cleared by every fill and set again when the transfer is
-// done, but a fill without a host takes nothing and leaves it set.
+// done. A fill without a host takes nothing and leaves it as it is. Unplugging clears it, and the
+// next host sets it again and runs the callback.
 
 static const struct device *uart_dev = DEVICE_DT_INST_GET(0);
 
@@ -26,7 +27,7 @@ static bool tx_irq_enabled;
 static bool rx_irq_enabled;
 static bool tx_ready = true;
 
-static bool host_present = true;
+static enum zmk_studio_test_uart_host uart_host = TEST_UART_HOST_CONNECTED;
 static bool host_port_open = true;
 
 static uint8_t fifo[1024];
@@ -41,7 +42,7 @@ static void irq_work_cb(struct k_work *work) { irq_cb(uart_dev, irq_cb_data); }
 static K_WORK_DEFINE(irq_work, irq_work_cb);
 
 static void transfer_cb(struct k_work *work) {
-    if (!host_present) {
+    if (uart_host != TEST_UART_HOST_CONNECTED) {
         return;
     }
 
@@ -57,7 +58,7 @@ static void transfer_cb(struct k_work *work) {
 static K_WORK_DELAYABLE_DEFINE(transfer_work, transfer_cb);
 
 static void start_transfer(void) {
-    if (host_present && transfer_time_ms > 0) {
+    if (uart_host == TEST_UART_HOST_CONNECTED && transfer_time_ms > 0) {
         k_work_schedule(&transfer_work, K_MSEC(transfer_time_ms));
     }
 }
@@ -79,17 +80,35 @@ void zmk_studio_test_uart_set_speed(uint32_t fifo_size, uint32_t transfer_ms) {
     }
 }
 
-void zmk_studio_test_uart_set_host(bool present, bool port_open) {
-    host_present = present;
+void zmk_studio_test_uart_set_host(enum zmk_studio_test_uart_host host, bool port_open) {
+    bool was_unplugged = uart_host == TEST_UART_HOST_UNPLUGGED;
+    uart_host = host;
     host_port_open = port_open;
+
+    if (host == TEST_UART_HOST_UNPLUGGED) {
+        k_work_cancel_delayable(&transfer_work);
+        fifo_len = 0;
+        tx_ready = false;
+        return;
+    }
+
+    if (was_unplugged) {
+        tx_ready = true;
+
+        if (tx_irq_enabled) {
+            k_work_submit(&irq_work);
+        }
+    }
 
     if (fifo_len > 0) {
         start_transfer();
     }
 }
 
+bool zmk_studio_test_uart_is_tx_enabled(void) { return tx_irq_enabled; }
+
 static int test_uart_fifo_fill(const struct device *dev, const uint8_t *buf, int len) {
-    if (!host_present) {
+    if (uart_host != TEST_UART_HOST_CONNECTED) {
         return 0;
     }
 

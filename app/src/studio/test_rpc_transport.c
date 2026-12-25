@@ -49,6 +49,7 @@ enum test_command {
     COMMAND_fail_encode,
     COMMAND_set_uart,
     COMMAND_set_uart_host,
+    COMMAND_log_uart,
     COMMAND_exit,
 };
 
@@ -238,11 +239,11 @@ static void *ble_user_data(void) { return start_message("ble"); }
 
 static void *usb_user_data(void) { return start_message("usb"); }
 
-ZMK_RPC_TRANSPORT(test_usb, ZMK_TRANSPORT_USB, NULL, NULL, usb_user_data, test_tx_notify);
+ZMK_RPC_TRANSPORT(test_usb, ZMK_TRANSPORT_USB, NULL, NULL, usb_user_data, test_tx_notify, NULL);
 
 #endif // !IS_ENABLED(CONFIG_ZMK_STUDIO_TEST_UART)
 
-ZMK_RPC_TRANSPORT(test_ble, ZMK_TRANSPORT_BLE, NULL, NULL, ble_user_data, test_tx_notify);
+ZMK_RPC_TRANSPORT(test_ble, ZMK_TRANSPORT_BLE, NULL, NULL, ble_user_data, test_tx_notify, NULL);
 
 static void receive_frame(struct test_item *item) {
 #if IS_ENABLED(CONFIG_ZMK_STUDIO_TEST_UART)
@@ -295,7 +296,15 @@ static void test_item_cb(struct k_work *work) {
         zmk_studio_test_uart_set_speed(item->args[0], item->args[1]);
         break;
     case COMMAND_set_uart_host:
-        zmk_studio_test_uart_set_host(item->args[0] != 0, item->args[1] != 0);
+        zmk_studio_test_uart_set_host(item->args[0], item->args[1] != 0);
+        // Log what the old host got, so the bytes of the next host stand alone
+        if (item->args[0] == TEST_UART_HOST_UNPLUGGED && wire_len > 0) {
+            log_wire("uart", "unplugged");
+        }
+        break;
+    case COMMAND_log_uart:
+        LOG_INF("studio_test: boot %d uart tx interrupt %s", boot,
+                zmk_studio_test_uart_is_tx_enabled() ? "on" : "off");
         break;
 #endif // IS_ENABLED(CONFIG_ZMK_STUDIO_TEST_UART)
     case COMMAND_exit:

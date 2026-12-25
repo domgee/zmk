@@ -64,7 +64,9 @@ child-binding:
         notify-unsaved <0|1>: raise the notification about unsaved changes.
         fail-encode <n>: one message fails to encode after n bytes.
         set-uart <n ms>: the UART takes n bytes and sends them after the given time, 0 for never.
-        set-uart-host <0|1 0|1>: whether the USB host is there, and whether the port is open.
+        set-uart-host <n 0|1>: the USB host is 0 suspended, 1 connected or 2 unplugged, and whether
+          the port is open.
+        log-uart: log whether the TX interrupt of the UART is on.
         exit: end this boot. Every boot needs one.
       enum:
         - set-tx-mode
@@ -75,6 +77,7 @@ child-binding:
         - fail-encode
         - set-uart
         - set-uart-host
+        - log-uart
         - exit
     args:
       type: array

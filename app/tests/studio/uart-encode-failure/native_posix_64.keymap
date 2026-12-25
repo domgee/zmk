@@ -1,0 +1,52 @@
+#include "../behavior_keymap.dtsi"
+#include "../uart.dtsi"
+
+&kscan {
+    events = <
+        ZMK_MOCK_PRESS(0,0,10)
+        ZMK_MOCK_RELEASE(0,0,10)
+    >;
+};
+
+&studio_test {
+    set_uart_50 {
+        at-ms = <50>;
+        command = "set-uart";
+        args = <2 200>;
+    };
+
+    fail_encode_60 {
+        at-ms = <60>;
+        command = "fail-encode";
+        args = <5 0>;
+    };
+
+    notify_unsaved_100 {
+        at-ms = <100>;
+        command = "notify-unsaved";
+        args = <1 0>;
+    };
+
+    log_uart_150 {
+        at-ms = <150>;
+        command = "log-uart";
+        args = <0 0>;
+    };
+
+    set_uart_400 {
+        at-ms = <400>;
+        command = "set-uart";
+        args = <1024 1>;
+    };
+
+    /* request_id: 1 core { get_lock_state: true } */
+    request_500 {
+        at-ms = <500>;
+        frame = [ab 08 01 1a 02 10 01 ad];
+    };
+
+    exit_600 {
+        at-ms = <600>;
+        command = "exit";
+    };
+};

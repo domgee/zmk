@@ -135,7 +135,13 @@ static int stop_rx(void) {
     return 0;
 }
 
-ZMK_RPC_TRANSPORT(uart, ZMK_TRANSPORT_USB, start_rx, stop_rx, NULL, tx_notify);
+static void stop_tx(void) {
+#if IS_ENABLED(CONFIG_UART_INTERRUPT_DRIVEN)
+    uart_irq_tx_disable(uart_dev);
+#endif
+}
+
+ZMK_RPC_TRANSPORT(uart, ZMK_TRANSPORT_USB, start_rx, stop_rx, NULL, tx_notify, stop_tx);
 
 #if IS_ENABLED(CONFIG_UART_INTERRUPT_DRIVEN)
 
@@ -146,6 +152,14 @@ static void send_from_buffer(void) {
     bool moved = false;
 
     while ((claim_len = ring_buf_get_claim(tx_buf, &buf, tx_buf->size)) > 0) {
+        // The bytes can be older than the client, for example after the cable was plugged in again
+        if (!zmk_rpc_is_tx_client_connected()) {
+            ring_buf_get_finish(tx_buf, 0);
+            uart_irq_tx_disable(uart_dev);
+            zmk_rpc_tx_op_complete(&tx_op, -ENOTCONN);
+            return;
+        }
+
         // Keep the call out of MAX, which evaluates its arguments twice
         int filled = uart_fifo_fill(uart_dev, buf, claim_len);
         uint32_t sent = MAX(filled, 0);

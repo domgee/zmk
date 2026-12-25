@@ -8,6 +8,11 @@
 #include <zmk/studio/tx_op.h>
 
 int zmk_rpc_tx_op_start(struct zmk_rpc_tx_op *op) {
+    // The client can change during the wait for the part before
+    if (!zmk_rpc_is_tx_client_connected()) {
+        return -ENOTCONN;
+    }
+
     if (!atomic_cas(&op->busy, 0, 1)) {
         return -EBUSY;
     }

@@ -27,6 +27,7 @@ struct zmk_rpc_tx_op {
 
 /**
  * @retval 0 on success.
+ * @retval -ENOTCONN if the client of the message is gone.
  * @retval -EBUSY if the earlier send was not released yet.
  */
 int zmk_rpc_tx_op_start(struct zmk_rpc_tx_op *op);

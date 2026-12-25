@@ -18,7 +18,15 @@ void zmk_studio_test_uart_receive(const uint8_t *buf, size_t len);
  */
 void zmk_studio_test_uart_set_speed(uint32_t fifo_size, uint32_t transfer_ms);
 
-void zmk_studio_test_uart_set_host(bool present, bool port_open);
+enum zmk_studio_test_uart_host {
+    TEST_UART_HOST_SUSPENDED,
+    TEST_UART_HOST_CONNECTED,
+    TEST_UART_HOST_UNPLUGGED,
+};
+
+void zmk_studio_test_uart_set_host(enum zmk_studio_test_uart_host host, bool port_open);
+
+bool zmk_studio_test_uart_is_tx_enabled(void);
 
 /**
  * @brief Called with the bytes that reached the host.

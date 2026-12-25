@@ -203,7 +203,8 @@ typedef int (*zmk_rpc_rx_start_stop_func)(void);
  *
  * Called on the RPC thread when the buffer is full or the message is done. The function takes bytes
  * out of the buffer before it returns, all of them when the message is done. It may block, but only
- * for a bounded time.
+ * for a bounded time. It must check zmk_rpc_is_tx_client_connected before every part, which
+ * zmk_rpc_tx_op_start does.
  *
  * A message can also end without a last call, when the client changed or the message is broken. The
  * user data function of the transport runs at the start of every message.
@@ -221,11 +222,18 @@ typedef int (*zmk_rpc_tx_buffer_notify_func)(struct ring_buf *buf, size_t added,
                                              void *user_data);
 typedef void *(*zmk_rpc_tx_user_data_func)(void);
 
+/**
+ * @brief Stop taking bytes out of the TX buffer. Called when a message is dropped, before the
+ *        buffer is cleared.
+ */
+typedef void (*zmk_rpc_tx_stop_func)(void);
+
 struct zmk_rpc_transport {
     enum zmk_transport transport;
 
     zmk_rpc_tx_user_data_func tx_user_data;
     zmk_rpc_tx_buffer_notify_func tx_notify;
+    zmk_rpc_tx_stop_func tx_stop;
     zmk_rpc_rx_start_stop_func rx_start;
     zmk_rpc_rx_start_stop_func rx_stop;
 };
@@ -249,6 +257,12 @@ void zmk_rpc_wake(void);
  */
 void zmk_rpc_client_connected(enum zmk_transport transport);
 
+/**
+ * @brief Check that the client the current message was started for is still there. Safe to call
+ *        from any context.
+ */
+bool zmk_rpc_is_tx_client_connected(void);
+
 #if IS_ENABLED(CONFIG_ZMK_STUDIO_TRANSPORT_TEST)
 /**
  * @brief Switch the transport as after an endpoint change. The host has no real endpoints.
@@ -261,11 +275,13 @@ void zmk_rpc_test_force_transport(enum zmk_transport transport);
 void zmk_rpc_test_fail_encode(size_t limit);
 #endif // IS_ENABLED(CONFIG_ZMK_STUDIO_TRANSPORT_TEST)
 
-#define ZMK_RPC_TRANSPORT(name, _transport, _rx_start, _rx_stop, _tx_user_data, _tx_notify)        \
+#define ZMK_RPC_TRANSPORT(name, _transport, _rx_start, _rx_stop, _tx_user_data, _tx_notify,        \
+                          _tx_stop)                                                                \
     STRUCT_SECTION_ITERABLE(zmk_rpc_transport, name) = {                                           \
         .transport = _transport,                                                                   \
         .rx_start = _rx_start,                                                                     \
         .rx_stop = _rx_stop,                                                                       \
         .tx_user_data = _tx_user_data,                                                             \
         .tx_notify = _tx_notify,                                                                   \
+        .tx_stop = _tx_stop,                                                                       \
     }

@@ -1,5 +1,5 @@
 Failed to send the RPC response -5
-boot 0 uart reply abab0a0608021a021001ad
+boot 0 uart reply ab0a0608021a021001ad
 Failed to send the RPC response -107
 boot 0 uart reply ab0a0608041a021001ad
 pressed: usage_page 0x07 keycode 0x04 implicit_mods 0x00 explicit_mods 0x00

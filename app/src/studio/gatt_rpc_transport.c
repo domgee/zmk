@@ -188,7 +188,7 @@ exit:
 }
 
 ZMK_RPC_TRANSPORT(gatt, ZMK_TRANSPORT_BLE, gatt_start_rx, gatt_stop_rx, gatt_tx_user_data,
-                  gatt_tx_notify);
+                  gatt_tx_notify, NULL);
 
 static int gatt_rpc_listener(const zmk_event_t *eh) {
     zmk_rpc_client_connected(ZMK_TRANSPORT_BLE);

@@ -164,9 +164,12 @@ struct ring_buf *zmk_rpc_get_tx_buf(void) { return &rpc_tx_buf; }
 // State of the frame being sent, only used on the RPC thread
 static void *tx_user_data;
 static size_t tx_added;
-static bool tx_flushed;
+static bool tx_moved;
 static int tx_err;
-static atomic_val_t tx_client;
+
+// The client of the frame being sent, also read by the callbacks of the transports
+static enum zmk_transport tx_transport;
+static atomic_t tx_client;
 
 #define TRANSPORT_COUNT (ZMK_TRANSPORT_BLE + 1)
 
@@ -181,20 +184,26 @@ static struct {
 
 void zmk_rpc_client_connected(enum zmk_transport transport) { atomic_inc(&clients[transport]); }
 
+bool zmk_rpc_is_tx_client_connected(void) {
+    return atomic_get(&clients[tx_transport]) == atomic_get(&tx_client);
+}
+
 static bool is_last_frame_cut(void) {
-    enum zmk_transport transport = selected_transport->transport;
-    return cut_frames[transport].is_set && cut_frames[transport].client == tx_client;
+    return cut_frames[tx_transport].is_set &&
+           cut_frames[tx_transport].client == atomic_get(&tx_client);
 }
 
 static bool tx_flush(bool msg_done) {
     // Do not send the rest of a frame to another client
-    if (atomic_get(&clients[selected_transport->transport]) != tx_client) {
+    if (!zmk_rpc_is_tx_client_connected()) {
         tx_err = -ENOTCONN;
         return false;
     }
 
-    tx_flushed = true;
+    uint32_t queued = ring_buf_size_get(&rpc_tx_buf);
     int err = selected_transport->tx_notify(&rpc_tx_buf, tx_added, msg_done, tx_user_data);
+    tx_moved = tx_moved || ring_buf_size_get(&rpc_tx_buf) < queued;
+
     if (err >= 0 && !msg_done && ring_buf_space_get(&rpc_tx_buf) == 0) {
         err = -ENOSPC;
     }
@@ -297,11 +306,11 @@ static int send_response(const zmk_studio_Response *resp) {
         return 0;
     }
 
-    enum zmk_transport transport = selected_transport->transport;
-    tx_client = atomic_get(&clients[transport]);
+    tx_transport = selected_transport->transport;
+    atomic_set(&tx_client, atomic_get(&clients[tx_transport]));
     tx_user_data = selected_transport->tx_user_data ? selected_transport->tx_user_data() : NULL;
     tx_added = 0;
-    tx_flushed = false;
+    tx_moved = false;
     tx_err = 0;
 
     bool sent = send_frame(resp);
@@ -313,16 +322,21 @@ static int send_response(const zmk_studio_Response *resp) {
     }
 
     if (sent) {
-        cut_frames[transport].is_set = false;
+        cut_frames[tx_transport].is_set = false;
         return 0;
+    }
+
+    if (selected_transport->tx_stop) {
+        selected_transport->tx_stop();
     }
 
     ring_buf_reset(&rpc_tx_buf);
 
-    // A client that got nothing of the frame needs no extra start byte
-    if (tx_flushed && tx_err != -ENOTCONN) {
-        cut_frames[transport].is_set = true;
-        cut_frames[transport].client = tx_client;
+    // A client that got nothing of the frame needs no extra start byte. Keep an older cut, since
+    // the next frame still has to end it.
+    if (tx_moved && tx_err != -ENOTCONN) {
+        cut_frames[tx_transport].is_set = true;
+        cut_frames[tx_transport].client = atomic_get(&tx_client);
     }
 
     return tx_err < 0 ? tx_err : -EINVAL;

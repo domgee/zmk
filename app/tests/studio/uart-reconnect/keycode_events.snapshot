@@ -1,0 +1,6 @@
+pressed: usage_page 0x07 keycode 0x04 implicit_mods 0x00 explicit_mods 0x00
+released: usage_page 0x07 keycode 0x04 implicit_mods 0x00 explicit_mods 0x00
+boot 0 uart unplugged ab0a3a08012a36323412
+Failed to send the RPC response -107
+boot 0 uart reply ab0a0608021a021001ad
+boot 0 exit

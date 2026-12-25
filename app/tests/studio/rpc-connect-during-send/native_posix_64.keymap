@@ -23,16 +23,22 @@
         args = <0 0>;
     };
 
+    set_tx_mode_2110 {
+        at-ms = <2110>;
+        command = "set-tx-mode";
+        tx-mode = "async-ble";
+        args = <50 0>;
+    };
+
+    notify_unsaved_2150 {
+        at-ms = <2150>;
+        command = "notify-unsaved";
+        args = <1 0>;
+    };
+
     complete_tx_2200 {
         at-ms = <2200>;
         command = "complete-tx";
-        args = <0 0>;
-    };
-
-    set_tx_mode_2300 {
-        at-ms = <2300>;
-        command = "set-tx-mode";
-        tx-mode = "sync";
         args = <0 0>;
     };
 
