@@ -1,0 +1,62 @@
+#include "../combo_keymap.dtsi"
+
+/*
+ * The combo is on layer 1. It fires while that layer is the highest one that is on, also after the
+ * layer moved to the top of the order, and not while layer 2 is the highest.
+ */
+
+/ {
+    combos {
+        compatible = "zmk,combos";
+
+        combo_one {
+            timeout-ms = <30>;
+            key-positions = <0 1>;
+            bindings = <&kp X>;
+            layers = <1>;
+        };
+    };
+};
+
+&kscan {
+    events = <
+        /* Unlock, then turn layer 1 on */
+        ZMK_MOCK_PRESS(1,3,10)
+        ZMK_MOCK_RELEASE(1,3,40)
+        ZMK_MOCK_PRESS(1,1,10)
+        ZMK_MOCK_RELEASE(1,1,40)
+        /* At 100 ms */
+        ZMK_MOCK_PRESS(0,0,10)
+        ZMK_MOCK_PRESS(0,1,10)
+        ZMK_MOCK_RELEASE(0,0,10)
+        ZMK_MOCK_RELEASE(0,1,170)
+        /* At 300 ms, after the move */
+        ZMK_MOCK_PRESS(0,0,10)
+        ZMK_MOCK_PRESS(0,1,10)
+        ZMK_MOCK_RELEASE(0,0,10)
+        ZMK_MOCK_RELEASE(0,1,70)
+        /* At 400 ms, turn layer 1 off and layer 2 on */
+        ZMK_MOCK_PRESS(1,1,10)
+        ZMK_MOCK_RELEASE(1,1,10)
+        ZMK_MOCK_PRESS(1,2,10)
+        ZMK_MOCK_RELEASE(1,2,70)
+        /* At 500 ms */
+        ZMK_MOCK_PRESS(0,0,10)
+        ZMK_MOCK_PRESS(0,1,10)
+        ZMK_MOCK_RELEASE(0,0,10)
+        ZMK_MOCK_RELEASE(0,1,10)
+    >;
+};
+
+&studio_test {
+    /* request_id: 1 keymap { move_layer { start_index: 1 dest_index: 2 } } */
+    request_250 {
+        at-ms = <250>;
+        frame = [ab 08 01 2a 06 42 04 08 01 10 02 ad];
+    };
+
+    exit_700 {
+        at-ms = <700>;
+        command = "exit";
+    };
+};

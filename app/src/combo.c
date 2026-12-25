@@ -77,6 +77,13 @@ struct active_combo {
     COND_CODE_1(DT_NODE_HAS_PROP(n, prop),                                                         \
                 (DT_FOREACH_PROP_ELEM_SEP(n, prop, PROP_BIT_AT_IDX, (|))), (0))
 
+// One bit per layer id. A combo without layers is on every layer.
+#define COMBO_ALL_LAYERS ((uint32_t)(BIT64(ZMK_KEYMAP_LAYERS_LEN) - 1))
+
+#define COMBO_LAYER_MASK(n)                                                                        \
+    COND_CODE_1(DT_NODE_HAS_PROP(n, layers), (NODE_PROP_BITMASK(n, layers) & COMBO_ALL_LAYERS),    \
+                (COMBO_ALL_LAYERS))
+
 #define GET_KEY_POSITION_MASK_PORTION(idx, n) ((NODE_PROP_BITMASK(n, key_positions) >> idx) & 0xFF)
 
 #define COMBO_INST(n, positions)                                                                   \
@@ -89,7 +96,7 @@ struct active_combo {
                         .key_position_len = DT_PROP_LEN(n, key_positions),                         \
                         .behavior = ZMK_KEYMAP_EXTRACT_BINDING(0, n),                              \
                         .slow_release = DT_PROP(n, slow_release),                                  \
-                        .layer_mask = NODE_PROP_BITMASK(n, layers),                                \
+                        .layer_mask = COMBO_LAYER_MASK(n),                                         \
                     }, ),                                                                          \
                 ())
 
@@ -152,12 +159,8 @@ static int initialize_combo(size_t index) {
     return 0;
 }
 
-static bool combo_active_on_layer(const struct combo_cfg *combo, uint8_t layer) {
-    if (!combo->layer_mask) {
-        return true;
-    }
-
-    return combo->layer_mask & BIT(layer);
+static bool combo_active_on_layer(const struct combo_cfg *combo, zmk_keymap_layer_id_t layer_id) {
+    return combo->layer_mask & BIT(layer_id);
 }
 
 static bool is_quick_tap(const struct combo_cfg *combo, int64_t timestamp) {
@@ -166,7 +169,9 @@ static bool is_quick_tap(const struct combo_cfg *combo, int64_t timestamp) {
 
 static int setup_candidates_for_first_keypress(int32_t position, int64_t timestamp) {
     int number_of_combo_candidates = 0;
-    uint8_t highest_active_layer = zmk_keymap_highest_layer_active();
+    // The mask follows a layer that moves in the order
+    zmk_keymap_layer_id_t highest_active_layer =
+        zmk_keymap_layer_index_to_id(zmk_keymap_highest_layer_active());
 
     for (size_t i = 0; i < ARRAY_SIZE(combos); i++) {
         if (sys_bitfield_test_bit((mem_addr_t)&combo_lookup[position], i)) {

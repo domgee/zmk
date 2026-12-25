@@ -1,0 +1,14 @@
+pressed: usage_page 0x07 keycode 0x1B implicit_mods 0x00 explicit_mods 0x00
+released: usage_page 0x07 keycode 0x1B implicit_mods 0x00 explicit_mods 0x00
+boot 0 usb reply ab0ac40108012abf0142bc010ab9010a4912001a0808ba93061084801c1a0808ba93061085801c1a0808ba93061086801c1a0808ba93061087801c1a0808ba93
+boot 0 usb more 061088801c1a0608d8f30310011a0608d8f30310021a0308fa3d0a34080212001a0408d6f7061a0408d6f7061a0408d6f7061a0408d6f7061a0408d6f7061a04
+boot 0 usb more 08d6f7061a0408d6f7061a0408d6f7060a34080112001a0408d6f7061a0408d6f7061a0408d6f7061a0408d6f7061a0408d6f7061a0408d6f7061a0408d6f706
+boot 0 usb more 1a0408d6f7061814ad
+boot 0 usb reply ab12042a020801ad
+pressed: usage_page 0x07 keycode 0x1B implicit_mods 0x00 explicit_mods 0x00
+released: usage_page 0x07 keycode 0x1B implicit_mods 0x00 explicit_mods 0x00
+pressed: usage_page 0x07 keycode 0x04 implicit_mods 0x00 explicit_mods 0x00
+pressed: usage_page 0x07 keycode 0x05 implicit_mods 0x00 explicit_mods 0x00
+released: usage_page 0x07 keycode 0x04 implicit_mods 0x00 explicit_mods 0x00
+released: usage_page 0x07 keycode 0x05 implicit_mods 0x00 explicit_mods 0x00
+boot 0 exit

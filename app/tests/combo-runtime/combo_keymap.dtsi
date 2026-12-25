@@ -1,0 +1,41 @@
+/*
+ * Copyright (c) 2026 The ZMK Contributors
+ *
+ * SPDX-License-Identifier: MIT
+ */
+
+/*
+ * Two rows of four keys for the tests of the combos. Positions 0 to 4 type A to E, 5 and 6 toggle
+ * the layers 1 and 2, and 7 unlocks Studio.
+ */
+
+#define STUDIO_TEST_KEYS 8
+
+#include "../studio/common.dtsi"
+
+/ {
+    keymap {
+        compatible = "zmk,keymap";
+
+        default_layer {
+            bindings = <
+                &kp A &kp B  &kp C  &kp D
+                &kp E &tog 1 &tog 2 &studio_unlock
+            >;
+        };
+
+        second_layer {
+            bindings = <
+                &trans &trans &trans &trans
+                &trans &trans &trans &trans
+            >;
+        };
+
+        third_layer {
+            bindings = <
+                &trans &trans &trans &trans
+                &trans &trans &trans &trans
+            >;
+        };
+    };
+};
