@@ -16,6 +16,9 @@
  * A flash device in front of the simulator that can lose its power. From then on it drops writes
  * and erases and reports success, since the CPU would not run anymore either. The simulator has a
  * limit for writes and one for erases, so a garbage collection could still erase after the cut.
+ *
+ * The stock settings use the device too, for injected errors and the count of calls. A cut does not
+ * reach them here, since a test counts the changes of the markers for that.
  */
 
 static const struct device *const real_flash = DEVICE_DT_GET(STORE_FLASH_NODE);
@@ -26,6 +29,7 @@ static bool cut_in_half;
 static uint32_t calls_left;
 
 static struct {
+    bool stock;
     enum store_flash_op op;
     enum store_flash_fault fault;
     uint32_t skip;
@@ -33,15 +37,20 @@ static struct {
     bool reached;
 } flash_fault;
 
-static uint32_t flash_calls[STORE_FLASH_OP_COUNT];
+static uint32_t flash_calls[2][STORE_FLASH_OP_COUNT];
+
+static bool is_stock(off_t offset) {
+    return offset < DT_REG_ADDR(STORE_PARTITION) ||
+           offset >= DT_REG_ADDR(STORE_PARTITION) + DT_REG_SIZE(STORE_PARTITION);
+}
 
 /**
  * @brief Count a call and get whether it has to fail.
  */
-static bool take_fault(enum store_flash_op op) {
-    flash_calls[op]++;
+static bool take_fault(off_t offset, enum store_flash_op op) {
+    flash_calls[is_stock(offset)][op]++;
 
-    if (op != flash_fault.op || flash_fault.count == 0) {
+    if (is_stock(offset) != flash_fault.stock || op != flash_fault.op || flash_fault.count == 0) {
         return false;
     }
 
@@ -57,7 +66,7 @@ static bool take_fault(enum store_flash_op op) {
 }
 
 static int cut_flash_read(const struct device *dev, off_t offset, void *data, size_t len) {
-    if (take_fault(STORE_FLASH_READ)) {
+    if (take_fault(offset, STORE_FLASH_READ)) {
         return -EIO;
     }
 
@@ -65,18 +74,22 @@ static int cut_flash_read(const struct device *dev, off_t offset, void *data, si
 }
 
 static int cut_flash_write(const struct device *dev, off_t offset, const void *data, size_t len) {
-    if (cut) {
+    if (cut && !is_stock(offset)) {
         return 0;
     }
 
     size_t half = ROUND_DOWN(len / 2, flash_get_write_block_size(real_flash));
 
-    if (take_fault(STORE_FLASH_WRITE)) {
+    if (take_fault(offset, STORE_FLASH_WRITE)) {
         if (flash_fault.fault == STORE_FLASH_FAULT_HALF && half > 0) {
             flash_write(real_flash, offset, data, half);
         }
 
         return flash_fault.fault == STORE_FLASH_FAULT_DROP ? 0 : -EIO;
+    }
+
+    if (is_stock(offset)) {
+        return flash_write(real_flash, offset, data, len);
     }
 
     if (armed == STORE_CUT_WRITE && calls_left == 0) {
@@ -106,11 +119,11 @@ static int erase_first_half(off_t offset, size_t size) {
 }
 
 static int cut_flash_erase(const struct device *dev, off_t offset, size_t size) {
-    if (cut) {
+    if (cut && !is_stock(offset)) {
         return 0;
     }
 
-    if (take_fault(STORE_FLASH_ERASE)) {
+    if (take_fault(offset, STORE_FLASH_ERASE)) {
         if (flash_fault.fault == STORE_FLASH_FAULT_HALF) {
             erase_first_half(offset, size);
         }
@@ -118,7 +131,7 @@ static int cut_flash_erase(const struct device *dev, off_t offset, size_t size) 
         return flash_fault.fault == STORE_FLASH_FAULT_DROP ? 0 : -EIO;
     }
 
-    if (armed == STORE_CUT_ERASE) {
+    if (armed == STORE_CUT_ERASE && !is_stock(offset)) {
         cut = calls_left == 0;
         if (cut) {
             return cut_in_half ? erase_first_half(offset, size) : 0;
@@ -185,8 +198,9 @@ bool zmk_settings_store_test_clear_cut(void) {
     return was_cut;
 }
 
-void zmk_settings_store_test_set_flash_fault(enum store_flash_op op, uint32_t skip, uint32_t count,
-                                             enum store_flash_fault fault) {
+void zmk_settings_store_test_set_flash_fault(bool stock, enum store_flash_op op, uint32_t skip,
+                                             uint32_t count, enum store_flash_fault fault) {
+    flash_fault.stock = stock;
     flash_fault.op = op;
     flash_fault.skip = skip;
     flash_fault.count = count;
@@ -199,4 +213,6 @@ bool zmk_settings_store_test_clear_flash_fault(void) {
     return flash_fault.reached;
 }
 
-uint32_t zmk_settings_store_test_get_flash_calls(enum store_flash_op op) { return flash_calls[op]; }
+uint32_t zmk_settings_store_test_get_flash_calls(bool stock, enum store_flash_op op) {
+    return flash_calls[stock][op];
+}

@@ -83,7 +83,8 @@ child-binding:
         record is named by its id in the partition.
         log-store: log the state, a checksum of the partition and the ids of its records.
         reload-store: load the settings as at boot.
-        cut-flash <n 0|1>: the partition loses its power after n writes, or half a write later.
+        cut-flash <n 0|1 kind>: the partition loses its power after n writes, or half a write later.
+          The kinds are 0 writes, 1 erases and 2 changes of a marker.
         clear-flash-cut: the power is back.
         fail-store-op <op n count>: count calls fail from the n-th one on. The ops are 0 read,
           1 write, 2 delete, 3 to 5 the same for the markers, 6 the blank check and 7 the change of
@@ -94,7 +95,8 @@ child-binding:
         damage-entry <0|1 id>: damage the NVS entries of an id in the partition or in the stock
           settings, so NVS reports it as missing.
         log-record <id offset n>: log n bytes of a record.
-        log-flash-calls: log the calls of the flash driver since the last time.
+        log-flash-calls <0|1>: log the calls of the flash driver since the last time, for the
+          partition or for the stock settings.
         put-intent <sequence>: write the record of a save that was cut off.
         fill-store <n>: leave at most n bytes free.
         set-raw-binding <layer position id param1 param2>: set a binding without any check.
@@ -111,6 +113,13 @@ child-binding:
           and check that it reports what loads after it. The ops are 0 read, 1 write and 2 erase. The
           modes are 0 one failure, 1 one call that is lost without an error, 2 one failure in the
           middle and 3 every call from then on. It takes the first 16 calls and then every step-th.
+        fail-stock-flash <op n mode>: fail calls of the flash driver for the stock settings after n
+          more of them, with the ops and modes of fail-flash-matrix.
+        fill-stock: write entries to the stock settings until none fits anymore.
+        age-stock <n>: leave n bytes in the sector the stock settings use now, so a marker
+          starts a garbage collection.
+        fail-stock-matrix <n op mode step>: the same as fail-flash-matrix for the stock settings
+          during a reset, and check that no later save is lost at a restart.
       enum:
         - set-tx-mode
         - complete-tx
@@ -146,6 +155,10 @@ child-binding:
         - damage-entry
         - log-record
         - log-flash-calls
+        - fail-stock-flash
+        - fill-stock
+        - age-stock
+        - fail-stock-matrix
     args:
       type: array
       default: [0, 0]

@@ -50,13 +50,16 @@
         layer_c {
             bindings = <
                 &morph_c_0 &morph_c_1
-                &morph_c_2 &none
+                &morph_c_2 &kp LEFT_SHIFT
             >;
         };
     };
 };
 
-/* Hold nine bindings that pass their press on, one more than there is room for, two times */
+/*
+ * Hold nine bindings that pass their press on, two times. The second time Shift is held, and all three keys
+ * stay lowercase, since none of the bindings is released early.
+ */
 &kscan {
     events = <
         ZMK_MOCK_PRESS(1,1,10)
@@ -71,11 +74,13 @@
         ZMK_MOCK_RELEASE(0,1,10)
         ZMK_MOCK_RELEASE(0,0,10)
         ZMK_MOCK_RELEASE(1,0,10)
+        ZMK_MOCK_PRESS(1,1,10)
         ZMK_MOCK_PRESS(0,0,10)
         ZMK_MOCK_PRESS(0,1,10)
         ZMK_MOCK_PRESS(1,0,10)
         ZMK_MOCK_RELEASE(0,1,10)
         ZMK_MOCK_RELEASE(0,0,10)
         ZMK_MOCK_RELEASE(1,0,10)
+        ZMK_MOCK_RELEASE(1,1,10)
     >;
 };

@@ -1,0 +1,314 @@
+#include "../behavior_keymap.dtsi"
+
+/*
+ * Clear the partition for markers of other content and cut the power at each change of a marker. The next
+ * start goes on with it.
+ */
+
+&kscan {
+    events = <
+        ZMK_MOCK_PRESS(0,0,50)
+        ZMK_MOCK_RELEASE(0,0,10)
+    >;
+};
+
+&studio_test {
+    /* request_id: 1 keymap { set_layer_binding { layer_id: 0 key_position: 0 binding { behavior_id: 50397 param1: 458779 param2: 0 } } } */
+    request_200 {
+        at-ms = <200>;
+        frame = [ab 08 01 2a 0c 12 0a 1a 08 08 ba 93 06 10 9b 80 1c ad];
+    };
+
+    /* request_id: 2 keymap { save_changes: true } */
+    request_210 {
+        at-ms = <210>;
+        frame = [ab 08 02 2a 02 20 01 ad];
+    };
+
+    change_marker_220 {
+        at-ms = <220>;
+        command = "change-marker";
+        args = <8 90 1 0 0>;
+    };
+
+    cut_flash_230 {
+        at-ms = <230>;
+        command = "cut-flash";
+        args = <0 0 2>;
+    };
+
+    reload_store_240 {
+        at-ms = <240>;
+        command = "reload-store";
+    };
+
+    clear_flash_cut_250 {
+        at-ms = <250>;
+        command = "clear-flash-cut";
+    };
+
+    log_store_260 {
+        at-ms = <260>;
+        command = "log-store";
+    };
+
+    reload_store_270 {
+        at-ms = <270>;
+        command = "reload-store";
+    };
+
+    log_store_280 {
+        at-ms = <280>;
+        command = "log-store";
+    };
+
+    /* request_id: 3 keymap { set_layer_binding { layer_id: 0 key_position: 0 binding { behavior_id: 50397 param1: 458779 param2: 0 } } } */
+    request_300 {
+        at-ms = <300>;
+        frame = [ab 08 03 2a 0c 12 0a 1a 08 08 ba 93 06 10 9b 80 1c ad];
+    };
+
+    /* request_id: 4 keymap { save_changes: true } */
+    request_310 {
+        at-ms = <310>;
+        frame = [ab 08 04 2a 02 20 01 ad];
+    };
+
+    change_marker_320 {
+        at-ms = <320>;
+        command = "change-marker";
+        args = <8 90 1 0 0>;
+    };
+
+    cut_flash_330 {
+        at-ms = <330>;
+        command = "cut-flash";
+        args = <1 0 2>;
+    };
+
+    reload_store_340 {
+        at-ms = <340>;
+        command = "reload-store";
+    };
+
+    clear_flash_cut_350 {
+        at-ms = <350>;
+        command = "clear-flash-cut";
+    };
+
+    log_store_360 {
+        at-ms = <360>;
+        command = "log-store";
+    };
+
+    reload_store_370 {
+        at-ms = <370>;
+        command = "reload-store";
+    };
+
+    log_store_380 {
+        at-ms = <380>;
+        command = "log-store";
+    };
+
+    /* request_id: 5 keymap { set_layer_binding { layer_id: 0 key_position: 0 binding { behavior_id: 50397 param1: 458779 param2: 0 } } } */
+    request_400 {
+        at-ms = <400>;
+        frame = [ab 08 05 2a 0c 12 0a 1a 08 08 ba 93 06 10 9b 80 1c ad];
+    };
+
+    /* request_id: 6 keymap { save_changes: true } */
+    request_410 {
+        at-ms = <410>;
+        frame = [ab 08 06 2a 02 20 01 ad];
+    };
+
+    change_marker_420 {
+        at-ms = <420>;
+        command = "change-marker";
+        args = <8 90 1 0 0>;
+    };
+
+    cut_flash_430 {
+        at-ms = <430>;
+        command = "cut-flash";
+        args = <2 0 2>;
+    };
+
+    reload_store_440 {
+        at-ms = <440>;
+        command = "reload-store";
+    };
+
+    clear_flash_cut_450 {
+        at-ms = <450>;
+        command = "clear-flash-cut";
+    };
+
+    log_store_460 {
+        at-ms = <460>;
+        command = "log-store";
+    };
+
+    reload_store_470 {
+        at-ms = <470>;
+        command = "reload-store";
+    };
+
+    log_store_480 {
+        at-ms = <480>;
+        command = "log-store";
+    };
+
+    /* request_id: 7 keymap { set_layer_binding { layer_id: 0 key_position: 0 binding { behavior_id: 50397 param1: 458779 param2: 0 } } } */
+    request_500 {
+        at-ms = <500>;
+        frame = [ab 08 07 2a 0c 12 0a 1a 08 08 ba 93 06 10 9b 80 1c ad];
+    };
+
+    /* request_id: 8 keymap { save_changes: true } */
+    request_510 {
+        at-ms = <510>;
+        frame = [ab 08 08 2a 02 20 01 ad];
+    };
+
+    change_marker_520 {
+        at-ms = <520>;
+        command = "change-marker";
+        args = <8 90 1 0 0>;
+    };
+
+    cut_flash_530 {
+        at-ms = <530>;
+        command = "cut-flash";
+        args = <3 0 2>;
+    };
+
+    reload_store_540 {
+        at-ms = <540>;
+        command = "reload-store";
+    };
+
+    clear_flash_cut_550 {
+        at-ms = <550>;
+        command = "clear-flash-cut";
+    };
+
+    log_store_560 {
+        at-ms = <560>;
+        command = "log-store";
+    };
+
+    reload_store_570 {
+        at-ms = <570>;
+        command = "reload-store";
+    };
+
+    log_store_580 {
+        at-ms = <580>;
+        command = "log-store";
+    };
+
+    /* request_id: 9 keymap { set_layer_binding { layer_id: 0 key_position: 0 binding { behavior_id: 50397 param1: 458779 param2: 0 } } } */
+    request_600 {
+        at-ms = <600>;
+        frame = [ab 08 09 2a 0c 12 0a 1a 08 08 ba 93 06 10 9b 80 1c ad];
+    };
+
+    /* request_id: 10 keymap { save_changes: true } */
+    request_610 {
+        at-ms = <610>;
+        frame = [ab 08 0a 2a 02 20 01 ad];
+    };
+
+    change_marker_620 {
+        at-ms = <620>;
+        command = "change-marker";
+        args = <8 90 1 0 0>;
+    };
+
+    cut_flash_630 {
+        at-ms = <630>;
+        command = "cut-flash";
+        args = <4 0 2>;
+    };
+
+    reload_store_640 {
+        at-ms = <640>;
+        command = "reload-store";
+    };
+
+    clear_flash_cut_650 {
+        at-ms = <650>;
+        command = "clear-flash-cut";
+    };
+
+    log_store_660 {
+        at-ms = <660>;
+        command = "log-store";
+    };
+
+    reload_store_670 {
+        at-ms = <670>;
+        command = "reload-store";
+    };
+
+    log_store_680 {
+        at-ms = <680>;
+        command = "log-store";
+    };
+
+    /* request_id: 11 keymap { set_layer_binding { layer_id: 0 key_position: 0 binding { behavior_id: 50397 param1: 458779 param2: 0 } } } */
+    request_700 {
+        at-ms = <700>;
+        frame = [ab 08 0b 2a 0c 12 0a 1a 08 08 ba 93 06 10 9b 80 1c ad];
+    };
+
+    /* request_id: 12 keymap { save_changes: true } */
+    request_710 {
+        at-ms = <710>;
+        frame = [ab 08 0c 2a 02 20 01 ad];
+    };
+
+    change_marker_720 {
+        at-ms = <720>;
+        command = "change-marker";
+        args = <8 90 1 0 0>;
+    };
+
+    cut_flash_730 {
+        at-ms = <730>;
+        command = "cut-flash";
+        args = <5 0 2>;
+    };
+
+    reload_store_740 {
+        at-ms = <740>;
+        command = "reload-store";
+    };
+
+    clear_flash_cut_750 {
+        at-ms = <750>;
+        command = "clear-flash-cut";
+    };
+
+    log_store_760 {
+        at-ms = <760>;
+        command = "log-store";
+    };
+
+    reload_store_770 {
+        at-ms = <770>;
+        command = "reload-store";
+    };
+
+    log_store_780 {
+        at-ms = <780>;
+        command = "log-store";
+    };
+
+    exit_900 {
+        at-ms = <900>;
+        command = "exit";
+    };
+};

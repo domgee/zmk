@@ -1,7 +1,7 @@
 #include "../behavior_keymap.dtsi"
 
 /*
- * One marker is enough, and the next boot writes the other
+ * The second marker cannot be written, so no save is accepted until the next boot writes it
  */
 
 &kscan {
@@ -12,7 +12,7 @@
 };
 
 &studio_test {
-    fail-in-boot = <0 4 1 1>;
+    fail-in-boot = <0 4 2 1>;
 
     /* request_id: 1 keymap { set_layer_binding { layer_id: 0 key_position: 0 binding { behavior_id: 50397 param1: 458779 param2: 0 } } } */
     request_200_boot_0 {

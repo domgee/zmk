@@ -76,12 +76,13 @@ static struct {
 } pressed_bindings[ZMK_KEYMAP_LEN];
 
 // Bindings of held keys that passed the press on to a lower layer and still need their release,
-// such as a mod-morph with a transparent binding. Kept in the order of the presses.
+// such as a mod-morph with a transparent binding. Kept in the order of the presses. Each mod-morph
+// can be held only once, so all of them fit.
 static struct passed_binding {
     struct zmk_behavior_binding binding;
     uint32_t position;
     zmk_keymap_layer_id_t layer_id;
-} passed_bindings[8];
+} passed_bindings[MAX(8, DT_NUM_INST_STATUS_OKAY(zmk_behavior_mod_morph))];
 
 static size_t passed_bindings_count;
 
@@ -789,6 +790,8 @@ bool zmk_keymap_is_stored_order_valid(const uint8_t *order) {
 }
 
 void zmk_keymap_load_stored_order(const uint8_t *order) {
+    ZMK_SETTINGS_ASSERT_KEY_THREAD();
+
     if (!order) {
         load_stock_keymap_layer_ordering();
         return;

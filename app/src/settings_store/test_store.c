@@ -61,8 +61,18 @@ static void set_boot_fault(void) {
     done = true;
 }
 
+static struct nvs_fs *get_stock_fs(void) {
+    void *storage = NULL;
+    settings_storage_get(&storage);
+
+    return storage;
+}
+
 int zmk_settings_store_test_fault(enum store_op op) {
     set_boot_fault();
+
+    // The backend picks the flash itself, so replace it before the store uses the stock settings
+    get_stock_fs()->flash_device = zmk_settings_store_test_get_flash();
 
     // Nothing reaches the stock settings either once the power is off
     if ((op == STORE_OP_MARKER_WRITE || op == STORE_OP_MARKER_DELETE) &&
@@ -88,13 +98,6 @@ int zmk_settings_store_test_fault(enum store_op op) {
 // Records
 
 static uint8_t record[4096];
-
-static struct nvs_fs *get_stock_fs(void) {
-    void *storage = NULL;
-    settings_storage_get(&storage);
-
-    return storage;
-}
 
 static void change_record(struct nvs_fs *fs, uint16_t id, uint32_t offset, uint8_t value,
                           bool fix_crc, size_t new_len) {
@@ -180,6 +183,54 @@ static void age_store(uint32_t room) {
     }
 }
 
+// The settings backend uses only ids from 0x8000
+#define STOCK_TEST_ID 0x0100
+
+// Differs for each entry, since NVS skips a write without a change
+static uint32_t stock_value;
+
+/**
+ * @brief Write entries until NVS has no room for another one, large ones first.
+ */
+static void fill_stock(void) {
+    struct nvs_fs *fs = get_stock_fs();
+    uint16_t id = STOCK_TEST_ID;
+
+    memset(record, 0, 128);
+    for (size_t len = 128; len >= 8; len /= 4) {
+        while (nvs_write(fs, id, record, len) > 0) {
+            id++;
+        }
+    }
+
+    CHECK(id > STOCK_TEST_ID);
+}
+
+/**
+ * @brief Write the stock settings round once and leave exactly some room at the end of a sector,
+ *        with entries that the next garbage collection has to move.
+ */
+static void age_stock(uint32_t room) {
+    struct nvs_fs *fs = get_stock_fs();
+    size_t written = 0;
+    size_t left = 0;
+
+    while (written < fs->sector_count * fs->sector_size || left != room) {
+        // Fill the sector with one last entry once the rest of it is small enough
+        bool is_last = left >= room + NVS_ENTRY_SIZE + 4 && left <= room + 128;
+        size_t len = is_last ? left - room - NVS_ENTRY_SIZE : 32;
+        // Write some ids only once per round, so each sector holds entries that are still in use
+        uint32_t count = written / 40;
+        uint16_t id = STOCK_TEST_ID + (count % 16 == 0 ? 1 + count / 16 % 16 : 0);
+
+        memset(record, 0, len);
+        sys_put_le32(++stock_value, record);
+        CHECK(nvs_write(fs, id, record, len) > 0);
+        written += len + NVS_ENTRY_SIZE;
+        left = fs->ate_wra - fs->data_wra;
+    }
+}
+
 static void garble_store(void) {
     struct nvs_fs *fs = zmk_settings_store_test_get_fs();
     static const uint8_t zeros[8];
@@ -261,18 +312,18 @@ static void log_record(uint16_t id, uint32_t offset, uint32_t count) {
     LOG_INF("zss: boot %d record %04x from %d:%s", zmk_studio_test_get_boot(), id, offset, bytes);
 }
 
-static void log_flash_calls(void) {
-    static uint32_t last[STORE_FLASH_OP_COUNT];
+static void log_flash_calls(bool stock) {
+    static uint32_t last[2][STORE_FLASH_OP_COUNT];
     uint32_t counts[STORE_FLASH_OP_COUNT];
 
     for (int op = 0; op < STORE_FLASH_OP_COUNT; op++) {
-        uint32_t calls = zmk_settings_store_test_get_flash_calls(op);
-        counts[op] = calls - last[op];
-        last[op] = calls;
+        uint32_t calls = zmk_settings_store_test_get_flash_calls(stock, op);
+        counts[op] = calls - last[stock][op];
+        last[stock][op] = calls;
     }
 
-    LOG_INF("zss: flash calls: %d reads, %d writes, %d erases", counts[STORE_FLASH_READ],
-            counts[STORE_FLASH_WRITE], counts[STORE_FLASH_ERASE]);
+    LOG_INF("zss: %sflash calls: %d reads, %d writes, %d erases", stock ? "stock " : "",
+            counts[STORE_FLASH_READ], counts[STORE_FLASH_WRITE], counts[STORE_FLASH_ERASE]);
 }
 
 // Settings the matrices tell apart
@@ -464,19 +515,26 @@ static void run_fail_matrix(enum store_op op) {
     }
 }
 
-static int run_faulty(bool reset, uint32_t room, enum store_flash_op op, uint32_t mode,
-                      uint32_t skip, bool *reached) {
+static void set_flash_fault(bool stock, enum store_flash_op op, uint32_t skip, uint32_t mode) {
     // The last mode is a flash that does not recover
     bool is_permanent = mode > STORE_FLASH_FAULT_HALF;
-
-    set_up_save(room);
-    zmk_settings_store_test_set_flash_fault(op, skip, is_permanent ? UINT32_MAX : 1,
+    zmk_settings_store_test_set_flash_fault(stock, op, skip, is_permanent ? UINT32_MAX : 1,
                                             is_permanent ? STORE_FLASH_FAULT_FAIL : mode);
+}
+
+static int run_faulty(bool reset, uint32_t room, enum store_flash_op op, uint32_t mode,
+                      uint32_t skip, bool *reached) {
+    set_up_save(room);
+    set_flash_fault(false, op, skip, mode);
     int result = reset ? zmk_settings_store_reset() : zmk_settings_store_save();
     *reached = zmk_settings_store_test_clear_flash_fault();
 
     return result;
 }
+
+static const char *const flash_ops[] = {"read", "write", "erase"};
+static const char *const fault_modes[] = {"fails", "is lost", "fails in its middle",
+                                          "fails for good"};
 
 /**
  * @brief Fail single calls of the flash driver. Whatever a save reports must be what a restart
@@ -526,13 +584,75 @@ static void run_flash_matrix(bool reset, uint32_t room, enum store_flash_op op, 
         next_count += reached && next_result == 0 ? 1 : 0;
     }
 
-    static const char *const ops[] = {"read", "write", "erase"};
-    static const char *const modes[] = {"fails", "is lost", "fails in its middle",
-                                        "fails for good"};
     LOG_INF("zss: %s %s in a %s with room %d: %d faults, %d reported as done, %d new after a "
             "restart, %d done at the next try, %d failures",
-            ops[op], modes[mode], reset ? "reset" : "save", room, faults, good_count, new_count,
-            next_count, failures);
+            flash_ops[op], fault_modes[mode], reset ? "reset" : "save", room, faults, good_count,
+            new_count, next_count, failures);
+}
+
+/**
+ * @brief Mount the stock settings and load the store, as after a restart.
+ */
+static void restart_all(void) {
+    CHECK(nvs_mount(get_stock_fs()) == 0);
+    zmk_settings_store_test_reload();
+}
+
+/**
+ * @brief Fail single calls of the flash driver for the stock settings while a reset writes new
+ *        markers. A save after that is either refused or still there after a restart.
+ */
+static void run_stock_matrix(uint32_t room, enum store_flash_op op, uint32_t mode, uint32_t step) {
+    int faults = 0, accepted_count = 0, refused_count = 0, stuck_count = 0, failures = 0;
+    bool reached = true;
+
+    for (uint32_t skip = 0; reached; skip += skip < 32 ? 1 : step) {
+        // Once with a save right after the reset, and once with another reset first
+        for (int resets = 1; resets <= 2; resets++) {
+            set_up_save(0);
+            age_stock(room);
+
+            set_flash_fault(true, op, skip, mode);
+            int result = zmk_settings_store_reset();
+            reached = zmk_settings_store_test_clear_flash_fault();
+            if (resets == 2) {
+                result = zmk_settings_store_reset();
+            }
+
+            set_state('G');
+            bool is_saved = zmk_settings_store_save() == 0;
+            restart_all();
+
+            char loaded = get_state();
+            enum zmk_settings_store_state state = zmk_settings_store_state();
+            // A refused save leaves the settings of before the reset or none
+            bool is_good = is_saved ? loaded == 'G' : loaded == '-' || loaded == 'B';
+            if (!is_good || (result == 0 && !is_saved) ||
+                (is_saved && state != ZMK_SETTINGS_STORE_READY)) {
+                LOG_ERR("zss: stock fault after %d calls, %d resets: result %d, saved %d, then %c "
+                        "in state %d",
+                        skip, resets, result, is_saved, loaded, state);
+                failures++;
+            }
+
+            // Another reset has to repair what is refused
+            if (state != ZMK_SETTINGS_STORE_READY) {
+                stuck_count++;
+                CHECK(zmk_settings_store_reset() == 0);
+            }
+
+            CHECK(can_save_again());
+
+            faults += reached ? 1 : 0;
+            accepted_count += reached && is_saved ? 1 : 0;
+            refused_count += reached && !is_saved ? 1 : 0;
+        }
+    }
+
+    LOG_INF("zss: stock %s %s in a reset with room %d: %d faults, then %d saves accepted, %d "
+            "refused, %d not usable after a restart until a reset, %d failures",
+            flash_ops[op], fault_modes[mode], room, faults, accepted_count, refused_count,
+            stuck_count, failures);
 }
 
 static void run_command(enum test_command command, const uint32_t *args) {
@@ -546,7 +666,7 @@ static void run_command(enum test_command command, const uint32_t *args) {
         zmk_settings_store_test_reload();
         break;
     case COMMAND_cut_flash:
-        zmk_settings_store_test_cut_flash(STORE_CUT_WRITE, args[0], args[1] != 0);
+        zmk_settings_store_test_cut_flash(STORE_CUT_WRITE + args[2], args[0], args[1] != 0);
         break;
     case COMMAND_clear_flash_cut:
         LOG_INF("zss: power was %s", zmk_settings_store_test_clear_cut() ? "off" : "on");
@@ -574,7 +694,7 @@ static void run_command(enum test_command command, const uint32_t *args) {
         log_record(args[0], args[1], args[2]);
         break;
     case COMMAND_log_flash_calls:
-        log_flash_calls();
+        log_flash_calls(args[0] != 0);
         break;
     case COMMAND_put_intent:
         put_intent(args[0]);
@@ -616,6 +736,18 @@ static void run_command(enum test_command command, const uint32_t *args) {
         break;
     case COMMAND_fail_flash_matrix:
         run_flash_matrix(args[0] != 0, args[1], args[2], args[3], args[4]);
+        break;
+    case COMMAND_fail_stock_flash:
+        set_flash_fault(true, args[0], args[1], args[2]);
+        break;
+    case COMMAND_fill_stock:
+        fill_stock();
+        break;
+    case COMMAND_age_stock:
+        age_stock(args[0]);
+        break;
+    case COMMAND_fail_stock_matrix:
+        run_stock_matrix(args[0], args[1], args[2], args[3]);
         break;
     default:
         CHECK(false);

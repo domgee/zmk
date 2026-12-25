@@ -1,0 +1,19 @@
+pressed: usage_page 0x07 keycode 0x04 implicit_mods 0x00 explicit_mods 0x00
+released: usage_page 0x07 keycode 0x04 implicit_mods 0x00 explicit_mods 0x00
+stock read fails in a reset with room 32: 215 faults, then 123 saves accepted, 92 refused, 0 not usable after a restart until a reset, 0 failures
+stock write fails in a reset with room 32: 32 faults, then 6 saves accepted, 26 refused, 0 not usable after a restart until a reset, 0 failures
+stock write is lost in a reset with room 32: 32 faults, then 26 saves accepted, 6 refused, 1 not usable after a restart until a reset, 0 failures
+stock write fails in its middle in a reset with room 32: 32 faults, then 8 saves accepted, 24 refused, 0 not usable after a restart until a reset, 0 failures
+stock write fails for good in a reset with room 32: 32 faults, then 6 saves accepted, 26 refused, 0 not usable after a restart until a reset, 0 failures
+stock erase fails in a reset with room 32: 2 faults, then 0 saves accepted, 2 refused, 0 not usable after a restart until a reset, 0 failures
+stock erase is lost in a reset with room 32: 2 faults, then 0 saves accepted, 2 refused, 0 not usable after a restart until a reset, 0 failures
+stock erase fails for good in a reset with room 32: 2 faults, then 0 saves accepted, 2 refused, 0 not usable after a restart until a reset, 0 failures
+stock read fails in a reset with room 48: 216 faults, then 120 saves accepted, 96 refused, 0 not usable after a restart until a reset, 0 failures
+stock write fails in a reset with room 48: 31 faults, then 6 saves accepted, 25 refused, 0 not usable after a restart until a reset, 0 failures
+stock write is lost in a reset with room 48: 30 faults, then 24 saves accepted, 6 refused, 1 not usable after a restart until a reset, 0 failures
+stock write fails in its middle in a reset with room 48: 31 faults, then 8 saves accepted, 23 refused, 0 not usable after a restart until a reset, 0 failures
+stock write fails for good in a reset with room 48: 31 faults, then 6 saves accepted, 25 refused, 0 not usable after a restart until a reset, 0 failures
+stock erase fails in a reset with room 48: 2 faults, then 0 saves accepted, 2 refused, 0 not usable after a restart until a reset, 0 failures
+stock erase is lost in a reset with room 48: 2 faults, then 0 saves accepted, 2 refused, 0 not usable after a restart until a reset, 0 failures
+stock erase fails for good in a reset with room 48: 2 faults, then 0 saves accepted, 2 refused, 0 not usable after a restart until a reset, 0 failures
+boot 0 exit

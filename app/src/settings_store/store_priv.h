@@ -32,6 +32,7 @@
 
 #define MARKER_SIZE 16
 #define MARKER_MAGIC 0x4D53535A
+#define MARKER_CLEARING_MAGIC 0x4353535A
 #define MARKER_VERSION 1
 
 #define INTENT_SIZE 12
@@ -142,11 +143,12 @@ enum store_flash_fault {
 /**
  * @brief Fail calls of the flash driver for the settings partition.
  *
+ * @param stock Whether to fail those for the stock settings instead.
  * @param skip Number of calls of that kind that still work first.
  * @param count Number of calls that fail then. Later ones work again.
  */
-void zmk_settings_store_test_set_flash_fault(enum store_flash_op op, uint32_t skip, uint32_t count,
-                                             enum store_flash_fault fault);
+void zmk_settings_store_test_set_flash_fault(bool stock, enum store_flash_op op, uint32_t skip,
+                                             uint32_t count, enum store_flash_fault fault);
 
 /**
  * @brief Let every call work again.
@@ -156,9 +158,10 @@ void zmk_settings_store_test_set_flash_fault(enum store_flash_op op, uint32_t sk
 bool zmk_settings_store_test_clear_flash_fault(void);
 
 /**
- * @brief Get the number of calls of the flash driver since boot.
+ * @brief Get the number of calls of the flash driver since boot, for the settings partition or for
+ *        the stock settings.
  */
-uint32_t zmk_settings_store_test_get_flash_calls(enum store_flash_op op);
+uint32_t zmk_settings_store_test_get_flash_calls(bool stock, enum store_flash_op op);
 
 #else
 
