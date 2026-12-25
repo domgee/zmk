@@ -20,6 +20,7 @@
         zephyr,code-partition = &code_partition;
         zephyr,sram = &sram0;
         zephyr,flash = &flash0;
+        zmk,settings-partition = &settings_partition;
     };
 
     matrix_transform0: keymap_transform_0 {
@@ -88,7 +89,15 @@ zephyr_udc0: &usbd {
             reg = <0x00000000 0x00026000>;
         };
         code_partition: partition@26000 {
-            reg = <0x00026000 0x000c6000>;
+            reg = <0x00026000 0x000b6000>;
+        };
+
+        /*
+         * Settings changed at runtime. The storage partition below keeps the
+         * place and format of the stock firmware, since it holds the bonds.
+         */
+        settings_partition: partition@dc000 {
+            reg = <0x000dc000 0x00010000>;
         };
 
         /*
