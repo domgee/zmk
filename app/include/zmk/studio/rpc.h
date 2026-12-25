@@ -209,7 +209,8 @@ typedef int (*zmk_rpc_rx_start_stop_func)(void);
  *
  * @retval 0 if the buffer has room again, or is empty when the message is done.
  * @retval -ENOTCONN if no client is connected.
- * @retval <0 on any other failure.
+ * @retval <0 on any other failure. The rest of the message is dropped and the next message to this
+ *         transport starts with an extra start byte.
  */
 typedef int (*zmk_rpc_tx_buffer_notify_func)(struct ring_buf *buf, size_t added, bool message_done,
                                              void *user_data);
@@ -231,6 +232,12 @@ zmk_studio_Response zmk_rpc_subsystem_delegate_to_subs(const struct zmk_rpc_subs
 struct ring_buf *zmk_rpc_get_tx_buf(void);
 struct ring_buf *zmk_rpc_get_rx_buf(void);
 void zmk_rpc_rx_notify(void);
+
+/**
+ * @brief Tell that a new client reads from this transport, which saw nothing of the messages
+ * before.
+ */
+void zmk_rpc_client_connected(enum zmk_transport transport);
 
 #define ZMK_RPC_TRANSPORT(name, _transport, _rx_start, _rx_stop, _tx_user_data, _tx_notify)        \
     STRUCT_SECTION_ITERABLE(zmk_rpc_transport, name) = {                                           \

@@ -33,6 +33,10 @@ static void rpc_ccc_cfg_changed(const struct bt_gatt_attr *attr, uint16_t value)
 
     LOG_INF("RPC Notifications %s", notif_enabled ? "enabled" : "disabled");
 
+    if (notif_enabled) {
+        zmk_rpc_client_connected(ZMK_TRANSPORT_BLE);
+    }
+
 #if CONFIG_ZMK_STUDIO_TRANSPORT_BLE_PREF_LATENCY < CONFIG_BT_PERIPHERAL_PREF_LATENCY
     struct bt_conn *conn = zmk_ble_active_profile_conn();
     if (conn) {
@@ -170,6 +174,8 @@ exit:
 ZMK_RPC_TRANSPORT(gatt, ZMK_TRANSPORT_BLE, gatt_start_rx, gatt_stop_rx, NULL, gatt_tx_notify);
 
 static int gatt_rpc_listener(const zmk_event_t *eh) {
+    zmk_rpc_client_connected(ZMK_TRANSPORT_BLE);
+
 #if IS_ENABLED(CONFIG_ZMK_STUDIO_LOCK_ON_DISCONNECT)
     struct bt_conn *conn = zmk_ble_active_profile_conn();
 

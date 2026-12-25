@@ -11,8 +11,13 @@
 #include <zephyr/sys/ring_buffer.h>
 
 #include <zephyr/logging/log.h>
+#include <zmk/event_manager.h>
 #include <zmk/studio/rpc.h>
 #include <zmk/studio/tx_op.h>
+
+#if IS_ENABLED(CONFIG_ZMK_USB)
+#include <zmk/events/usb_conn_state_changed.h>
+#endif
 
 LOG_MODULE_DECLARE(zmk_studio, CONFIG_ZMK_STUDIO_LOG_LEVEL);
 
@@ -227,3 +232,15 @@ static int uart_rpc_interface_init(void) {
 }
 
 SYS_INIT(uart_rpc_interface_init, POST_KERNEL, CONFIG_KERNEL_INIT_PRIORITY_DEFAULT);
+
+#if IS_ENABLED(CONFIG_ZMK_USB)
+
+static int uart_rpc_listener(const zmk_event_t *eh) {
+    zmk_rpc_client_connected(ZMK_TRANSPORT_USB);
+    return ZMK_EV_EVENT_BUBBLE;
+}
+
+ZMK_LISTENER(uart_rpc_listener, uart_rpc_listener);
+ZMK_SUBSCRIPTION(uart_rpc_listener, zmk_usb_conn_state_changed);
+
+#endif // IS_ENABLED(CONFIG_ZMK_USB)

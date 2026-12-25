@@ -159,61 +159,95 @@ RING_BUF_DECLARE(rpc_tx_buf, CONFIG_ZMK_STUDIO_RPC_TX_BUF_SIZE);
 
 struct ring_buf *zmk_rpc_get_tx_buf(void) { return &rpc_tx_buf; }
 
-static bool rpc_tx_buffer_write(pb_ostream_t *stream, const uint8_t *buf, size_t count) {
-    void *user_data = stream->state;
-    size_t written = 0;
+// State of the frame being sent, only used on the RPC thread
+static void *tx_user_data;
+static size_t tx_added;
+static int tx_err;
 
-    bool escape_byte_already_written = false;
-    do {
-        uint32_t write_idx = 0;
+// One bit per transport whose last frame was cut off
+static atomic_t cut_transports;
 
-        uint8_t *write_buf;
-        uint32_t claim_len = ring_buf_put_claim(&rpc_tx_buf, &write_buf, count - written);
+void zmk_rpc_client_connected(enum zmk_transport transport) {
+    atomic_clear_bit(&cut_transports, transport);
+}
 
-        if (claim_len == 0) {
-            continue;
+static bool tx_flush(bool msg_done) {
+    int err = selected_transport->tx_notify(&rpc_tx_buf, tx_added, msg_done, tx_user_data);
+    if (err >= 0 && !msg_done && ring_buf_space_get(&rpc_tx_buf) == 0) {
+        err = -ENOSPC;
+    }
+
+    tx_added = 0;
+    tx_err = MIN(err, 0);
+
+    return tx_err == 0;
+}
+
+static bool tx_write(const uint8_t *buf, size_t len) {
+    // An encode callback can go on after a failed write
+    if (tx_err < 0) {
+        return false;
+    }
+
+    while (len > 0) {
+        uint32_t written = ring_buf_put(&rpc_tx_buf, buf, len);
+        buf += written;
+        len -= written;
+        tx_added += written;
+
+        if (len > 0 && !tx_flush(false)) {
+            return false;
         }
-
-        int escapes_written = 0;
-        for (int i = 0; i < claim_len && write_idx < claim_len; i++) {
-            uint8_t b = buf[written + i];
-            switch (b) {
-            case FRAMING_EOF:
-            case FRAMING_ESC:
-            case FRAMING_SOF:
-                // Care to be taken. We may need to write the escape byte,
-                // but that's the last available spot for this claim, so we track
-                // if the escape has already been written in the previous iteration
-                // of our loop.
-                if (!escape_byte_already_written) {
-                    escapes_written++;
-                    write_buf[write_idx++] = FRAMING_ESC;
-                    escape_byte_already_written = true;
-                    if (write_idx >= claim_len) {
-                        LOG_WRN("Skipping on, no room to write escape and real byte");
-                        continue;
-                    }
-                }
-            default:
-                write_buf[write_idx++] = b;
-                escape_byte_already_written = false;
-                break;
-            }
-        }
-
-        ring_buf_put_finish(&rpc_tx_buf, write_idx);
-
-        written += (write_idx - escapes_written);
-
-        selected_transport->tx_notify(&rpc_tx_buf, write_idx, false, user_data);
-    } while (written < count);
+    }
 
     return true;
 }
 
-static pb_ostream_t pb_ostream_for_tx_buf(void *user_data) {
-    pb_ostream_t stream = {&rpc_tx_buffer_write, (void *)user_data, SIZE_MAX, 0};
-    return stream;
+static bool tx_write_byte(uint8_t b) { return tx_write(&b, 1); }
+
+static bool rpc_tx_buffer_write(pb_ostream_t *stream, const uint8_t *buf, size_t count) {
+    size_t start = 0;
+
+    for (size_t i = 0; i < count; i++) {
+        switch (buf[i]) {
+        case FRAMING_SOF:
+        case FRAMING_ESC:
+        case FRAMING_EOF:
+            if (!tx_write(&buf[start], i - start) || !tx_write_byte(FRAMING_ESC)) {
+                return false;
+            }
+            start = i;
+            break;
+        default:
+            break;
+        }
+    }
+
+    return tx_write(&buf[start], count - start);
+}
+
+static bool send_frame(const zmk_studio_Response *resp) {
+    pb_ostream_t stream = {&rpc_tx_buffer_write, NULL, SIZE_MAX, 0};
+
+    // End an escape that the cut may have left open. Send this byte only after a cut, since the
+    // official app stops reading at a start byte inside a frame.
+    if (atomic_test_bit(&cut_transports, selected_transport->transport) &&
+        !tx_write_byte(FRAMING_SOF)) {
+        return false;
+    }
+
+    if (!tx_write_byte(FRAMING_SOF)) {
+        return false;
+    }
+
+    if (!pb_encode(&stream, &zmk_studio_Response_msg, resp)) {
+#if !IS_ENABLED(CONFIG_NANOPB_NO_ERRMSG)
+        LOG_ERR("Failed to encode the message %s", stream.errmsg);
+#endif // !IS_ENABLED(CONFIG_NANOPB_NO_ERRMSG)
+        return false;
+    }
+
+    return tx_write_byte(FRAMING_EOF) && tx_flush(true);
 }
 
 static int send_response(const zmk_studio_Response *resp) {
@@ -221,31 +255,37 @@ static int send_response(const zmk_studio_Response *resp) {
         return 0;
     }
 
-    void *user_data = selected_transport->tx_user_data ? selected_transport->tx_user_data() : NULL;
+    tx_user_data = selected_transport->tx_user_data ? selected_transport->tx_user_data() : NULL;
+    tx_added = 0;
+    tx_err = 0;
 
-    pb_ostream_t stream = pb_ostream_for_tx_buf(user_data);
+    bool sent = send_frame(resp);
 
-    uint8_t framing_byte = FRAMING_SOF;
-    ring_buf_put(&rpc_tx_buf, &framing_byte, 1);
+    if (!sent && tx_err == 0) {
+        // The transport works, so tell the client to stop waiting. The start byte of this frame
+        // makes the client drop the unfinished one.
+        if (resp->which_type != zmk_studio_Response_request_response_tag) {
+            return -EINVAL;
+        }
 
-    selected_transport->tx_notify(&rpc_tx_buf, 1, false, user_data);
-
-    /* Now we are ready to encode the message! */
-    bool status = pb_encode(&stream, &zmk_studio_Response_msg, resp);
-
-    if (!status) {
-#if !IS_ENABLED(CONFIG_NANOPB_NO_ERRMSG)
-        LOG_ERR("Failed to encode the message %s", stream.errmsg);
-#endif // !IS_ENABLED(CONFIG_NANOPB_NO_ERRMSG)
-        return -EINVAL;
+        zmk_studio_Response error = ZMK_RPC_SIMPLE_ERR(MSG_ENCODE_FAILED);
+        error.type.request_response.request_id = resp->type.request_response.request_id;
+        sent = send_frame(&error);
     }
 
-    framing_byte = FRAMING_EOF;
-    ring_buf_put(&rpc_tx_buf, &framing_byte, 1);
+    if (sent) {
+        atomic_clear_bit(&cut_transports, selected_transport->transport);
+        return 0;
+    }
 
-    selected_transport->tx_notify(&rpc_tx_buf, 1, true, user_data);
+    ring_buf_reset(&rpc_tx_buf);
 
-    return 0;
+    // Without a client there is nobody who saw the start of the frame
+    if (tx_err != -ENOTCONN) {
+        atomic_set_bit(&cut_transports, selected_transport->transport);
+    }
+
+    return tx_err;
 }
 
 static zmk_studio_Response answer_frame(void) {
