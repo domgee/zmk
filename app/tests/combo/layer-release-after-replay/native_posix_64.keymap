@@ -1,0 +1,78 @@
+#include <dt-bindings/zmk/keys.h>
+#include <behaviors.dtsi>
+#include <dt-bindings/zmk/kscan_mock.h>
+
+/*
+The combo of A and B holds layer 1, on which C is the digit 1 and has a combo with D. A, B and C
+wait for the combo of all four keys.
+
+First A is released. The combo of A and B is pressed, so the layer turns on, and C starts again and
+waits for D. C has to be typed before the release of A turns the layer off, so it is the digit.
+Then the same with C released first, which is the key that started again.
+*/
+/ {
+    combos {
+        compatible = "zmk,combos";
+
+        combo_ab {
+            timeout-ms = <50>;
+            key-positions = <0 1>;
+            bindings = <&mo 1>;
+            layers = <0>;
+        };
+
+        combo_abcd {
+            timeout-ms = <50>;
+            key-positions = <0 1 2 3>;
+            bindings = <&kp X>;
+            layers = <0>;
+        };
+
+        combo_cd {
+            timeout-ms = <50>;
+            key-positions = <2 3>;
+            bindings = <&kp Y>;
+            layers = <1>;
+        };
+    };
+
+    keymap {
+        compatible = "zmk,keymap";
+
+        default_layer {
+            bindings = <
+                &kp A &kp B
+                &kp C &kp D
+            >;
+        };
+
+        upper_layer {
+            bindings = <
+                &trans &trans
+                &kp N1 &kp N2
+            >;
+        };
+    };
+};
+
+&kscan {
+    events = <
+        ZMK_MOCK_PRESS(0,0,10)
+        ZMK_MOCK_PRESS(0,1,10)
+        ZMK_MOCK_PRESS(1,0,10)
+        ZMK_MOCK_RELEASE(0,0,10)
+        ZMK_MOCK_RELEASE(0,1,10)
+        ZMK_MOCK_RELEASE(1,0,100)
+
+        ZMK_MOCK_PRESS(0,0,10)
+        ZMK_MOCK_PRESS(0,1,10)
+        ZMK_MOCK_PRESS(1,0,10)
+        ZMK_MOCK_RELEASE(1,0,10)
+        ZMK_MOCK_RELEASE(0,0,10)
+        ZMK_MOCK_RELEASE(0,1,100)
+
+        /* The layer is off again */
+        ZMK_MOCK_PRESS(1,1,100)
+        ZMK_MOCK_RELEASE(1,1,100)
+    >;
+};

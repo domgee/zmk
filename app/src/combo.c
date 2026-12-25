@@ -668,17 +668,23 @@ static int position_state_up(const zmk_event_t *ev, struct zmk_position_state_ch
     }
 
     int raised_keys = cleanup();
-    if (release_combo_key(data->position, data->timestamp)) {
-        return ZMK_EV_EVENT_HANDLED;
-    }
     if (raised_keys > 0) {
         // Some key down events are re-raised. To preserve
         // correct order for e.g. hold-taps, reraise the key up event too.
+        //
+        // Do it before the release is matched with an active combo. A key that was raised can wait
+        // for another combo, and it has to be typed before this release ends an output that it was
+        // pressed under, such as a layer. Each round leaves fewer keys waiting, so this ends.
         struct zmk_position_state_changed_event dupe_ev =
             copy_raised_zmk_position_state_changed(data);
         ZMK_EVENT_RAISE(dupe_ev);
         return ZMK_EV_EVENT_CAPTURED;
     }
+
+    if (release_combo_key(data->position, data->timestamp)) {
+        return ZMK_EV_EVENT_HANDLED;
+    }
+
     return ZMK_EV_EVENT_BUBBLE;
 }
 
