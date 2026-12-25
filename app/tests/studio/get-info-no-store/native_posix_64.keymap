@@ -1,0 +1,49 @@
+#include "../behavior_keymap.dtsi"
+
+/*
+ * The keymap lives in the stock settings. The info has only the unsaved state of the keymap.
+ */
+
+&kscan {
+    events = <
+        ZMK_MOCK_PRESS(0,0,50)
+        ZMK_MOCK_RELEASE(0,0,10)
+    >;
+};
+
+&studio_test {
+    /* request_id: 1 settings { get_info: true } */
+    request_100 {
+        at-ms = <100>;
+        frame = [ab 08 01 aa 06 02 08 01 ad];
+    };
+
+    /* request_id: 2 keymap { set_layer_binding { layer_id: 0 key_position: 0 binding { behavior_id: 50397 param1: 458779 param2: 0 } } } */
+    request_110 {
+        at-ms = <110>;
+        frame = [ab 08 02 2a 0c 12 0a 1a 08 08 ba 93 06 10 9b 80 1c ad];
+    };
+
+    /* request_id: 3 settings { get_info: true } */
+    request_120 {
+        at-ms = <120>;
+        frame = [ab 08 03 aa 06 02 08 01 ad];
+    };
+
+    /* request_id: 4 keymap { save_changes: true } */
+    request_130 {
+        at-ms = <130>;
+        frame = [ab 08 04 2a 02 20 01 ad];
+    };
+
+    /* request_id: 5 settings { get_info: true } */
+    request_140 {
+        at-ms = <140>;
+        frame = [ab 08 05 aa 06 02 08 01 ad];
+    };
+
+    exit_200 {
+        at-ms = <200>;
+        command = "exit";
+    };
+};

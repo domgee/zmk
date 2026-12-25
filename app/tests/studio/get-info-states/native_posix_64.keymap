@@ -1,0 +1,255 @@
+#include "../behavior_keymap.dtsi"
+
+/*
+ * The info names the state of the storage after each fault. Boot 1 follows a save that was cut off, boot 2
+ * a newer format, boot 3 a partition that cannot be mounted and boot 4 a marker that cannot be read. In
+ * boot 5 a Save cannot read back what it wrote, and boot 6 has a damaged record.
+ */
+
+&kscan {
+    events = <
+        ZMK_MOCK_PRESS(0,0,50)
+        ZMK_MOCK_RELEASE(0,0,10)
+    >;
+};
+
+&studio_test {
+    fail-in-boot = <4 3 1 2>;
+
+    /* request_id: 1 keymap { set_layer_binding { layer_id: 0 key_position: 0 binding { behavior_id: 50397 param1: 458779 param2: 0 } } } */
+    request_200_boot_0 {
+        at-ms = <200>;
+        frame = [ab 08 01 2a 0c 12 0a 1a 08 08 ba 93 06 10 9b 80 1c ad];
+    };
+
+    /* request_id: 2 keymap { save_changes: true } */
+    request_210_boot_0 {
+        at-ms = <210>;
+        frame = [ab 08 02 2a 02 20 01 ad];
+    };
+
+    /* request_id: 3 settings { get_info: true } */
+    request_220_boot_0 {
+        at-ms = <220>;
+        frame = [ab 08 03 aa 06 02 08 01 ad];
+    };
+
+    /* request_id: 4 keymap { set_layer_binding { layer_id: 0 key_position: 0 binding { behavior_id: 50397 param1: 458780 param2: 0 } } } */
+    request_230_boot_0 {
+        at-ms = <230>;
+        frame = [ab 08 04 2a 0c 12 0a 1a 08 08 ba 93 06 10 9c 80 1c ad];
+    };
+
+    cut_flash_240_boot_0 {
+        at-ms = <240>;
+        command = "cut-flash";
+        args = <2 0>;
+    };
+
+    /* request_id: 5 keymap { save_changes: true } */
+    request_250_boot_0 {
+        at-ms = <250>;
+        frame = [ab 08 05 2a 02 20 01 ad];
+    };
+
+    exit_300_boot_0 {
+        at-ms = <300>;
+        command = "exit";
+    };
+
+    /* request_id: 6 settings { get_info: true } */
+    request_200_boot_1 {
+        at-ms = <200>;
+        boot = <1>;
+        frame = [ab 08 06 aa 06 02 08 01 ad];
+    };
+
+    /* request_id: 7 keymap { set_layer_binding { layer_id: 0 key_position: 0 binding { behavior_id: 50397 param1: 458780 param2: 0 } } } */
+    request_210_boot_1 {
+        at-ms = <210>;
+        boot = <1>;
+        frame = [ab 08 07 2a 0c 12 0a 1a 08 08 ba 93 06 10 9c 80 1c ad];
+    };
+
+    /* request_id: 8 keymap { save_changes: true } */
+    request_220_boot_1 {
+        at-ms = <220>;
+        boot = <1>;
+        frame = [ab 08 08 2a 02 20 01 ad];
+    };
+
+    /* request_id: 9 settings { get_info: true } */
+    request_230_boot_1 {
+        at-ms = <230>;
+        boot = <1>;
+        frame = [ab 08 09 aa 06 02 08 01 ad];
+    };
+
+    change_record_240_boot_1 {
+        at-ms = <240>;
+        boot = <1>;
+        command = "change-record";
+        args = <1 4 2 1>;
+    };
+
+    exit_300_boot_1 {
+        at-ms = <300>;
+        boot = <1>;
+        command = "exit";
+    };
+
+    /* request_id: 10 settings { get_info: true } */
+    request_200_boot_2 {
+        at-ms = <200>;
+        boot = <2>;
+        frame = [ab 08 0a aa 06 02 08 01 ad];
+    };
+
+    /* request_id: 11 core { reset_settings: true } */
+    request_210_boot_2 {
+        at-ms = <210>;
+        boot = <2>;
+        frame = [ab 08 0b 1a 02 20 01 ad];
+    };
+
+    /* request_id: 12 settings { get_info: true } */
+    request_220_boot_2 {
+        at-ms = <220>;
+        boot = <2>;
+        frame = [ab 08 0c aa 06 02 08 01 ad];
+    };
+
+    garble_store_230_boot_2 {
+        at-ms = <230>;
+        boot = <2>;
+        command = "garble-store";
+    };
+
+    exit_300_boot_2 {
+        at-ms = <300>;
+        boot = <2>;
+        command = "exit";
+    };
+
+    /* request_id: 13 settings { get_info: true } */
+    request_200_boot_3 {
+        at-ms = <200>;
+        boot = <3>;
+        frame = [ab 08 0d aa 06 02 08 01 ad];
+    };
+
+    /* request_id: 14 core { reset_settings: true } */
+    request_210_boot_3 {
+        at-ms = <210>;
+        boot = <3>;
+        frame = [ab 08 0e 1a 02 20 01 ad];
+    };
+
+    /* request_id: 15 settings { get_info: true } */
+    request_220_boot_3 {
+        at-ms = <220>;
+        boot = <3>;
+        frame = [ab 08 0f aa 06 02 08 01 ad];
+    };
+
+    exit_300_boot_3 {
+        at-ms = <300>;
+        boot = <3>;
+        command = "exit";
+    };
+
+    /* request_id: 16 settings { get_info: true } */
+    request_200_boot_4 {
+        at-ms = <200>;
+        boot = <4>;
+        frame = [ab 08 10 aa 06 02 08 01 ad];
+    };
+
+    exit_300_boot_4 {
+        at-ms = <300>;
+        boot = <4>;
+        command = "exit";
+    };
+
+    /* request_id: 17 settings { get_info: true } */
+    request_200_boot_5 {
+        at-ms = <200>;
+        boot = <5>;
+        frame = [ab 08 11 aa 06 02 08 01 ad];
+    };
+
+    fail_store_op_210_boot_5 {
+        at-ms = <210>;
+        boot = <5>;
+        command = "fail-store-op";
+        args = <0 2 1>;
+    };
+
+    /* request_id: 18 keymap { set_layer_binding { layer_id: 0 key_position: 0 binding { behavior_id: 50397 param1: 458779 param2: 0 } } } */
+    request_220_boot_5 {
+        at-ms = <220>;
+        boot = <5>;
+        frame = [ab 08 12 2a 0c 12 0a 1a 08 08 ba 93 06 10 9b 80 1c ad];
+    };
+
+    /* request_id: 19 keymap { save_changes: true } */
+    request_230_boot_5 {
+        at-ms = <230>;
+        boot = <5>;
+        frame = [ab 08 13 2a 02 20 01 ad];
+    };
+
+    /* request_id: 20 settings { get_info: true } */
+    request_240_boot_5 {
+        at-ms = <240>;
+        boot = <5>;
+        frame = [ab 08 14 aa 06 02 08 01 ad];
+    };
+
+    /* request_id: 21 core { reset_settings: true } */
+    request_250_boot_5 {
+        at-ms = <250>;
+        boot = <5>;
+        frame = [ab 08 15 1a 02 20 01 ad];
+    };
+
+    /* request_id: 22 keymap { set_layer_binding { layer_id: 0 key_position: 0 binding { behavior_id: 50397 param1: 458779 param2: 0 } } } */
+    request_260_boot_5 {
+        at-ms = <260>;
+        boot = <5>;
+        frame = [ab 08 16 2a 0c 12 0a 1a 08 08 ba 93 06 10 9b 80 1c ad];
+    };
+
+    /* request_id: 23 keymap { save_changes: true } */
+    request_270_boot_5 {
+        at-ms = <270>;
+        boot = <5>;
+        frame = [ab 08 17 2a 02 20 01 ad];
+    };
+
+    change_record_280_boot_5 {
+        at-ms = <280>;
+        boot = <5>;
+        command = "change-record";
+        args = <1024 20 90 0>;
+    };
+
+    exit_300_boot_5 {
+        at-ms = <300>;
+        boot = <5>;
+        command = "exit";
+    };
+
+    /* request_id: 24 settings { get_info: true } */
+    request_200_boot_6 {
+        at-ms = <200>;
+        boot = <6>;
+        frame = [ab 08 18 aa 06 02 08 01 ad];
+    };
+
+    exit_300_boot_6 {
+        at-ms = <300>;
+        boot = <6>;
+        command = "exit";
+    };
+};

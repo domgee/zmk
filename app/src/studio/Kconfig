@@ -105,6 +105,19 @@ config ZMK_STUDIO_TEST_UART
 
 endmenu
 
+config ZMK_STUDIO_HALF_NAME_CENTRAL
+    string "Name of the central half"
+    default "Central"
+    help
+      Shown in the app for the half that runs the keymap, at most 15 characters.
+
+config ZMK_STUDIO_HALF_NAME_PERIPHERAL
+    string "Name of the peripheral half"
+    default "Peripheral"
+    help
+      Shown in the app, at most 15 characters. A keyboard with several
+      peripherals gets a number after the name.
+
 config ZMK_STUDIO_RPC_THREAD_STACK_SIZE
     int "RPC Thread Stack Size"
     default 4096

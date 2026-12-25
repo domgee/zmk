@@ -4,6 +4,8 @@
  * SPDX-License-Identifier: MIT
  */
 
+#include <stdio.h>
+
 #include <zephyr/logging/log.h>
 
 LOG_MODULE_DECLARE(zmk_studio, CONFIG_ZMK_STUDIO_LOG_LEVEL);
@@ -11,15 +13,191 @@ LOG_MODULE_DECLARE(zmk_studio, CONFIG_ZMK_STUDIO_LOG_LEVEL);
 #include <drivers/behavior.h>
 
 #include <zmk/behavior.h>
-#include <zmk/combo_runtime.h>
+#include <zmk/keymap.h>
+#include <zmk/physical_layouts.h>
 #include <zmk/settings_store.h>
 #include <zmk/studio/rpc.h>
+
+#if IS_ENABLED(CONFIG_ZMK_COMBO_RUNTIME)
+#include <zmk/combo_runtime.h>
+#endif // IS_ENABLED(CONFIG_ZMK_COMBO_RUNTIME)
+
+#if IS_ENABLED(CONFIG_ZMK_USB)
+#include <zmk/usb.h>
+#endif // IS_ENABLED(CONFIG_ZMK_USB)
+
+#if IS_ENABLED(CONFIG_ZMK_SPLIT)
+#include <zmk/split/central.h>
+#define PERIPHERAL_COUNT ZMK_SPLIT_CENTRAL_PERIPHERAL_COUNT
+#else
+#define PERIPHERAL_COUNT 0
+#endif // IS_ENABLED(CONFIG_ZMK_SPLIT)
 
 #include <pb_encode.h>
 
 ZMK_RPC_SUBSYSTEM(settings)
 
 #define SETTINGS_RESPONSE(type, ...) ZMK_RPC_RESPONSE(settings, type, __VA_ARGS__)
+
+#define PROTOCOL_VERSION 1
+
+// The half that answers. A peripheral has the number of its source plus one.
+#define CENTRAL_HALF_ID 0
+
+#define HALF_NAME_SIZE sizeof(((zmk_settings_Half *)0)->name)
+
+BUILD_ASSERT(sizeof(CONFIG_ZMK_STUDIO_HALF_NAME_CENTRAL) <= HALF_NAME_SIZE &&
+                 sizeof(CONFIG_ZMK_STUDIO_HALF_NAME_PERIPHERAL) <= HALF_NAME_SIZE,
+             "The name of a half is too long");
+
+static bool encode_message(pb_ostream_t *stream, const pb_field_t *field,
+                           const pb_msgdesc_t *descriptor, const void *message) {
+    return pb_encode_tag_for_field(stream, field) &&
+           pb_encode_submessage(stream, descriptor, message);
+}
+
+#if IS_ENABLED(CONFIG_ZMK_SETTINGS_STORE)
+
+// The store numbers its features and states like the messages
+BUILD_ASSERT((int)ZMK_SETTINGS_FEATURE_KEYMAP == (int)zmk_settings_FeatureId_FEATURE_KEYMAP);
+BUILD_ASSERT((int)ZMK_SETTINGS_FEATURE_COMBOS == (int)zmk_settings_FeatureId_FEATURE_COMBOS);
+BUILD_ASSERT((int)ZMK_SETTINGS_STORE_READY == (int)zmk_settings_StorageState_STORAGE_READY);
+BUILD_ASSERT((int)ZMK_SETTINGS_STORE_MOUNT_FAILED ==
+             (int)zmk_settings_StorageState_STORAGE_MOUNT_FAILED);
+BUILD_ASSERT((int)ZMK_SETTINGS_STORE_NEWER_FORMAT ==
+             (int)zmk_settings_StorageState_STORAGE_NEWER_FORMAT);
+BUILD_ASSERT((int)ZMK_SETTINGS_STORE_CORRUPT == (int)zmk_settings_StorageState_STORAGE_CORRUPT);
+BUILD_ASSERT((int)ZMK_SETTINGS_STORE_MARKER_UNREADABLE ==
+             (int)zmk_settings_StorageState_STORAGE_MARKER_UNREADABLE);
+
+static bool encode_features(pb_ostream_t *stream, const pb_field_t *field, void *const *arg) {
+    STRUCT_SECTION_FOREACH(zmk_settings_feature, feature) {
+        zmk_settings_Feature message = {
+            .id = feature->id,
+            .format_version = feature->format_version,
+            .slot_count = feature->slot_count,
+        };
+
+        if (!encode_message(stream, field, &zmk_settings_Feature_msg, &message)) {
+            return false;
+        }
+    }
+
+    return true;
+}
+
+static void add_storage_info(zmk_settings_Info *info) {
+    info->unsaved = zmk_settings_store_unsaved();
+    info->storage_state = (zmk_settings_StorageState)zmk_settings_store_state();
+    info->last_save_interrupted = zmk_settings_store_save_interrupted();
+    info->unreadable_records = zmk_settings_store_unreadable_records();
+    info->last_apply_us = zmk_settings_store_last_apply_us();
+}
+
+#else
+
+static bool encode_features(pb_ostream_t *stream, const pb_field_t *field, void *const *arg) {
+    zmk_settings_Feature message = {
+        .id = zmk_settings_FeatureId_FEATURE_KEYMAP,
+        .format_version = 1,
+        .slot_count = ZMK_KEYMAP_LAYERS_LEN,
+    };
+
+    return encode_message(stream, field, &zmk_settings_Feature_msg, &message);
+}
+
+// The keymap lives in the stock settings, which report no state
+static void add_storage_info(zmk_settings_Info *info) {
+    info->unsaved = zmk_keymap_check_unsaved_changes() > 0 ||
+                    zmk_physical_layouts_check_unsaved_selection() > 0;
+    info->storage_state = zmk_settings_StorageState_STORAGE_READY;
+}
+
+#endif // IS_ENABLED(CONFIG_ZMK_SETTINGS_STORE)
+
+static zmk_settings_UsbState get_usb_state(void) {
+#if IS_ENABLED(CONFIG_ZMK_USB)
+    switch (zmk_usb_get_conn_state()) {
+    case ZMK_USB_CONN_NONE:
+        return zmk_settings_UsbState_USB_NOT_CONNECTED;
+    case ZMK_USB_CONN_POWERED:
+        return zmk_settings_UsbState_USB_POWER_ONLY;
+    case ZMK_USB_CONN_HID:
+        return zmk_settings_UsbState_USB_HOST;
+    }
+#endif // IS_ENABLED(CONFIG_ZMK_USB)
+
+    return zmk_settings_UsbState_USB_UNKNOWN;
+}
+
+// The peripherals run the same behaviors, so take the name from the devicetree of this half
+#define BOOTLOADER_NODE DT_NODELABEL(bootloader)
+#define HAS_BOOTLOADER_BEHAVIOR DT_NODE_HAS_STATUS(BOOTLOADER_NODE, okay)
+
+static bool encode_halves(pb_ostream_t *stream, const pb_field_t *field, void *const *arg) {
+    zmk_settings_Half central = {
+        .id = CENTRAL_HALF_ID,
+        .name = CONFIG_ZMK_STUDIO_HALF_NAME_CENTRAL,
+        .connected = true,
+        .can_restart = true,
+        .usb = get_usb_state(),
+    };
+
+    if (!encode_message(stream, field, &zmk_settings_Half_msg, &central)) {
+        return false;
+    }
+
+#if PERIPHERAL_COUNT > 0
+    for (int source = 0; source < PERIPHERAL_COUNT; source++) {
+        zmk_settings_Half peripheral = {
+            .id = source + 1,
+            .name = CONFIG_ZMK_STUDIO_HALF_NAME_PERIPHERAL,
+            .connected = zmk_split_central_peripheral_connected(source),
+            .can_restart = HAS_BOOTLOADER_BEHAVIOR,
+            .usb = zmk_settings_UsbState_USB_UNKNOWN,
+        };
+
+        if (PERIPHERAL_COUNT > 1) {
+            snprintf(peripheral.name, sizeof(peripheral.name), "%.12s %d",
+                     CONFIG_ZMK_STUDIO_HALF_NAME_PERIPHERAL, source + 1);
+        }
+
+        if (!encode_message(stream, field, &zmk_settings_Half_msg, &peripheral)) {
+            return false;
+        }
+    }
+#endif // PERIPHERAL_COUNT > 0
+
+    return true;
+}
+
+zmk_studio_Response get_info(const zmk_studio_Request *req) {
+    zmk_settings_Info info = {
+        .protocol_version = PROTOCOL_VERSION,
+        .features.funcs.encode = encode_features,
+        .has_limits = true,
+        .limits =
+            {
+                .max_request_bytes = zmk_studio_Request_size,
+                .layer_count = ZMK_KEYMAP_LAYERS_LEN,
+#if IS_ENABLED(CONFIG_ZMK_COMBO_RUNTIME)
+                .combo_max_keys = CONFIG_ZMK_COMBO_RUNTIME_MAX_KEYS,
+                .combo_window_min_ms = ZMK_COMBO_WINDOW_MIN_MS,
+                .combo_window_max_ms = ZMK_COMBO_WINDOW_MAX_MS,
+                .combo_idle_max_ms = ZMK_COMBO_IDLE_MAX_MS,
+#endif // IS_ENABLED(CONFIG_ZMK_COMBO_RUNTIME)
+            },
+        .halves.funcs.encode = encode_halves,
+    };
+
+    add_storage_info(&info);
+
+    return SETTINGS_RESPONSE(get_info, info);
+}
+
+ZMK_RPC_SUBSYSTEM_HANDLER(settings, get_info, ZMK_STUDIO_RPC_HANDLER_UNSECURED);
+
+#if IS_ENABLED(CONFIG_ZMK_SETTINGS_STORE) && IS_ENABLED(CONFIG_ZMK_COMBO_RUNTIME)
 
 BUILD_ASSERT(CONFIG_ZMK_COMBO_RUNTIME_MAX_KEYS <=
                  ARRAY_SIZE(((zmk_settings_Combo *)0)->key_positions),
@@ -59,8 +237,7 @@ static bool encode_combo_slots(pb_ostream_t *stream, const pb_field_t *field, vo
             message.record.combo.key_positions[i] = config.key_positions[i];
         }
 
-        if (!pb_encode_tag_for_field(stream, field) ||
-            !pb_encode_submessage(stream, &zmk_settings_Slot_msg, &message)) {
+        if (!encode_message(stream, field, &zmk_settings_Slot_msg, &message)) {
             return false;
         }
     }
@@ -228,3 +405,5 @@ zmk_studio_Response clear_slot(const zmk_studio_Request *req) {
 ZMK_RPC_SUBSYSTEM_HANDLER(settings, read_slots, ZMK_STUDIO_RPC_HANDLER_SECURED);
 ZMK_RPC_SUBSYSTEM_HANDLER(settings, write_slot, ZMK_STUDIO_RPC_HANDLER_SECURED);
 ZMK_RPC_SUBSYSTEM_HANDLER(settings, clear_slot, ZMK_STUDIO_RPC_HANDLER_SECURED);
+
+#endif // IS_ENABLED(CONFIG_ZMK_SETTINGS_STORE) && IS_ENABLED(CONFIG_ZMK_COMBO_RUNTIME)

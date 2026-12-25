@@ -9,6 +9,14 @@ config BOARD
 config ZMK_SPLIT_ROLE_CENTRAL
     default y
 
+config ZMK_STUDIO_HALF_NAME_CENTRAL
+    default "Left"
+    depends on ZMK_STUDIO_RPC
+
+config ZMK_STUDIO_HALF_NAME_PERIPHERAL
+    default "Right"
+    depends on ZMK_STUDIO_RPC
+
 endif # BOARD_GO60_LH
 
 if BOARD_GO60_RH

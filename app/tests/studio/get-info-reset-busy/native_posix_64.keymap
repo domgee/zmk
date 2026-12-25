@@ -1,0 +1,49 @@
+#include "../behavior_keymap.dtsi"
+
+/*
+ * Storage is cleared while the settings in use stay. The storage is ready, and they count as unsaved.
+ */
+
+&kscan {
+    events = <
+        ZMK_MOCK_PRESS(0,0,50)
+        ZMK_MOCK_RELEASE(0,0,10)
+    >;
+};
+
+&studio_test {
+    /* request_id: 1 keymap { set_layer_binding { layer_id: 0 key_position: 0 binding { behavior_id: 50397 param1: 458779 param2: 0 } } } */
+    request_200 {
+        at-ms = <200>;
+        frame = [ab 08 01 2a 0c 12 0a 1a 08 08 ba 93 06 10 9b 80 1c ad];
+    };
+
+    /* request_id: 2 keymap { save_changes: true } */
+    request_210 {
+        at-ms = <210>;
+        frame = [ab 08 02 2a 02 20 01 ad];
+    };
+
+    fail_store_op_230 {
+        at-ms = <230>;
+        command = "fail-store-op";
+        args = <7 1 101>;
+    };
+
+    /* request_id: 3 core { reset_settings: true } */
+    request_240 {
+        at-ms = <240>;
+        frame = [ab 08 03 1a 02 20 01 ad];
+    };
+
+    /* request_id: 4 settings { get_info: true } */
+    request_2000 {
+        at-ms = <2000>;
+        frame = [ab 08 04 aa 06 02 08 01 ad];
+    };
+
+    exit_2100 {
+        at-ms = <2100>;
+        command = "exit";
+    };
+};

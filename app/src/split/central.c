@@ -110,6 +110,30 @@ int zmk_split_central_invoke_behavior(uint8_t source, struct zmk_behavior_bindin
     return active_transport->api->send_command(source, command);
 };
 
+bool zmk_split_central_peripheral_connected(uint8_t source) {
+    // Read it once, since the key thread can switch the transport
+    const struct zmk_split_transport_central *transport = active_transport;
+    if (!transport || !transport->api || !transport->api->get_available_source_ids) {
+        return false;
+    }
+
+    if (transport->api->get_status && transport->api->get_status().connections ==
+                                          ZMK_SPLIT_TRANSPORT_CONNECTIONS_STATUS_DISCONNECTED) {
+        return false;
+    }
+
+    uint8_t source_ids[ZMK_SPLIT_CENTRAL_PERIPHERAL_COUNT];
+    int count = transport->api->get_available_source_ids(source_ids);
+
+    for (int i = 0; i < count; i++) {
+        if (source_ids[i] == source) {
+            return true;
+        }
+    }
+
+    return false;
+}
+
 #if IS_ENABLED(CONFIG_ZMK_SPLIT_PERIPHERAL_HID_INDICATORS)
 
 int zmk_split_central_update_hid_indicator(zmk_hid_indicators_t indicators) {
