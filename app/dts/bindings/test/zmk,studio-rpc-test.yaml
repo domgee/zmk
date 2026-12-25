@@ -38,6 +38,12 @@ properties:
     default: 4096
     description: Longest message the test can log. A longer one is cut with an error.
 
+  fail-in-boot:
+    type: array
+    description: |
+      Boot number, then the arguments of fail-store-op. Fails calls of the settings store from the
+      start of that boot.
+
 child-binding:
   description: One request or command
 
@@ -68,6 +74,28 @@ child-binding:
           the port is open.
         log-uart: log whether the TX interrupt of the UART is on.
         exit: end this boot. Every boot needs one.
+
+        These run on a thread with the priority of the RPC thread and need the settings store. A
+        record is named by its id in the partition.
+        log-store: log the state, a checksum of the partition and the ids of its records.
+        reload-store: load the settings as at boot.
+        cut-flash <n 0|1>: the partition loses its power after n writes, or half a write later.
+        clear-flash-cut: the power is back.
+        fail-store-op <op n count>: count calls fail from the n-th one on. The ops are 0 read,
+          1 write, 2 delete, 3 to 5 the same for the marker and 6 the blank check.
+        change-record <id offset value 0|1>: set one byte, and whether to correct the CRC.
+        change-marker <offset value 0|1 size>: the same for the marker, with a new size.
+        put-intent <sequence>: write the record of a save that was cut off.
+        fill-store <n>: leave at most n bytes free.
+        set-raw-binding <layer position id param1 param2>: set a binding without any check.
+        put-legacy-settings: write keymap entries as firmware without the partition does.
+        erase-stock-settings: clear the stock settings, as a factory reset does.
+        erase-store: erase the partition.
+        garble-store: make the partition impossible to mount.
+        cut-matrix <0|1 n 0|1>: cut a save, or a reset, at each write, or at each erase, and check what
+          loads after it.
+          With n the sector has at most n bytes left first, so the save starts a garbage collection.
+        fail-matrix <op>: fail each call of an op in a save and check what loads after it.
       enum:
         - set-tx-mode
         - complete-tx
@@ -79,6 +107,22 @@ child-binding:
         - set-uart-host
         - log-uart
         - exit
+        - log-store
+        - reload-store
+        - cut-flash
+        - clear-flash-cut
+        - fail-store-op
+        - change-record
+        - change-marker
+        - put-intent
+        - fill-store
+        - set-raw-binding
+        - put-legacy-settings
+        - erase-stock-settings
+        - erase-store
+        - garble-store
+        - cut-matrix
+        - fail-matrix
     args:
       type: array
       default: [0, 0]

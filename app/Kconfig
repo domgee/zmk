@@ -279,6 +279,7 @@ endif # ZMK_KEYMAP_SETTINGS_STORAGE
 
 endmenu # Keymaps
 
+rsource "src/settings_store/Kconfig"
 rsource "src/studio/Kconfig"
 
 menu "Display/LED Options"

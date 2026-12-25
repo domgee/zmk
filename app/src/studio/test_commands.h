@@ -1,0 +1,54 @@
+/*
+ * Copyright (c) 2026 The ZMK Contributors
+ *
+ * SPDX-License-Identifier: MIT
+ */
+
+#pragma once
+
+#include <stdint.h>
+
+#define TEST_COMMAND_MAX_ARGS 5
+
+// Named after the tokens of the devicetree strings, see zmk,studio-rpc-test.yaml
+enum test_command {
+    COMMAND_receive_frame,
+    COMMAND_set_tx_mode,
+    COMMAND_complete_tx,
+    COMMAND_force_transport,
+    COMMAND_connect_client,
+    COMMAND_notify_unsaved,
+    COMMAND_fail_encode,
+    COMMAND_set_uart,
+    COMMAND_set_uart_host,
+    COMMAND_log_uart,
+    COMMAND_exit,
+
+    // Commands for the settings store
+    COMMAND_log_store,
+    COMMAND_reload_store,
+    COMMAND_cut_flash,
+    COMMAND_clear_flash_cut,
+    COMMAND_fail_store_op,
+    COMMAND_change_record,
+    COMMAND_change_marker,
+    COMMAND_put_intent,
+    COMMAND_fill_store,
+    COMMAND_set_raw_binding,
+    COMMAND_put_legacy_settings,
+    COMMAND_erase_stock_settings,
+    COMMAND_erase_store,
+    COMMAND_garble_store,
+    COMMAND_cut_matrix,
+    COMMAND_fail_matrix,
+};
+
+/**
+ * @brief Get the number of this boot in a test with several boots.
+ */
+uint32_t zmk_studio_test_get_boot(void);
+
+/**
+ * @brief Run a command for the settings store on a thread with the priority of the RPC thread.
+ */
+void zmk_settings_store_test_run(enum test_command command, const uint32_t *args);

@@ -1,0 +1,18 @@
+# Copyright (c) 2026 The ZMK Contributors
+# SPDX-License-Identifier: MIT
+
+config ZMK_SETTINGS_STORE
+    bool "Settings partition for settings changed by the app"
+    # The marker that ties the partition to the stock settings lives in their NVS
+    depends on ZMK_KEYMAP_SETTINGS_STORAGE && ZMK_KEYMAP_LAYER_REORDERING && SETTINGS_NVS
+    depends on !ZMK_SPLIT || ZMK_SPLIT_ROLE_CENTRAL
+    select CRC
+    select ENTROPY_GENERATOR
+    select ZMK_BEHAVIOR_LOCAL_IDS_IN_BINDINGS
+    help
+      Keep the keymap and other settings changed at runtime in the partition
+      chosen as zmk,settings-partition, with saves that are all or nothing.
+
+# The boot load runs on the main thread, down to a garbage collection in the flash driver
+config MAIN_STACK_SIZE
+    default 2048 if ZMK_SETTINGS_STORE

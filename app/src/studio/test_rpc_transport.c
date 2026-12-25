@@ -22,6 +22,7 @@
 #include <zmk/studio/tx_op.h>
 
 #include "msg_framing.h"
+#include "test_commands.h"
 #include "test_uart.h"
 
 LOG_MODULE_DECLARE(zmk_studio, CONFIG_ZMK_STUDIO_LOG_LEVEL);
@@ -39,27 +40,13 @@ enum tx_mode {
     TX_MODE_async_ble,
 };
 
-enum test_command {
-    COMMAND_receive_frame,
-    COMMAND_set_tx_mode,
-    COMMAND_complete_tx,
-    COMMAND_force_transport,
-    COMMAND_connect_client,
-    COMMAND_notify_unsaved,
-    COMMAND_fail_encode,
-    COMMAND_set_uart,
-    COMMAND_set_uart_host,
-    COMMAND_log_uart,
-    COMMAND_exit,
-};
-
 struct test_item {
     struct k_work_delayable work;
     uint32_t at_ms;
     uint32_t boot;
     enum test_command command;
     enum tx_mode tx_mode;
-    uint32_t args[2];
+    uint32_t args[TEST_COMMAND_MAX_ARGS];
     const uint8_t *frame;
     size_t frame_len;
     size_t received;
@@ -74,6 +61,8 @@ static uint32_t tx_calls;
 ZMK_RPC_TX_OP_DEFINE(tx_op);
 
 static uint32_t boot;
+
+uint32_t zmk_studio_test_get_boot(void) { return boot; }
 
 // Bytes of the current message that left the keyboard
 static uint8_t wire[DT_INST_PROP(0, wire_bytes)];
@@ -311,7 +300,14 @@ static void test_item_cb(struct k_work *work) {
         LOG_INF("studio_test: boot %d exit", boot);
         exit(0);
     default:
-        LOG_ERR("The command needs the test UART");
+#if IS_ENABLED(CONFIG_ZMK_SETTINGS_STORE)
+        if (item->command > COMMAND_exit) {
+            zmk_settings_store_test_run(item->command, item->args);
+            break;
+        }
+#endif // IS_ENABLED(CONFIG_ZMK_SETTINGS_STORE)
+
+        LOG_ERR("The command needs the test UART or the settings store");
         exit(1);
     }
 }
@@ -323,6 +319,11 @@ static void test_item_cb(struct k_work *work) {
                 (static const uint8_t _CONCAT(frame_, node_id)[] = DT_PROP(node_id, frame);), ())
 
 DT_INST_FOREACH_CHILD(0, TEST_FRAME)
+
+#define CHECK_ARGS(node_id)                                                                        \
+    BUILD_ASSERT(DT_PROP_LEN(node_id, args) <= TEST_COMMAND_MAX_ARGS, "Too many args");
+
+DT_INST_FOREACH_CHILD(0, CHECK_ARGS)
 
 #define TEST_ITEM(node_id)                                                                         \
     {.work = Z_WORK_DELAYABLE_INITIALIZER(test_item_cb),                                           \
