@@ -24,6 +24,7 @@
 #include <drivers/behavior.h>
 #include <zmk/behavior.h>
 #include <zmk/hid.h>
+#include <zmk/keymap.h>
 #include <zmk/matrix.h>
 
 #include <zmk/events/position_state_changed.h>
@@ -168,7 +169,7 @@ static int check_param_matches_value(const struct behavior_parameter_value_metad
 
         break;
     case BEHAVIOR_PARAMETER_VALUE_TYPE_LAYER_ID:
-        if (param >= 0 && param < ZMK_KEYMAP_LEN) {
+        if (param < ZMK_KEYMAP_LAYERS_LEN) {
             return PARAM_MATCHES;
         }
         break;

@@ -128,6 +128,19 @@ zmk_studio_Response set_layer_binding(const zmk_studio_Request *req) {
     const zmk_keymap_SetLayerBindingRequest *set_req =
         &req->subsystem.keymap.request_type.set_layer_binding;
 
+    // Check the range before the values are narrowed
+    if (set_req->layer_id > UINT8_MAX || !IN_RANGE(set_req->key_position, 0, UINT8_MAX)) {
+        return KEYMAP_RESPONSE(
+            set_layer_binding,
+            zmk_keymap_SetLayerBindingResponse_SET_LAYER_BINDING_RESP_INVALID_LOCATION);
+    }
+
+    if (!IN_RANGE(set_req->binding.behavior_id, 0, UINT16_MAX)) {
+        return KEYMAP_RESPONSE(
+            set_layer_binding,
+            zmk_keymap_SetLayerBindingResponse_SET_LAYER_BINDING_RESP_INVALID_BEHAVIOR);
+    }
+
     zmk_behavior_local_id_t bid = set_req->binding.behavior_id;
 
     const char *behavior_name = zmk_behavior_find_behavior_name_from_local_id(bid);

@@ -1,0 +1,67 @@
+#include "../behavior_keymap.dtsi"
+
+/*
+ * There are three layers and four keys
+ */
+
+&kscan {
+    events = <
+        ZMK_MOCK_PRESS(0,0,300)
+        ZMK_MOCK_RELEASE(0,0,10)
+    >;
+};
+
+&studio_test {
+    /* request_id: 1 keymap { set_layer_binding { layer_id: 0 key_position: 0 binding { behavior_id: 54567 param1: 2 param2: 0 } } } */
+    request_100 {
+        at-ms = <100>;
+        frame = [ab 08 01 2a 0a 12 08 1a 06 08 ce d4 06 10 02 ad];
+    };
+
+    /* request_id: 2 keymap { set_layer_binding { layer_id: 0 key_position: 0 binding { behavior_id: 54567 param1: 3 param2: 0 } } } */
+    request_110 {
+        at-ms = <110>;
+        frame = [ab 08 02 2a 0a 12 08 1a 06 08 ce d4 06 10 03 ad];
+    };
+
+    /* request_id: 3 keymap { set_layer_binding { layer_id: 0 key_position: 0 binding { behavior_id: 54567 param1: 4 param2: 0 } } } */
+    request_120 {
+        at-ms = <120>;
+        frame = [ab 08 03 2a 0a 12 08 1a 06 08 ce d4 06 10 04 ad];
+    };
+
+    /* request_id: 4 keymap { set_layer_binding { layer_id: 0 key_position: 0 binding { behavior_id: -1 param1: 0 param2: 0 } } } */
+    request_130 {
+        at-ms = <130>;
+        frame = [ab 08 04 2a 06 12 04 1a 02 08 01 ad];
+    };
+
+    /* request_id: 5 keymap { set_layer_binding { layer_id: 0 key_position: 0 binding { behavior_id: 70000 param1: 0 param2: 0 } } } */
+    request_140 {
+        at-ms = <140>;
+        frame = [ab 08 05 2a 08 12 06 1a 04 08 e0 c5 08 ad];
+    };
+
+    /* request_id: 6 keymap { set_layer_binding { layer_id: 0 key_position: 0 binding { behavior_id: 115933 param1: 458779 param2: 0 } } } */
+    request_150 {
+        at-ms = <150>;
+        frame = [ab 08 06 2a 0c 12 0a 1a 08 08 ba 93 0e 10 9b 80 1c ad];
+    };
+
+    /* request_id: 7 keymap { set_layer_binding { layer_id: 0 key_position: 256 binding { behavior_id: 50397 param1: 458779 param2: 0 } } } */
+    request_160 {
+        at-ms = <160>;
+        frame = [ab 08 07 2a 0f 12 0d 10 80 02 1a 08 08 ba 93 06 10 9b 80 1c ad];
+    };
+
+    /* request_id: 8 keymap { set_layer_binding { layer_id: 0 key_position: 0 binding { behavior_id: 12345 param1: 0 param2: 0 } } } */
+    request_200 {
+        at-ms = <200>;
+        frame = [ab 08 08 2a 08 12 06 1a 04 08 f2 c0 01 ad];
+    };
+
+    exit_700 {
+        at-ms = <700>;
+        command = "exit";
+    };
+};
