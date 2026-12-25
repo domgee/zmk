@@ -73,7 +73,8 @@ static zmk_studio_Response handle_request(const zmk_studio_Request *req) {
 
 RING_BUF_DECLARE(rpc_rx_buf, CONFIG_ZMK_STUDIO_RPC_RX_BUF_SIZE);
 
-static K_SEM_DEFINE(rpc_rx_sem, 0, 1);
+// Wakes the RPC thread for received bytes, a pending notification or a changed transport
+static K_SEM_DEFINE(rpc_wake_sem, 0, 1);
 
 #ifndef zmk_studio_Request_size
 #error "The size of the largest request is unknown. Give every request field a maximum size."
@@ -89,12 +90,15 @@ static uint8_t req_buf[zmk_studio_Request_size];
 static size_t req_len;
 static bool req_too_long;
 
-static K_MUTEX_DEFINE(rpc_transport_mutex);
+// Only used on the RPC thread once it runs
 static struct zmk_rpc_transport *selected_transport;
+
+static atomic_t wanted_transport;
+static atomic_t transport_changed;
 
 struct ring_buf *zmk_rpc_get_rx_buf(void) { return &rpc_rx_buf; }
 
-void zmk_rpc_rx_notify(void) { k_sem_give(&rpc_rx_sem); }
+void zmk_rpc_rx_notify(void) { k_sem_give(&rpc_wake_sem); }
 
 /**
  * @retval true if the byte ended a frame.
@@ -213,10 +217,8 @@ static pb_ostream_t pb_ostream_for_tx_buf(void *user_data) {
 }
 
 static int send_response(const zmk_studio_Response *resp) {
-    k_mutex_lock(&rpc_transport_mutex, K_FOREVER);
-
     if (!selected_transport) {
-        goto exit;
+        return 0;
     }
 
     void *user_data = selected_transport->tx_user_data ? selected_transport->tx_user_data() : NULL;
@@ -243,8 +245,6 @@ static int send_response(const zmk_studio_Response *resp) {
 
     selected_transport->tx_notify(&rpc_tx_buf, 1, true, user_data);
 
-exit:
-    k_mutex_unlock(&rpc_transport_mutex);
     return 0;
 }
 
@@ -260,47 +260,23 @@ static zmk_studio_Response answer_frame(void) {
     return handle_request(&req);
 }
 
-static void rpc_main(void) {
-    for (;;) {
-        k_sem_take(&rpc_rx_sem, K_FOREVER);
-
-        while (receive_frame()) {
-#if IS_ENABLED(CONFIG_THREAD_ANALYZER)
-            thread_analyzer_print();
-#endif // IS_ENABLED(CONFIG_THREAD_ANALYZER)
-            zmk_studio_Response resp = answer_frame();
-
-            int err = send_response(&resp);
-#if IS_ENABLED(CONFIG_THREAD_ANALYZER)
-            thread_analyzer_print();
-#endif // IS_ENABLED(CONFIG_THREAD_ANALYZER)
-            if (err < 0) {
-                LOG_ERR("Failed to send the RPC response %d", err);
-            }
-        }
-    }
-}
-
-K_THREAD_DEFINE(studio_rpc_thread, CONFIG_ZMK_STUDIO_RPC_THREAD_STACK_SIZE, rpc_main, NULL, NULL,
-                NULL, K_LOWEST_APPLICATION_THREAD_PRIO, 0, 0);
-
 static void refresh_selected_transport(void) {
-    enum zmk_transport transport = zmk_endpoints_selected().transport;
-
-    k_mutex_lock(&rpc_transport_mutex, K_FOREVER);
+    enum zmk_transport transport = atomic_get(&wanted_transport);
 
     if (selected_transport && selected_transport->transport == transport) {
-        goto exit_refresh;
+        return;
     }
 
     if (selected_transport) {
         if (selected_transport->rx_stop) {
             selected_transport->rx_stop();
         }
+
         selected_transport = NULL;
-#if IS_ENABLED(CONFIG_ZMK_STUDIO_LOCK_ON_DISCONNECT)
-        zmk_studio_core_lock();
-#endif
+
+        // Drop the old client's bytes so its request is not answered to the new client
+        ring_buf_reset(&rpc_rx_buf);
+        rpc_framing_state = FRAMING_STATE_IDLE;
     }
 
     STRUCT_SECTION_FOREACH(zmk_rpc_transport, t) {
@@ -316,10 +292,108 @@ static void refresh_selected_transport(void) {
     if (!selected_transport) {
         LOG_WRN("Failed to select a transport!");
     }
-
-exit_refresh:
-    k_mutex_unlock(&rpc_transport_mutex);
 }
+
+enum notification_kind {
+    NOTIFICATION_LOCK_STATE,
+    NOTIFICATION_UNSAVED_CHANGES,
+    NOTIFICATION_OTHER,
+    NOTIFICATION_KIND_COUNT,
+};
+
+// Keep only the latest value of each kind, so the client ends with the current state and nothing
+// fills up while a client is slow
+static struct k_spinlock notifications_lock;
+static zmk_studio_Notification notifications[NOTIFICATION_KIND_COUNT];
+static bool notification_pending[NOTIFICATION_KIND_COUNT];
+
+static enum notification_kind get_notification_kind(const zmk_studio_Notification *n) {
+    if (n->which_subsystem == zmk_studio_Notification_core_tag &&
+        n->subsystem.core.which_notification_type == zmk_core_Notification_lock_state_changed_tag) {
+        return NOTIFICATION_LOCK_STATE;
+    }
+
+    if (n->which_subsystem == zmk_studio_Notification_keymap_tag &&
+        n->subsystem.keymap.which_notification_type ==
+            zmk_keymap_Notification_unsaved_changes_status_changed_tag) {
+        return NOTIFICATION_UNSAVED_CHANGES;
+    }
+
+    return NOTIFICATION_OTHER;
+}
+
+static void store_notification(const zmk_studio_Notification *n) {
+    enum notification_kind kind = get_notification_kind(n);
+
+    K_SPINLOCK(&notifications_lock) {
+        notifications[kind] = *n;
+        notification_pending[kind] = true;
+    }
+
+    k_sem_give(&rpc_wake_sem);
+}
+
+static void send_pending_notifications(void) {
+    for (int kind = 0; kind < NOTIFICATION_KIND_COUNT; kind++) {
+        zmk_studio_Response resp = zmk_studio_Response_init_zero;
+        resp.which_type = zmk_studio_Response_notification_tag;
+        bool pending = false;
+
+        K_SPINLOCK(&notifications_lock) {
+            pending = notification_pending[kind];
+            notification_pending[kind] = false;
+            resp.type.notification = notifications[kind];
+        }
+
+        if (!pending) {
+            continue;
+        }
+
+        int err = send_response(&resp);
+        if (err < 0) {
+            LOG_WRN("Failed to send a notification %d", err);
+        }
+    }
+}
+
+static void answer_request(void) {
+#if IS_ENABLED(CONFIG_THREAD_ANALYZER)
+    thread_analyzer_print();
+#endif // IS_ENABLED(CONFIG_THREAD_ANALYZER)
+    zmk_studio_Response resp = answer_frame();
+
+    int err = send_response(&resp);
+#if IS_ENABLED(CONFIG_THREAD_ANALYZER)
+    thread_analyzer_print();
+#endif // IS_ENABLED(CONFIG_THREAD_ANALYZER)
+    if (err < 0) {
+        LOG_ERR("Failed to send the RPC response %d", err);
+    }
+}
+
+static void rpc_main(void) {
+    for (;;) {
+        k_sem_take(&rpc_wake_sem, K_FOREVER);
+
+        bool received;
+        do {
+            // Switch only between frames, so a frame never moves to another transport
+            if (atomic_clear(&transport_changed)) {
+                refresh_selected_transport();
+            }
+
+            send_pending_notifications();
+
+            received = receive_frame();
+            if (received) {
+                answer_request();
+            }
+        } while (received);
+    }
+}
+
+K_THREAD_DEFINE(studio_rpc_thread, CONFIG_ZMK_STUDIO_RPC_THREAD_STACK_SIZE, rpc_main, NULL, NULL,
+                NULL, K_LOWEST_APPLICATION_THREAD_PRIO, 0, 0);
 
 static int zmk_rpc_init(void) {
     int prev_choice = -1;
@@ -348,6 +422,7 @@ static int zmk_rpc_init(void) {
         prev_sub->handlers_end_index = i - 1;
     }
 
+    atomic_set(&wanted_transport, zmk_endpoints_selected().transport);
     refresh_selected_transport();
 
     return 0;
@@ -355,19 +430,29 @@ static int zmk_rpc_init(void) {
 
 SYS_INIT(zmk_rpc_init, APPLICATION, CONFIG_APPLICATION_INIT_PRIORITY);
 
+static void change_transport(enum zmk_transport transport) {
+    if (atomic_set(&wanted_transport, transport) == transport) {
+        return;
+    }
+
+    atomic_set(&transport_changed, 1);
+    k_sem_give(&rpc_wake_sem);
+
+#if IS_ENABLED(CONFIG_ZMK_STUDIO_LOCK_ON_DISCONNECT)
+    zmk_studio_core_lock();
+#endif
+}
+
 static int studio_rpc_listener_cb(const zmk_event_t *eh) {
     struct zmk_endpoint_changed *ep_changed = as_zmk_endpoint_changed(eh);
     if (ep_changed) {
-        refresh_selected_transport();
+        change_transport(ep_changed->endpoint.transport);
         return ZMK_EV_EVENT_BUBBLE;
     }
 
     struct zmk_studio_rpc_notification *rpc_notify = as_zmk_studio_rpc_notification(eh);
     if (rpc_notify) {
-        zmk_studio_Response resp = zmk_studio_Response_init_zero;
-        resp.which_type = zmk_studio_Response_notification_tag;
-        resp.type.notification = rpc_notify->notification;
-        send_response(&resp);
+        store_notification(&rpc_notify->notification);
         return ZMK_EV_EVENT_BUBBLE;
     }
 
