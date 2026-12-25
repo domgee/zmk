@@ -1,0 +1,42 @@
+#include "../behavior_keymap.dtsi"
+
+/*
+ * The hold is decided after 200 ms, before the edit
+ */
+
+/ {
+    keymap {
+        default_layer {
+            bindings = <
+                &mt LCTRL A &kp B
+                &sk LSHIFT &kp D
+            >;
+        };
+    };
+};
+
+&kscan {
+    events = <
+        ZMK_MOCK_PRESS(0,1,50)
+        ZMK_MOCK_RELEASE(0,1,10)
+        ZMK_MOCK_PRESS(0,0,390)
+        ZMK_MOCK_RELEASE(0,0,50)
+        ZMK_MOCK_PRESS(0,1,50)
+        ZMK_MOCK_RELEASE(0,1,50)
+        ZMK_MOCK_PRESS(0,0,50)
+        ZMK_MOCK_RELEASE(0,0,10)
+    >;
+};
+
+&studio_test {
+    /* request_id: 1 keymap { set_layer_binding { layer_id: 0 key_position: 0 binding { behavior_id: 50397 param1: 458779 param2: 0 } } } */
+    request_400 {
+        at-ms = <400>;
+        frame = [ab 08 01 2a 0c 12 0a 1a 08 08 ba 93 06 10 9b 80 1c ad];
+    };
+
+    exit_800 {
+        at-ms = <800>;
+        command = "exit";
+    };
+};

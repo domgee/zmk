@@ -1,0 +1,42 @@
+#include "../behavior_keymap.dtsi"
+
+/*
+ * Both upper layers are on. The key is held on the third layer while the second one moves above it.
+ */
+
+/ {
+    keymap {
+        default_layer {
+            bindings = <
+                &kp A &kp B
+                &tog 2 &tog 1
+            >;
+        };
+    };
+};
+
+&kscan {
+    events = <
+        ZMK_MOCK_PRESS(1,1,50)
+        ZMK_MOCK_RELEASE(1,1,10)
+        ZMK_MOCK_PRESS(1,0,10)
+        ZMK_MOCK_RELEASE(1,0,80)
+        ZMK_MOCK_PRESS(0,0,200)
+        ZMK_MOCK_RELEASE(0,0,100)
+        ZMK_MOCK_PRESS(0,0,50)
+        ZMK_MOCK_RELEASE(0,0,10)
+    >;
+};
+
+&studio_test {
+    /* request_id: 1 keymap { move_layer { start_index: 1 dest_index: 2 } } */
+    request_300 {
+        at-ms = <300>;
+        frame = [ab 08 01 2a 06 42 04 08 01 10 02 ad];
+    };
+
+    exit_900 {
+        at-ms = <900>;
+        command = "exit";
+    };
+};

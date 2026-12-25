@@ -1,0 +1,43 @@
+#include "../behavior_keymap.dtsi"
+
+/*
+ * The undecided hold-tap holds the press of B back until after the edit, so press and release use the
+ * new binding
+ */
+
+/ {
+    keymap {
+        default_layer {
+            bindings = <
+                &mt LCTRL A &kp B
+                &sk LSHIFT &kp D
+            >;
+        };
+    };
+};
+
+&mt {
+    flavor = "balanced";
+};
+
+&kscan {
+    events = <
+        ZMK_MOCK_PRESS(0,0,50)
+        ZMK_MOCK_PRESS(0,1,300)
+        ZMK_MOCK_RELEASE(0,1,50)
+        ZMK_MOCK_RELEASE(0,0,10)
+    >;
+};
+
+&studio_test {
+    /* request_id: 1 keymap { set_layer_binding { layer_id: 0 key_position: 1 binding { behavior_id: 50397 param1: 458779 param2: 0 } } } */
+    request_150 {
+        at-ms = <150>;
+        frame = [ab 08 01 2a 0e 12 0c 10 01 1a 08 08 ba 93 06 10 9b 80 1c ad];
+    };
+
+    exit_800 {
+        at-ms = <800>;
+        command = "exit";
+    };
+};

@@ -1,0 +1,25 @@
+#include "../behavior_keymap.dtsi"
+
+&kscan {
+    events = <
+        ZMK_MOCK_PRESS(1,0,75)
+        ZMK_MOCK_RELEASE(1,0,50)
+        ZMK_MOCK_PRESS(0,0,50)
+        ZMK_MOCK_RELEASE(0,0,50)
+        ZMK_MOCK_PRESS(1,0,50)
+        ZMK_MOCK_RELEASE(1,0,10)
+    >;
+};
+
+&studio_test {
+    /* request_id: 1 keymap { set_layer_binding { layer_id: 0 key_position: 2 binding { behavior_id: 50397 param1: 458779 param2: 0 } } } */
+    request_100 {
+        at-ms = <100>;
+        frame = [ab 08 01 2a 0e 12 0c 10 02 1a 08 08 ba 93 06 10 9b 80 1c ad];
+    };
+
+    exit_500 {
+        at-ms = <500>;
+        command = "exit";
+    };
+};

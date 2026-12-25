@@ -61,10 +61,13 @@ static zmk_keymap_layer_id_t _zmk_keymap_layer_default = 0;
 
 // State
 
-// When a behavior handles a key position "down" event, we record the layer state
-// here so that even if that layer is deactivated before the "up", event, we
-// still send the release event to the behavior in that layer also.
-static uint32_t zmk_keymap_active_behavior_layer[ZMK_KEYMAP_LEN];
+// Keep a copy of the binding that handled each held key, so its release reaches the same behavior
+// after the layer is deactivated, moved or edited
+static struct {
+    struct zmk_behavior_binding binding;
+    zmk_keymap_layer_id_t layer_id;
+    bool valid;
+} pressed_bindings[ZMK_KEYMAP_LEN];
 
 #if IS_ENABLED(CONFIG_ZMK_KEYMAP_LAYER_REORDERING)
 
@@ -685,10 +688,9 @@ int zmk_keymap_reset_settings(void) { return -ENOTSUP; }
 
 #endif // IS_ENABLED(CONFIG_ZMK_KEYMAP_SETTINGS_STORAGE)
 
-int zmk_keymap_apply_position_state(uint8_t source, zmk_keymap_layer_id_t layer_id,
-                                    uint32_t position, bool pressed, int64_t timestamp) {
-    const struct zmk_behavior_binding *binding =
-        zmk_keymap_get_layer_binding_at_idx(layer_id, position);
+static int invoke_position_binding(uint8_t source, const struct zmk_behavior_binding *binding,
+                                   zmk_keymap_layer_id_t layer_id, uint32_t position, bool pressed,
+                                   int64_t timestamp) {
     struct zmk_behavior_binding_event event = {
         .layer = layer_id,
         .position = position,
@@ -699,42 +701,85 @@ int zmk_keymap_apply_position_state(uint8_t source, zmk_keymap_layer_id_t layer_
     };
 
     LOG_DBG("layer_id: %d position: %d, binding name: %s", layer_id, position,
-            binding->behavior_dev);
+            binding->behavior_dev ? binding->behavior_dev : "none");
 
     return zmk_behavior_invoke_binding(binding, event, pressed);
 }
 
-int zmk_keymap_position_state_changed(uint8_t source, uint32_t position, bool pressed,
-                                      int64_t timestamp) {
-    if (pressed) {
-        zmk_keymap_active_behavior_layer[position] = _zmk_keymap_layer_state;
+static int release_position(uint8_t source, uint32_t position, int64_t timestamp) {
+    if (!pressed_bindings[position].valid) {
+        return -ENOTSUP;
     }
+
+    // Clear the entry first, since the behavior may raise events
+    struct zmk_behavior_binding binding = pressed_bindings[position].binding;
+    pressed_bindings[position].valid = false;
+
+    int ret = invoke_position_binding(source, &binding, pressed_bindings[position].layer_id,
+                                      position, false, timestamp);
+
+    return ret > 0 ? -ENOTSUP : ret;
+}
+
+static int press_position(uint8_t source, uint32_t position, int64_t timestamp) {
+    // A behavior may change the layers and still pass the press on
+    const zmk_keymap_layers_state_t layer_state = _zmk_keymap_layer_state;
 
     // We use int here to be sure we don't loop layer_idx back to UINT8_MAX
     for (int layer_idx = ZMK_KEYMAP_LAYERS_LEN - 1;
          layer_idx >= LAYER_ID_TO_INDEX(_zmk_keymap_layer_default); layer_idx--) {
         zmk_keymap_layer_id_t layer_id = LAYER_INDEX_TO_ID(layer_idx);
 
-        if (layer_id == ZMK_KEYMAP_LAYER_ID_INVAL) {
+        if (layer_id == ZMK_KEYMAP_LAYER_ID_INVAL ||
+            !zmk_keymap_layer_active_with_state(layer_id, layer_state)) {
             continue;
         }
-        if (zmk_keymap_layer_active_with_state(layer_id,
-                                               zmk_keymap_active_behavior_layer[position])) {
-            int ret =
-                zmk_keymap_apply_position_state(source, layer_id, position, pressed, timestamp);
-            if (ret > 0) {
-                LOG_DBG("behavior processing to continue to next layer");
-                continue;
-            } else if (ret < 0) {
-                LOG_DBG("Behavior returned error: %d", ret);
-                return ret;
-            } else {
-                return ret;
-            }
+
+        const struct zmk_behavior_binding *binding =
+            zmk_keymap_get_layer_binding_at_idx(layer_id, position);
+        if (!binding) {
+            continue;
         }
+
+        // Store it before the call, since the behavior may raise events
+        pressed_bindings[position].binding = *binding;
+        pressed_bindings[position].layer_id = layer_id;
+        pressed_bindings[position].valid = true;
+
+        int ret = invoke_position_binding(source, &pressed_bindings[position].binding, layer_id,
+                                          position, true, timestamp);
+        if (ret > 0) {
+            LOG_DBG("behavior processing to continue to next layer");
+            pressed_bindings[position].valid = false;
+            continue;
+        }
+
+        if (ret < 0) {
+            LOG_DBG("Behavior returned error: %d", ret);
+        }
+
+        return ret;
     }
 
     return -ENOTSUP;
+}
+
+int zmk_keymap_position_state_changed(uint8_t source, uint32_t position, bool pressed,
+                                      int64_t timestamp) {
+    if (position >= ZMK_KEYMAP_LEN) {
+        return -ENOTSUP;
+    }
+
+    if (!pressed) {
+        return release_position(source, position, timestamp);
+    }
+
+    if (pressed_bindings[position].valid) {
+        LOG_WRN("Position %d is pressed twice, release it first", position);
+        release_position(source, position, timestamp);
+    }
+
+    return press_position(source, position, timestamp);
 }
 
 #if ZMK_KEYMAP_HAS_SENSORS
