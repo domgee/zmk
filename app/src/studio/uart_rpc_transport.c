@@ -12,6 +12,7 @@
 
 #include <zephyr/logging/log.h>
 #include <zmk/studio/rpc.h>
+#include <zmk/studio/tx_op.h>
 
 LOG_MODULE_DECLARE(zmk_studio, CONFIG_ZMK_STUDIO_LOG_LEVEL);
 
@@ -20,26 +21,66 @@ LOG_MODULE_DECLARE(zmk_studio, CONFIG_ZMK_STUDIO_LOG_LEVEL);
 
 static const struct device *const uart_dev = DEVICE_DT_GET(UART_DEVICE_NODE);
 
-static int tx_notify(struct ring_buf *tx_ring_buf, size_t written, bool msg_done, void *user_data) {
-    if (msg_done || (ring_buf_size_get(tx_ring_buf) > (ring_buf_capacity_get(tx_ring_buf) / 2))) {
 #if IS_ENABLED(CONFIG_UART_INTERRUPT_DRIVEN)
-        uart_irq_tx_enable(uart_dev);
-#else
-        struct ring_buf *tx_buf = zmk_rpc_get_tx_buf();
-        uint8_t *buf;
-        uint32_t claim_len;
-        while ((claim_len = ring_buf_get_claim(tx_buf, &buf, tx_buf->size)) > 0) {
-            for (int i = 0; i < claim_len; i++) {
-                uart_poll_out(uart_dev, buf[i]);
-            }
 
-            ring_buf_get_finish(tx_buf, claim_len);
-        }
+ZMK_RPC_TX_OP_DEFINE(tx_op);
+
+static int wait_for_progress(void) {
+    int err = zmk_rpc_tx_op_start(&tx_op);
+    if (err < 0) {
+        return err;
+    }
+
+    uart_irq_tx_enable(uart_dev);
+
+    err = zmk_rpc_tx_op_wait(&tx_op, K_MSEC(CONFIG_ZMK_STUDIO_TRANSPORT_TX_TIMEOUT_MS));
+    if (err < 0) {
+        uart_irq_tx_disable(uart_dev);
+    }
+
+    // A late completion is harmless, since tx_notify checks the buffer after every wait
+    zmk_rpc_tx_op_release(&tx_op);
+
+    return err;
+}
+
+static bool port_is_closed(void) {
+#if IS_ENABLED(CONFIG_UART_LINE_CTRL)
+    uint32_t dtr;
+    return uart_line_ctrl_get(uart_dev, UART_LINE_CTRL_DTR, &dtr) == 0 && dtr == 0;
+#else
+    return false;
 #endif
+}
+
+static int tx_notify(struct ring_buf *tx_buf, size_t added, bool msg_done, void *user_data) {
+    while (msg_done ? !ring_buf_is_empty(tx_buf) : ring_buf_space_get(tx_buf) == 0) {
+        int err = wait_for_progress();
+        if (err < 0) {
+            return port_is_closed() ? -ENOTCONN : err;
+        }
     }
 
     return 0;
 }
+
+#else
+
+static int tx_notify(struct ring_buf *tx_buf, size_t added, bool msg_done, void *user_data) {
+    uint8_t *buf;
+    uint32_t claim_len;
+    while ((claim_len = ring_buf_get_claim(tx_buf, &buf, tx_buf->size)) > 0) {
+        for (int i = 0; i < claim_len; i++) {
+            uart_poll_out(uart_dev, buf[i]);
+        }
+
+        ring_buf_get_finish(tx_buf, claim_len);
+    }
+
+    return 0;
+}
+
+#endif
 
 #if !IS_ENABLED(CONFIG_UART_INTERRUPT_DRIVEN)
 
@@ -82,6 +123,7 @@ static int start_rx() {
 static int stop_rx(void) {
 #if IS_ENABLED(CONFIG_UART_INTERRUPT_DRIVEN)
     uart_irq_rx_disable(uart_dev);
+    uart_irq_tx_disable(uart_dev);
 #else
     k_thread_suspend(uart_transport_read_thread);
 #endif
@@ -91,6 +133,35 @@ static int stop_rx(void) {
 ZMK_RPC_TRANSPORT(uart, ZMK_TRANSPORT_USB, start_rx, stop_rx, NULL, tx_notify);
 
 #if IS_ENABLED(CONFIG_UART_INTERRUPT_DRIVEN)
+
+static void send_from_buffer(void) {
+    struct ring_buf *tx_buf = zmk_rpc_get_tx_buf();
+    uint8_t *buf;
+    uint32_t claim_len;
+    bool moved = false;
+
+    while ((claim_len = ring_buf_get_claim(tx_buf, &buf, tx_buf->size)) > 0) {
+        uint32_t sent = MAX(uart_fifo_fill(uart_dev, buf, claim_len), 0);
+        ring_buf_get_finish(tx_buf, sent);
+        moved = moved || sent > 0;
+
+        if (sent < claim_len) {
+            break;
+        }
+    }
+
+    if (ring_buf_is_empty(tx_buf)) {
+        uart_irq_tx_disable(uart_dev);
+        zmk_rpc_tx_op_complete(&tx_op, 0);
+    } else if (moved) {
+        zmk_rpc_tx_op_complete(&tx_op, 0);
+    } else if (uart_irq_tx_ready(uart_dev)) {
+        // A slow host clears the ready state and calls back later. A host that is gone leaves it
+        // set and takes nothing.
+        uart_irq_tx_disable(uart_dev);
+        zmk_rpc_tx_op_complete(&tx_op, -EIO);
+    }
+}
 
 /*
  * Read characters from UART until line end is detected. Afterwards push the
@@ -124,20 +195,7 @@ static void serial_cb(const struct device *dev, void *user_data) {
     }
 
     if (uart_irq_tx_ready(uart_dev)) {
-        struct ring_buf *tx_buf = zmk_rpc_get_tx_buf();
-        uint32_t len;
-        while ((len = ring_buf_size_get(tx_buf)) > 0) {
-            uint8_t *buf;
-            uint32_t claim_len = ring_buf_get_claim(tx_buf, &buf, tx_buf->size);
-
-            if (claim_len == 0) {
-                continue;
-            }
-
-            int sent = uart_fifo_fill(uart_dev, buf, claim_len);
-
-            ring_buf_get_finish(tx_buf, MAX(sent, 0));
-        }
+        send_from_buffer();
     }
 }
 
