@@ -38,7 +38,7 @@ void zmk_rpc_tx_op_complete(struct zmk_rpc_tx_op *op, int err);
 
 /**
  * @brief Allow the next send. Call this when no completion of this send can follow, or when an
- *        extra completion is harmless.
+ *        extra completion is harmless. Wakes the RPC thread.
  */
 void zmk_rpc_tx_op_release(struct zmk_rpc_tx_op *op);
 

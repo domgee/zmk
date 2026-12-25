@@ -1,0 +1,6 @@
+pressed: usage_page 0x07 keycode 0x04 implicit_mods 0x00 explicit_mods 0x00
+released: usage_page 0x07 keycode 0x04 implicit_mods 0x00 explicit_mods 0x00
+boot 0 uart reply ab0a0608011a021001ad
+boot 0 uart reply ab0a3a08022a36323412320a0454657374120608c80110c801120908c80110c80118c801120908c80110c80120c801120c08c80110c80118c80120c801ad
+boot 0 uart reply ab0a0608031a021001ad
+boot 0 exit

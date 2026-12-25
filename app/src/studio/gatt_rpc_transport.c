@@ -136,11 +136,21 @@ static int send_chunk(struct bt_conn *conn, struct ring_buf *tx_buf, size_t len)
     if (err < 0) {
         // No callback follows a refused send
         zmk_rpc_tx_op_release(&tx_op);
-        return err;
+        return err == -EBUSY ? -EIO : err;
     }
 
     // Keep the operation busy after a timeout, since the confirmation can still arrive
     return zmk_rpc_tx_op_wait(&tx_op, K_MSEC(CONFIG_ZMK_STUDIO_TRANSPORT_TX_TIMEOUT_MS));
+}
+
+static void *gatt_tx_user_data(void) {
+    struct bt_conn *conn = zmk_ble_active_profile_conn();
+    if (conn) {
+        bt_conn_unref(conn);
+    }
+
+    // Only compared with later, never used as a connection
+    return conn;
 }
 
 static int gatt_tx_notify(struct ring_buf *tx_buf, size_t added, bool msg_done, void *user_data) {
@@ -150,6 +160,12 @@ static int gatt_tx_notify(struct ring_buf *tx_buf, size_t added, bool msg_done, 
     }
 
     int err = 0;
+    if (conn != user_data) {
+        LOG_WRN("The client changed, dropping the rest of the message");
+        err = -ENOTCONN;
+        goto exit;
+    }
+
     uint16_t mtu = bt_gatt_get_mtu(conn);
     if (mtu <= 3) {
         err = -ENOTCONN;
@@ -171,7 +187,8 @@ exit:
     return err;
 }
 
-ZMK_RPC_TRANSPORT(gatt, ZMK_TRANSPORT_BLE, gatt_start_rx, gatt_stop_rx, NULL, gatt_tx_notify);
+ZMK_RPC_TRANSPORT(gatt, ZMK_TRANSPORT_BLE, gatt_start_rx, gatt_stop_rx, gatt_tx_user_data,
+                  gatt_tx_notify);
 
 static int gatt_rpc_listener(const zmk_event_t *eh) {
     zmk_rpc_client_connected(ZMK_TRANSPORT_BLE);

@@ -98,7 +98,9 @@ static atomic_t transport_changed;
 
 struct ring_buf *zmk_rpc_get_rx_buf(void) { return &rpc_rx_buf; }
 
-void zmk_rpc_rx_notify(void) { k_sem_give(&rpc_wake_sem); }
+void zmk_rpc_wake(void) { k_sem_give(&rpc_wake_sem); }
+
+void zmk_rpc_rx_notify(void) { zmk_rpc_wake(); }
 
 /**
  * @retval true if the byte ended a frame.
@@ -162,16 +164,36 @@ struct ring_buf *zmk_rpc_get_tx_buf(void) { return &rpc_tx_buf; }
 // State of the frame being sent, only used on the RPC thread
 static void *tx_user_data;
 static size_t tx_added;
+static bool tx_flushed;
 static int tx_err;
+static atomic_val_t tx_client;
 
-// One bit per transport whose last frame was cut off
-static atomic_t cut_transports;
+#define TRANSPORT_COUNT (ZMK_TRANSPORT_BLE + 1)
 
-void zmk_rpc_client_connected(enum zmk_transport transport) {
-    atomic_clear_bit(&cut_transports, transport);
+// Counts the clients of each transport, so a frame knows whether its client is still there
+static atomic_t clients[TRANSPORT_COUNT];
+
+// The client whose last frame was cut off, only used on the RPC thread
+static struct {
+    bool is_set;
+    atomic_val_t client;
+} cut_frames[TRANSPORT_COUNT];
+
+void zmk_rpc_client_connected(enum zmk_transport transport) { atomic_inc(&clients[transport]); }
+
+static bool is_last_frame_cut(void) {
+    enum zmk_transport transport = selected_transport->transport;
+    return cut_frames[transport].is_set && cut_frames[transport].client == tx_client;
 }
 
 static bool tx_flush(bool msg_done) {
+    // Do not send the rest of a frame to another client
+    if (atomic_get(&clients[selected_transport->transport]) != tx_client) {
+        tx_err = -ENOTCONN;
+        return false;
+    }
+
+    tx_flushed = true;
     int err = selected_transport->tx_notify(&rpc_tx_buf, tx_added, msg_done, tx_user_data);
     if (err >= 0 && !msg_done && ring_buf_space_get(&rpc_tx_buf) == 0) {
         err = -ENOSPC;
@@ -205,8 +227,21 @@ static bool tx_write(const uint8_t *buf, size_t len) {
 
 static bool tx_write_byte(uint8_t b) { return tx_write(&b, 1); }
 
+#if IS_ENABLED(CONFIG_ZMK_STUDIO_TRANSPORT_TEST)
+static size_t test_encode_limit = SIZE_MAX;
+
+void zmk_rpc_test_fail_encode(size_t limit) { test_encode_limit = limit; }
+#endif // IS_ENABLED(CONFIG_ZMK_STUDIO_TRANSPORT_TEST)
+
 static bool rpc_tx_buffer_write(pb_ostream_t *stream, const uint8_t *buf, size_t count) {
     size_t start = 0;
+
+#if IS_ENABLED(CONFIG_ZMK_STUDIO_TRANSPORT_TEST)
+    if (stream->bytes_written + count > test_encode_limit) {
+        test_encode_limit = SIZE_MAX;
+        return false;
+    }
+#endif // IS_ENABLED(CONFIG_ZMK_STUDIO_TRANSPORT_TEST)
 
     for (size_t i = 0; i < count; i++) {
         switch (buf[i]) {
@@ -231,8 +266,7 @@ static bool send_frame(const zmk_studio_Response *resp) {
 
     // End an escape that the cut may have left open. Send this byte only after a cut, since the
     // official app stops reading at a start byte inside a frame.
-    if (atomic_test_bit(&cut_transports, selected_transport->transport) &&
-        !tx_write_byte(FRAMING_SOF)) {
+    if (is_last_frame_cut() && !tx_write_byte(FRAMING_SOF)) {
         return false;
     }
 
@@ -250,42 +284,48 @@ static bool send_frame(const zmk_studio_Response *resp) {
     return tx_write_byte(FRAMING_EOF) && tx_flush(true);
 }
 
+// Keep the error message out of the stack frame that sends every response
+static __attribute__((noinline)) bool send_encode_error(uint32_t request_id) {
+    zmk_studio_Response error = ZMK_RPC_SIMPLE_ERR(MSG_ENCODE_FAILED);
+    error.type.request_response.request_id = request_id;
+
+    return send_frame(&error);
+}
+
 static int send_response(const zmk_studio_Response *resp) {
     if (!selected_transport) {
         return 0;
     }
 
+    enum zmk_transport transport = selected_transport->transport;
+    tx_client = atomic_get(&clients[transport]);
     tx_user_data = selected_transport->tx_user_data ? selected_transport->tx_user_data() : NULL;
     tx_added = 0;
+    tx_flushed = false;
     tx_err = 0;
 
     bool sent = send_frame(resp);
 
-    if (!sent && tx_err == 0) {
+    if (!sent && tx_err == 0 && resp->which_type == zmk_studio_Response_request_response_tag) {
         // The transport works, so tell the client to stop waiting. The start byte of this frame
         // makes the client drop the unfinished one.
-        if (resp->which_type != zmk_studio_Response_request_response_tag) {
-            return -EINVAL;
-        }
-
-        zmk_studio_Response error = ZMK_RPC_SIMPLE_ERR(MSG_ENCODE_FAILED);
-        error.type.request_response.request_id = resp->type.request_response.request_id;
-        sent = send_frame(&error);
+        sent = send_encode_error(resp->type.request_response.request_id);
     }
 
     if (sent) {
-        atomic_clear_bit(&cut_transports, selected_transport->transport);
+        cut_frames[transport].is_set = false;
         return 0;
     }
 
     ring_buf_reset(&rpc_tx_buf);
 
-    // Without a client there is nobody who saw the start of the frame
-    if (tx_err != -ENOTCONN) {
-        atomic_set_bit(&cut_transports, selected_transport->transport);
+    // A client that got nothing of the frame needs no extra start byte
+    if (tx_flushed && tx_err != -ENOTCONN) {
+        cut_frames[transport].is_set = true;
+        cut_frames[transport].client = tx_client;
     }
 
-    return tx_err;
+    return tx_err < 0 ? tx_err : -EINVAL;
 }
 
 static zmk_studio_Response answer_frame(void) {
@@ -370,33 +410,50 @@ static void store_notification(const zmk_studio_Notification *n) {
         notification_pending[kind] = true;
     }
 
-    k_sem_give(&rpc_wake_sem);
+    zmk_rpc_wake();
 }
 
-static void send_pending_notifications(void) {
-    for (int kind = 0; kind < NOTIFICATION_KIND_COUNT; kind++) {
-        zmk_studio_Response resp = zmk_studio_Response_init_zero;
-        resp.which_type = zmk_studio_Response_notification_tag;
-        bool pending = false;
+/**
+ * @brief Send one pending notification.
+ * @retval true if there may be more to send.
+ */
+static __attribute__((noinline)) bool send_next_notification(void) {
+    zmk_studio_Response resp = zmk_studio_Response_init_zero;
+    resp.which_type = zmk_studio_Response_notification_tag;
+    int kind = 0;
 
-        K_SPINLOCK(&notifications_lock) {
-            pending = notification_pending[kind];
+    K_SPINLOCK(&notifications_lock) {
+        while (kind < NOTIFICATION_KIND_COUNT && !notification_pending[kind]) {
+            kind++;
+        }
+
+        if (kind < NOTIFICATION_KIND_COUNT) {
             notification_pending[kind] = false;
             resp.type.notification = notifications[kind];
         }
-
-        if (!pending) {
-            continue;
-        }
-
-        int err = send_response(&resp);
-        if (err < 0) {
-            LOG_WRN("Failed to send a notification %d", err);
-        }
     }
+
+    if (kind == NOTIFICATION_KIND_COUNT) {
+        return false;
+    }
+
+    int err = send_response(&resp);
+    if (err == -EBUSY) {
+        // Try again when the earlier send is released, which wakes this thread. The slot holds the
+        // latest value, also when it changed meanwhile.
+        K_SPINLOCK(&notifications_lock) { notification_pending[kind] = true; }
+
+        return false;
+    }
+
+    if (err < 0) {
+        LOG_WRN("Failed to send a notification %d", err);
+    }
+
+    return true;
 }
 
-static void answer_request(void) {
+static __attribute__((noinline)) void answer_request(void) {
 #if IS_ENABLED(CONFIG_THREAD_ANALYZER)
     thread_analyzer_print();
 #endif // IS_ENABLED(CONFIG_THREAD_ANALYZER)
@@ -411,24 +468,35 @@ static void answer_request(void) {
     }
 }
 
+/**
+ * @brief Send or answer one message.
+ * @retval false if there is nothing left to do until the next wake up.
+ */
+static bool process_next(void) {
+    // Check before every message, so a frame never moves to another transport and no message goes
+    // to the old one
+    if (atomic_clear(&transport_changed)) {
+        refresh_selected_transport();
+    }
+
+    if (send_next_notification()) {
+        return true;
+    }
+
+    if (receive_frame()) {
+        answer_request();
+        return true;
+    }
+
+    return false;
+}
+
 static void rpc_main(void) {
     for (;;) {
         k_sem_take(&rpc_wake_sem, K_FOREVER);
 
-        bool received;
-        do {
-            // Switch only between frames, so a frame never moves to another transport
-            if (atomic_clear(&transport_changed)) {
-                refresh_selected_transport();
-            }
-
-            send_pending_notifications();
-
-            received = receive_frame();
-            if (received) {
-                answer_request();
-            }
-        } while (received);
+        while (process_next()) {
+        }
     }
 }
 
@@ -476,11 +544,12 @@ static void change_transport(enum zmk_transport transport) {
     }
 
     atomic_set(&transport_changed, 1);
-    k_sem_give(&rpc_wake_sem);
 
 #if IS_ENABLED(CONFIG_ZMK_STUDIO_LOCK_ON_DISCONNECT)
     zmk_studio_core_lock();
 #endif
+
+    zmk_rpc_wake();
 }
 
 #if IS_ENABLED(CONFIG_ZMK_STUDIO_TRANSPORT_TEST)

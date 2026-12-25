@@ -1,0 +1,5 @@
+pressed: usage_page 0x07 keycode 0x04 implicit_mods 0x00 explicit_mods 0x00
+released: usage_page 0x07 keycode 0x04 implicit_mods 0x00 explicit_mods 0x00
+boot 0 usb cut (-105) ab0a3a08012a36323412320a0454657374120608c80110c801120908c80110c8
+boot 0 usb reply abab0a0608021a021001ad
+boot 0 exit

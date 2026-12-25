@@ -1,0 +1,34 @@
+#include "../behavior_keymap.dtsi"
+#include "../uart.dtsi"
+
+&kscan {
+    events = <
+        ZMK_MOCK_PRESS(0,0,150)
+        ZMK_MOCK_RELEASE(0,0,10)
+    >;
+};
+
+&studio_test {
+    set_uart_50 {
+        at-ms = <50>;
+        command = "set-uart";
+        args = <5 20>;
+    };
+
+    /* request_id: 1 keymap { get_physical_layouts: true } */
+    request_100 {
+        at-ms = <100>;
+        frame = [ab 08 01 2a 02 30 01 ad];
+    };
+
+    /* request_id: 2 core { get_lock_state: true } */
+    request_1000 {
+        at-ms = <1000>;
+        frame = [ab 08 02 1a 02 10 01 ad];
+    };
+
+    exit_1500 {
+        at-ms = <1500>;
+        command = "exit";
+    };
+};

@@ -1,0 +1,51 @@
+#include "../behavior_keymap.dtsi"
+
+&kscan {
+    events = <
+        ZMK_MOCK_PRESS(0,0,10)
+        ZMK_MOCK_RELEASE(0,0,10)
+    >;
+};
+
+&studio_test {
+    fail_encode_50 {
+        at-ms = <50>;
+        command = "fail-encode";
+        args = <30 0>;
+    };
+
+    /* request_id: 1 keymap { get_physical_layouts: true } */
+    request_100 {
+        at-ms = <100>;
+        frame = [ab 08 01 2a 02 30 01 ad];
+    };
+
+    /* request_id: 2 core { get_lock_state: true } */
+    request_200 {
+        at-ms = <200>;
+        frame = [ab 08 02 1a 02 10 01 ad];
+    };
+
+    fail_encode_250 {
+        at-ms = <250>;
+        command = "fail-encode";
+        args = <3 0>;
+    };
+
+    notify_unsaved_300 {
+        at-ms = <300>;
+        command = "notify-unsaved";
+        args = <1 0>;
+    };
+
+    /* request_id: 3 core { get_lock_state: true } */
+    request_400 {
+        at-ms = <400>;
+        frame = [ab 08 03 1a 02 10 01 ad];
+    };
+
+    exit_500 {
+        at-ms = <500>;
+        command = "exit";
+    };
+};

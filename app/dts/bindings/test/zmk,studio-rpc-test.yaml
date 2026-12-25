@@ -33,6 +33,10 @@ properties:
     type: array
     default: [0, 0]
     description: Arguments of tx-mode
+  wire-bytes:
+    type: int
+    default: 4096
+    description: Longest message the test can log. A longer one is cut with an error.
 
 child-binding:
   description: One request or command
@@ -58,6 +62,9 @@ child-binding:
         force-transport <n>: switch as after an endpoint change, 0 to USB and 1 to Bluetooth.
         connect-client <n>: a new client connects to transport n.
         notify-unsaved <0|1>: raise the notification about unsaved changes.
+        fail-encode <n>: one message fails to encode after n bytes.
+        set-uart <n ms>: the UART takes n bytes and sends them after the given time, 0 for never.
+        set-uart-host <0|1 0|1>: whether the USB host is there, and whether the port is open.
         exit: end this boot. Every boot needs one.
       enum:
         - set-tx-mode
@@ -65,6 +72,9 @@ child-binding:
         - force-transport
         - connect-client
         - notify-unsaved
+        - fail-encode
+        - set-uart
+        - set-uart-host
         - exit
     args:
       type: array

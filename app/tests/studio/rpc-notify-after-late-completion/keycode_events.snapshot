@@ -1,0 +1,7 @@
+boot 0 usb cut (-110) ab0a0608011a021000ad
+boot 0 usb cut (-16) nothing
+boot 0 usb cut (-16) nothing
+boot 0 tx complete
+boot 0 tx complete
+boot 0 usb reply abab120412020801ad
+boot 0 exit

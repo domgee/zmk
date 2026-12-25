@@ -1,0 +1,13 @@
+boot 0 notify unsaved 1
+boot 0 tx complete
+boot 0 usb reply ab0a0608011a021000ad
+boot 0 force transport 1
+boot 0 tx complete
+boot 0 usb reply ab120412020801ad
+boot 0 tx complete
+boot 0 ble reply ab120412020800ad
+boot 0 tx complete
+boot 0 ble reply ab12042a020801ad
+boot 0 tx complete
+boot 0 ble reply ab0a0608031a021000ad
+boot 0 exit

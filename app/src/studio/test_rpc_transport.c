@@ -21,6 +21,9 @@
 #include <zmk/studio/rpc.h>
 #include <zmk/studio/tx_op.h>
 
+#include "msg_framing.h"
+#include "test_uart.h"
+
 LOG_MODULE_DECLARE(zmk_studio, CONFIG_ZMK_STUDIO_LOG_LEVEL);
 
 BUILD_ASSERT(DT_NUM_INST_STATUS_OKAY(DT_DRV_COMPAT) == 1,
@@ -43,6 +46,9 @@ enum test_command {
     COMMAND_force_transport,
     COMMAND_connect_client,
     COMMAND_notify_unsaved,
+    COMMAND_fail_encode,
+    COMMAND_set_uart,
+    COMMAND_set_uart_host,
     COMMAND_exit,
 };
 
@@ -69,28 +75,31 @@ ZMK_RPC_TX_OP_DEFINE(tx_op);
 static uint32_t boot;
 
 // Bytes of the current message that left the keyboard
-static uint8_t wire[1024];
+static uint8_t wire[DT_INST_PROP(0, wire_bytes)];
 static size_t wire_len;
 
-static void take_bytes(struct ring_buf *buf, uint32_t max) {
+static int take_bytes(struct ring_buf *buf, uint32_t max) {
     uint32_t len = max == 0 ? sizeof(wire) : max;
+    if (wire_len == sizeof(wire)) {
+        LOG_ERR("The message is longer than wire-bytes");
+        return -ENOBUFS;
+    }
+
     wire_len += ring_buf_get(buf, &wire[wire_len], MIN(len, sizeof(wire) - wire_len));
+
+    return 0;
 }
 
 // The console cuts lines at 255 characters
 #define LOG_LINE_BYTES 64
 
-static void log_wire(const char *transport, int err) {
+static void log_wire(const char *transport, const char *result) {
     char hex[2 * LOG_LINE_BYTES + 1];
     size_t logged = MIN(wire_len, LOG_LINE_BYTES);
 
     bin2hex(wire, logged, hex, sizeof(hex));
-    if (err == 0) {
-        LOG_INF("studio_test: boot %d %s reply %s", boot, transport, hex);
-    } else {
-        LOG_INF("studio_test: boot %d %s cut (%d) %s", boot, transport, err,
-                wire_len > 0 ? hex : "nothing");
-    }
+    LOG_INF("studio_test: boot %d %s %s %s", boot, transport, result,
+            wire_len > 0 ? hex : "nothing");
 
     while (logged < wire_len) {
         size_t len = MIN(wire_len - logged, LOG_LINE_BYTES);
@@ -102,12 +111,32 @@ static void log_wire(const char *transport, int err) {
     wire_len = 0;
 }
 
+#if IS_ENABLED(CONFIG_ZMK_STUDIO_TEST_UART)
+
+void zmk_studio_test_uart_sent(const uint8_t *buf, size_t len) {
+    static bool escaped;
+
+    for (size_t i = 0; i < len; i++) {
+        __ASSERT(wire_len < sizeof(wire), "The message is longer than wire-bytes");
+        wire[wire_len++] = buf[i];
+
+        if (escaped) {
+            escaped = false;
+        } else if (buf[i] == FRAMING_ESC) {
+            escaped = true;
+        } else if (buf[i] == FRAMING_EOF) {
+            log_wire("uart", "reply");
+        }
+    }
+}
+
+#endif // IS_ENABLED(CONFIG_ZMK_STUDIO_TEST_UART)
+
 static void complete_tx_cb(struct k_work *work) {
     LOG_INF("studio_test: boot %d tx complete", boot);
 
     if (tx_mode == TX_MODE_async_usb) {
-        take_bytes(zmk_rpc_get_tx_buf(), tx_args[1]);
-        zmk_rpc_tx_op_complete(&tx_op, 0);
+        zmk_rpc_tx_op_complete(&tx_op, take_bytes(zmk_rpc_get_tx_buf(), tx_args[1]));
     } else {
         zmk_rpc_tx_op_complete(&tx_op, 0);
         zmk_rpc_tx_op_release(&tx_op);
@@ -125,7 +154,11 @@ static int send_async(struct ring_buf *buf) {
     // The mode can change while this waits
     bool release_after_wait = tx_mode == TX_MODE_async_usb;
     if (!release_after_wait) {
-        take_bytes(buf, tx_args[1]);
+        err = take_bytes(buf, tx_args[1]);
+        if (err < 0) {
+            zmk_rpc_tx_op_release(&tx_op);
+            return err;
+        }
     }
 
     if (tx_args[0] > 0) {
@@ -145,17 +178,14 @@ static int send_async(struct ring_buf *buf) {
 static int send_step(struct ring_buf *buf) {
     switch (tx_mode) {
     case TX_MODE_sync:
-        take_bytes(buf, 0);
-        return 0;
+        return take_bytes(buf, 0);
     case TX_MODE_chunk:
-        take_bytes(buf, tx_args[0]);
-        return 0;
+        return take_bytes(buf, tx_args[0]);
     case TX_MODE_fail:
         if (tx_calls == tx_args[0]) {
             return -EIO;
         }
-        take_bytes(buf, 0);
-        return 0;
+        return take_bytes(buf, 0);
     case TX_MODE_reject: {
         int err = zmk_rpc_tx_op_start(&tx_op);
         if (err < 0) {
@@ -180,22 +210,46 @@ static int test_tx_notify(struct ring_buf *buf, size_t added, bool msg_done, voi
         err = send_step(buf);
     }
 
-    if (msg_done || err < 0) {
-        log_wire(user_data, err);
-        tx_calls = 0;
+    if (err < 0) {
+        char result[24];
+        snprintf(result, sizeof(result), "cut (%d)", err);
+        log_wire(user_data, result);
+    } else if (msg_done) {
+        log_wire(user_data, "reply");
     }
 
     return err;
 }
 
-static void *usb_user_data(void) { return "usb"; }
+static void *start_message(char *transport) {
+    // The message before ended without a last call
+    if (wire_len > 0) {
+        log_wire(transport, "unfinished");
+    }
 
-static void *ble_user_data(void) { return "ble"; }
+    tx_calls = 0;
+
+    return transport;
+}
+
+static void *ble_user_data(void) { return start_message("ble"); }
+
+#if !IS_ENABLED(CONFIG_ZMK_STUDIO_TEST_UART)
+
+static void *usb_user_data(void) { return start_message("usb"); }
 
 ZMK_RPC_TRANSPORT(test_usb, ZMK_TRANSPORT_USB, NULL, NULL, usb_user_data, test_tx_notify);
+
+#endif // !IS_ENABLED(CONFIG_ZMK_STUDIO_TEST_UART)
+
 ZMK_RPC_TRANSPORT(test_ble, ZMK_TRANSPORT_BLE, NULL, NULL, ble_user_data, test_tx_notify);
 
 static void receive_frame(struct test_item *item) {
+#if IS_ENABLED(CONFIG_ZMK_STUDIO_TEST_UART)
+    zmk_studio_test_uart_receive(item->frame, item->frame_len);
+    return;
+#endif // IS_ENABLED(CONFIG_ZMK_STUDIO_TEST_UART)
+
     item->received += ring_buf_put(zmk_rpc_get_rx_buf(), &item->frame[item->received],
                                    item->frame_len - item->received);
     zmk_rpc_rx_notify();
@@ -233,9 +287,23 @@ static void test_item_cb(struct k_work *work) {
             .notification =
                 ZMK_RPC_NOTIFICATION(keymap, unsaved_changes_status_changed, item->args[0] != 0)});
         break;
+    case COMMAND_fail_encode:
+        zmk_rpc_test_fail_encode(item->args[0]);
+        break;
+#if IS_ENABLED(CONFIG_ZMK_STUDIO_TEST_UART)
+    case COMMAND_set_uart:
+        zmk_studio_test_uart_set_speed(item->args[0], item->args[1]);
+        break;
+    case COMMAND_set_uart_host:
+        zmk_studio_test_uart_set_host(item->args[0] != 0, item->args[1] != 0);
+        break;
+#endif // IS_ENABLED(CONFIG_ZMK_STUDIO_TEST_UART)
     case COMMAND_exit:
         LOG_INF("studio_test: boot %d exit", boot);
         exit(0);
+    default:
+        LOG_ERR("The command needs the test UART");
+        exit(1);
     }
 }
 

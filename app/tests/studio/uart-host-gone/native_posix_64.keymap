@@ -1,0 +1,64 @@
+#include "../behavior_keymap.dtsi"
+#include "../uart.dtsi"
+
+&kscan {
+    events = <
+        ZMK_MOCK_PRESS(0,0,1000)
+        ZMK_MOCK_RELEASE(0,0,10)
+    >;
+};
+
+&studio_test {
+    set_uart_host_50 {
+        at-ms = <50>;
+        command = "set-uart-host";
+        args = <0 1>;
+    };
+
+    /* request_id: 1 core { get_lock_state: true } */
+    request_100 {
+        at-ms = <100>;
+        frame = [ab 08 01 1a 02 10 01 ad];
+    };
+
+    set_uart_host_200 {
+        at-ms = <200>;
+        command = "set-uart-host";
+        args = <1 1>;
+    };
+
+    /* request_id: 2 core { get_lock_state: true } */
+    request_300 {
+        at-ms = <300>;
+        frame = [ab 08 02 1a 02 10 01 ad];
+    };
+
+    set_uart_host_400 {
+        at-ms = <400>;
+        command = "set-uart-host";
+        args = <0 0>;
+    };
+
+    /* request_id: 3 core { get_lock_state: true } */
+    request_500 {
+        at-ms = <500>;
+        frame = [ab 08 03 1a 02 10 01 ad];
+    };
+
+    set_uart_host_600 {
+        at-ms = <600>;
+        command = "set-uart-host";
+        args = <1 1>;
+    };
+
+    /* request_id: 4 core { get_lock_state: true } */
+    request_700 {
+        at-ms = <700>;
+        frame = [ab 08 04 1a 02 10 01 ad];
+    };
+
+    exit_2500 {
+        at-ms = <2500>;
+        command = "exit";
+    };
+};

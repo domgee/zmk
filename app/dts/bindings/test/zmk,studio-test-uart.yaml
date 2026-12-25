@@ -1,0 +1,9 @@
+# Copyright (c) 2026 The ZMK Contributors
+# SPDX-License-Identifier: MIT
+
+description: |
+  UART for the Studio host tests that behaves like Zephyr's CDC ACM driver and logs what it sends
+
+compatible: "zmk,studio-test-uart"
+
+include: uart-controller.yaml

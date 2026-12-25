@@ -146,7 +146,9 @@ static void send_from_buffer(void) {
     bool moved = false;
 
     while ((claim_len = ring_buf_get_claim(tx_buf, &buf, tx_buf->size)) > 0) {
-        uint32_t sent = MAX(uart_fifo_fill(uart_dev, buf, claim_len), 0);
+        // Keep the call out of MAX, which evaluates its arguments twice
+        int filled = uart_fifo_fill(uart_dev, buf, claim_len);
+        uint32_t sent = MAX(filled, 0);
         ring_buf_get_finish(tx_buf, sent);
         moved = moved || sent > 0;
 
@@ -236,7 +238,15 @@ SYS_INIT(uart_rpc_interface_init, POST_KERNEL, CONFIG_KERNEL_INIT_PRIORITY_DEFAU
 #if IS_ENABLED(CONFIG_ZMK_USB)
 
 static int uart_rpc_listener(const zmk_event_t *eh) {
-    zmk_rpc_client_connected(ZMK_TRANSPORT_USB);
+    static enum zmk_usb_conn_state last_state = ZMK_USB_CONN_NONE;
+    enum zmk_usb_conn_state state = as_zmk_usb_conn_state_changed(eh)->conn_state;
+
+    // Suspend and resume raise this event with the same state and the same client
+    if (state != last_state) {
+        last_state = state;
+        zmk_rpc_client_connected(ZMK_TRANSPORT_USB);
+    }
+
     return ZMK_EV_EVENT_BUBBLE;
 }
 

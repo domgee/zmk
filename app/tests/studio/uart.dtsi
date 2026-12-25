@@ -1,0 +1,17 @@
+/*
+ * Copyright (c) 2026 The ZMK Contributors
+ *
+ * SPDX-License-Identifier: MIT
+ */
+
+/* Runs the real UART transport of Studio on a test UART, in place of the USB test transport */
+
+/ {
+    chosen {
+        zmk,studio-rpc-uart = &studio_test_uart;
+    };
+
+    studio_test_uart: studio_test_uart {
+        compatible = "zmk,studio-test-uart";
+    };
+};

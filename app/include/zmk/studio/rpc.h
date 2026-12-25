@@ -205,10 +205,15 @@ typedef int (*zmk_rpc_rx_start_stop_func)(void);
  * out of the buffer before it returns, all of them when the message is done. It may block, but only
  * for a bounded time.
  *
+ * A message can also end without a last call, when the client changed or the message is broken. The
+ * user data function of the transport runs at the start of every message.
+ *
  * @param added Number of bytes added since the last call for this message.
  *
  * @retval 0 if the buffer has room again, or is empty when the message is done.
- * @retval -ENOTCONN if no client is connected.
+ * @retval -EBUSY if the send before was not released yet. A notification is sent again after the
+ *         release.
+ * @retval -ENOTCONN if the client is gone.
  * @retval <0 on any other failure. The rest of the message is dropped and the next message to this
  *         transport starts with an extra start byte.
  */
@@ -234,8 +239,13 @@ struct ring_buf *zmk_rpc_get_rx_buf(void);
 void zmk_rpc_rx_notify(void);
 
 /**
- * @brief Tell that a new client reads from this transport, which saw nothing of the messages
- * before.
+ * @brief Let the RPC thread look for work.
+ */
+void zmk_rpc_wake(void);
+
+/**
+ * @brief Tell that another client reads from this transport, or none. The rest of a message to the
+ *        old client is dropped.
  */
 void zmk_rpc_client_connected(enum zmk_transport transport);
 
@@ -244,6 +254,11 @@ void zmk_rpc_client_connected(enum zmk_transport transport);
  * @brief Switch the transport as after an endpoint change. The host has no real endpoints.
  */
 void zmk_rpc_test_force_transport(enum zmk_transport transport);
+
+/**
+ * @brief Let one message fail to encode after this many bytes.
+ */
+void zmk_rpc_test_fail_encode(size_t limit);
 #endif // IS_ENABLED(CONFIG_ZMK_STUDIO_TRANSPORT_TEST)
 
 #define ZMK_RPC_TRANSPORT(name, _transport, _rx_start, _rx_stop, _tx_user_data, _tx_notify)        \

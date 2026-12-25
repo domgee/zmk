@@ -4,6 +4,7 @@
  * SPDX-License-Identifier: MIT
  */
 
+#include <zmk/studio/rpc.h>
 #include <zmk/studio/tx_op.h>
 
 int zmk_rpc_tx_op_start(struct zmk_rpc_tx_op *op) {
@@ -21,7 +22,12 @@ void zmk_rpc_tx_op_complete(struct zmk_rpc_tx_op *op, int err) {
     k_sem_give(&op->done);
 }
 
-void zmk_rpc_tx_op_release(struct zmk_rpc_tx_op *op) { atomic_clear(&op->busy); }
+void zmk_rpc_tx_op_release(struct zmk_rpc_tx_op *op) {
+    atomic_clear(&op->busy);
+
+    // A notification may wait for this
+    zmk_rpc_wake();
+}
 
 int zmk_rpc_tx_op_wait(struct zmk_rpc_tx_op *op, k_timeout_t timeout) {
     if (k_sem_take(&op->done, timeout) < 0) {
