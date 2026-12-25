@@ -75,7 +75,19 @@ RING_BUF_DECLARE(rpc_rx_buf, CONFIG_ZMK_STUDIO_RPC_RX_BUF_SIZE);
 
 static K_SEM_DEFINE(rpc_rx_sem, 0, 1);
 
+#ifndef zmk_studio_Request_size
+#error "The size of the largest request is unknown. Give every request field a maximum size."
+#endif
+
+// Every byte of a request may need an escape byte
+BUILD_ASSERT(2 * zmk_studio_Request_size + 2 <= CONFIG_ZMK_STUDIO_RPC_RX_BUF_SIZE,
+             "CONFIG_ZMK_STUDIO_RPC_RX_BUF_SIZE is too small for the largest request");
+
 static enum studio_framing_state rpc_framing_state;
+
+static uint8_t req_buf[zmk_studio_Request_size];
+static size_t req_len;
+static bool req_too_long;
 
 static K_MUTEX_DEFINE(rpc_transport_mutex);
 static struct zmk_rpc_transport *selected_transport;
@@ -84,37 +96,59 @@ struct ring_buf *zmk_rpc_get_rx_buf(void) { return &rpc_rx_buf; }
 
 void zmk_rpc_rx_notify(void) { k_sem_give(&rpc_rx_sem); }
 
-static bool rpc_read_cb(pb_istream_t *stream, uint8_t *buf, size_t count) {
-    uint32_t write_offset = 0;
-
-    do {
-        uint8_t *buffer;
-        uint32_t len = ring_buf_get_claim(&rpc_rx_buf, &buffer, count - write_offset);
-
-        if (len > 0) {
-            for (int i = 0; i < len; i++) {
-                if (studio_framing_process_byte(&rpc_framing_state, buffer[i])) {
-                    buf[write_offset++] = buffer[i];
-                }
-            }
+/**
+ * @retval true if the byte ended a frame.
+ */
+static bool process_rx_byte(uint8_t b) {
+    if (studio_framing_process_byte(&rpc_framing_state, b)) {
+        if (req_len < sizeof(req_buf)) {
+            req_buf[req_len++] = b;
         } else {
-            k_sem_take(&rpc_rx_sem, K_FOREVER);
+            req_too_long = true;
         }
 
-        ring_buf_get_finish(&rpc_rx_buf, len);
-    } while (write_offset < count && rpc_framing_state != FRAMING_STATE_EOF);
-
-    if (rpc_framing_state == FRAMING_STATE_EOF) {
-        stream->bytes_left = 0;
         return false;
-    } else {
-        return true;
     }
+
+    if (rpc_framing_state == FRAMING_STATE_AWAITING_DATA) {
+        // Start over, also when a start byte cuts off an unfinished frame
+        req_len = 0;
+        req_too_long = false;
+    }
+
+    if (rpc_framing_state != FRAMING_STATE_EOF) {
+        return false;
+    }
+
+    rpc_framing_state = FRAMING_STATE_IDLE;
+
+    return true;
 }
 
-static pb_istream_t pb_istream_for_rx_ring_buf() {
-    pb_istream_t stream = {&rpc_read_cb, NULL, SIZE_MAX};
-    return stream;
+/**
+ * @brief Take bytes out of the RX buffer up to the end of a frame.
+ * @retval true if a complete frame was received.
+ */
+static bool receive_frame(void) {
+    uint8_t *buffer;
+    uint32_t len;
+
+    while ((len = ring_buf_get_claim(&rpc_rx_buf, &buffer, CONFIG_ZMK_STUDIO_RPC_RX_BUF_SIZE)) >
+           0) {
+        uint32_t used = 0;
+        bool complete = false;
+        while (used < len && !complete) {
+            complete = process_rx_byte(buffer[used++]);
+        }
+
+        ring_buf_get_finish(&rpc_rx_buf, used);
+
+        if (complete) {
+            return true;
+        }
+    }
+
+    return false;
 }
 
 RING_BUF_DECLARE(rpc_tx_buf, CONFIG_ZMK_STUDIO_RPC_TX_BUF_SIZE);
@@ -214,19 +248,27 @@ exit:
     return 0;
 }
 
+static zmk_studio_Response answer_frame(void) {
+    zmk_studio_Request req = zmk_studio_Request_init_zero;
+    pb_istream_t stream = pb_istream_from_buffer(req_buf, req_len);
+
+    if (req_too_long || !pb_decode(&stream, &zmk_studio_Request_msg, &req)) {
+        LOG_WRN("Failed to decode a request of %d bytes", req_len);
+        return ZMK_RPC_SIMPLE_ERR(MSG_DECODE_FAILED);
+    }
+
+    return handle_request(&req);
+}
+
 static void rpc_main(void) {
     for (;;) {
-        pb_istream_t stream = pb_istream_for_rx_ring_buf();
-        zmk_studio_Request req = zmk_studio_Request_init_zero;
+        k_sem_take(&rpc_rx_sem, K_FOREVER);
+
+        while (receive_frame()) {
 #if IS_ENABLED(CONFIG_THREAD_ANALYZER)
-        thread_analyzer_print();
+            thread_analyzer_print();
 #endif // IS_ENABLED(CONFIG_THREAD_ANALYZER)
-        bool status = pb_decode(&stream, &zmk_studio_Request_msg, &req);
-
-        rpc_framing_state = FRAMING_STATE_IDLE;
-
-        if (status) {
-            zmk_studio_Response resp = handle_request(&req);
+            zmk_studio_Response resp = answer_frame();
 
             int err = send_response(&resp);
 #if IS_ENABLED(CONFIG_THREAD_ANALYZER)
@@ -235,8 +277,6 @@ static void rpc_main(void) {
             if (err < 0) {
                 LOG_ERR("Failed to send the RPC response %d", err);
             }
-        } else {
-            LOG_DBG("Decode failed");
         }
     }
 }

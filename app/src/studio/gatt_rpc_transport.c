@@ -66,19 +66,13 @@ static ssize_t write_rpc_req(struct bt_conn *conn, const struct bt_gatt_attr *at
         return len;
     }
 
-    uint32_t copied = 0;
     struct ring_buf *rpc_buf = zmk_rpc_get_rx_buf();
-    while (copied < len) {
-        uint8_t *buffer;
-        uint32_t claim_len = ring_buf_put_claim(rpc_buf, &buffer, len - copied);
-
-        if (claim_len > 0) {
-            memcpy(buffer, ((uint8_t *)buf) + copied, claim_len);
-            copied += claim_len;
-        }
-
-        ring_buf_put_finish(rpc_buf, claim_len);
+    if (ring_buf_space_get(rpc_buf) < len) {
+        LOG_WRN("Refusing %d bytes, no room in the RX buffer", len);
+        return BT_GATT_ERR(BT_ATT_ERR_INSUFFICIENT_RESOURCES);
     }
+
+    ring_buf_put(rpc_buf, buf, len);
 
     zmk_rpc_rx_notify();
 
