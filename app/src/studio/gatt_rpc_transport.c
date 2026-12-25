@@ -130,7 +130,7 @@ static int send_chunk(struct bt_conn *conn, struct ring_buf *tx_buf, size_t len)
     }
 
     params.data = chunk;
-    params.len = ring_buf_get(tx_buf, chunk, len);
+    params.len = ring_buf_peek(tx_buf, chunk, len);
 
     err = bt_gatt_indicate(conn, &params);
     if (err < 0) {
@@ -138,6 +138,9 @@ static int send_chunk(struct bt_conn *conn, struct ring_buf *tx_buf, size_t len)
         zmk_rpc_tx_op_release(&tx_op);
         return err == -EBUSY ? -EIO : err;
     }
+
+    // Take the bytes only now, so a refused send does not count as a part of the message
+    ring_buf_get(tx_buf, NULL, params.len);
 
     // Keep the operation busy after a timeout, since the confirmation can still arrive
     return zmk_rpc_tx_op_wait(&tx_op, K_MSEC(CONFIG_ZMK_STUDIO_TRANSPORT_TX_TIMEOUT_MS));
