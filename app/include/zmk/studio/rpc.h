@@ -242,6 +242,14 @@ zmk_studio_Response zmk_rpc_subsystem_delegate_to_subs(const struct zmk_rpc_subs
                                                        const zmk_studio_Request *req,
                                                        uint8_t which_req);
 
+typedef void (*zmk_rpc_after_response_func)(bool sent);
+
+/**
+ * @brief Run a function once on the RPC thread, after the response of the running request was sent
+ *        or failed and the store lock is released. Call it from a request handler.
+ */
+void zmk_rpc_after_response(zmk_rpc_after_response_func func);
+
 struct ring_buf *zmk_rpc_get_tx_buf(void);
 struct ring_buf *zmk_rpc_get_rx_buf(void);
 void zmk_rpc_rx_notify(void);

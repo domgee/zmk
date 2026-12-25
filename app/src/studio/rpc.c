@@ -468,6 +468,11 @@ static __attribute__((noinline)) bool send_next_notification(void) {
     return true;
 }
 
+// Only used on the RPC thread
+static zmk_rpc_after_response_func after_response;
+
+void zmk_rpc_after_response(zmk_rpc_after_response_func func) { after_response = func; }
+
 static __attribute__((noinline)) void answer_request(void) {
 #if IS_ENABLED(CONFIG_THREAD_ANALYZER)
     thread_analyzer_print();
@@ -483,6 +488,12 @@ static __attribute__((noinline)) void answer_request(void) {
 #endif // IS_ENABLED(CONFIG_THREAD_ANALYZER)
     if (err < 0) {
         LOG_ERR("Failed to send the RPC response %d", err);
+    }
+
+    zmk_rpc_after_response_func func = after_response;
+    after_response = NULL;
+    if (func) {
+        func(err >= 0);
     }
 }
 
