@@ -8,6 +8,7 @@
 #include <zephyr/sys/util.h>
 #include <zephyr/settings/settings.h>
 #include <zephyr/logging/log.h>
+#include <zephyr/sys/byteorder.h>
 LOG_MODULE_DECLARE(zmk, CONFIG_ZMK_LOG_LEVEL);
 
 #include <zmk/stdlib.h>
@@ -16,6 +17,7 @@ LOG_MODULE_DECLARE(zmk, CONFIG_ZMK_LOG_LEVEL);
 #include <zmk/physical_layouts.h>
 #include <zmk/matrix.h>
 #include <zmk/sensors.h>
+#include <zmk/settings_store.h>
 #include <zmk/virtual_key_position.h>
 
 #include <zmk/event_manager.h>
@@ -94,7 +96,22 @@ KEYMAP_VAR(zmk_stock_keymap, const, 0)
 static char zmk_keymap_layer_names[ZMK_KEYMAP_LAYERS_LEN][CONFIG_ZMK_KEYMAP_LAYER_NAME_MAX_LEN] = {
     DT_INST_FOREACH_CHILD_SEP(0, LAYER_NAME, (, ))};
 
+#if IS_ENABLED(CONFIG_ZMK_SETTINGS_STORE)
+
+static const char *const zmk_stock_layer_names[ZMK_KEYMAP_LAYERS_LEN] = {
+    DT_INST_FOREACH_CHILD_SEP(0, LAYER_NAME, (, ))};
+
+// The store saves a layer as a whole, with its name
+static uint32_t changed_layers = 0;
+
+// Layers that were removed since the last load, so an undo can still bring them back
+static uint32_t removed_layers = 0;
+
+#else
+
 static uint32_t changed_layer_names = 0;
+
+#endif // IS_ENABLED(CONFIG_ZMK_SETTINGS_STORE)
 
 #else
 
@@ -262,9 +279,38 @@ zmk_keymap_get_layer_binding_at_idx(zmk_keymap_layer_id_t layer_id, uint8_t bind
 
 #if IS_ENABLED(CONFIG_ZMK_KEYMAP_SETTINGS_STORAGE)
 
+#if IS_ENABLED(CONFIG_ZMK_SETTINGS_STORE)
+
+static void mark_binding_changed(zmk_keymap_layer_id_t layer_id, uint32_t binding_idx) {
+    WRITE_BIT(changed_layers, layer_id, 1);
+}
+
+static void mark_name_changed(zmk_keymap_layer_id_t layer_id) {
+    WRITE_BIT(changed_layers, layer_id, 1);
+}
+
+#else
+
 #define PENDING_ARRAY_SIZE DIV_ROUND_UP(ZMK_KEYMAP_LEN, 8)
 
 static uint8_t zmk_keymap_layer_pending_changes[ZMK_KEYMAP_LAYERS_LEN][PENDING_ARRAY_SIZE];
+
+static void mark_binding_changed(zmk_keymap_layer_id_t layer_id, uint32_t binding_idx) {
+    WRITE_BIT(zmk_keymap_layer_pending_changes[layer_id][binding_idx / 8], binding_idx % 8, 1);
+}
+
+static void mark_name_changed(zmk_keymap_layer_id_t layer_id) {
+    WRITE_BIT(changed_layer_names, layer_id, 1);
+}
+
+#endif // IS_ENABLED(CONFIG_ZMK_SETTINGS_STORE)
+
+// The names and ids are set only where a binding came from, so do not compare the raw memory
+static bool is_same_binding(const struct zmk_behavior_binding *a,
+                            const struct zmk_behavior_binding *b) {
+    return a->behavior_dev && b->behavior_dev && strcmp(a->behavior_dev, b->behavior_dev) == 0 &&
+           a->param1 == b->param1 && a->param2 == b->param2;
+}
 
 int zmk_keymap_set_layer_binding_at_idx(zmk_keymap_layer_id_t layer_id, uint8_t binding_idx,
                                         struct zmk_behavior_binding binding) {
@@ -293,17 +339,14 @@ int zmk_keymap_set_layer_binding_at_idx(zmk_keymap_layer_id_t layer_id, uint8_t 
         return -EINVAL;
     }
 
-    if (memcmp(&zmk_keymap[layer_id][storage_binding_idx], &binding, sizeof(binding)) == 0) {
+    if (is_same_binding(&zmk_keymap[layer_id][storage_binding_idx], &binding)) {
         LOG_DBG("Not setting, no change to layer %d at index %d (%d)", layer_id, binding_idx,
                 storage_binding_idx);
         return 0;
     }
 
-    uint8_t *pending = zmk_keymap_layer_pending_changes[layer_id];
+    mark_binding_changed(layer_id, storage_binding_idx);
 
-    WRITE_BIT(pending[storage_binding_idx / 8], storage_binding_idx % 8, 1);
-
-    // TODO: Need a mutex to protect access to the keymap data?
     memcpy(&zmk_keymap[layer_id][storage_binding_idx], &binding, sizeof(binding));
 
     return 0;
@@ -358,27 +401,65 @@ int zmk_keymap_move_layer(zmk_keymap_layer_index_t start_idx, zmk_keymap_layer_i
     return 0;
 }
 
-int zmk_keymap_add_layer(void) {
-    uint32_t seen_layer_ids = 0;
-    LOG_HEXDUMP_DBG(keymap_layer_orders, ZMK_KEYMAP_LAYERS_LEN, "Order");
+/**
+ * @brief Get the id for a new layer.
+ *
+ * @retval ZMK_KEYMAP_LAYER_ID_INVAL if every id is in use.
+ */
+static zmk_keymap_layer_id_t find_unused_layer_id(void) {
+    zmk_keymap_layer_id_t unused_id = ZMK_KEYMAP_LAYER_ID_INVAL;
 
-    for (int index = 0; index < ZMK_KEYMAP_LAYERS_LEN; index++) {
-        zmk_keymap_layer_id_t id = LAYER_INDEX_TO_ID(index);
-
-        if (id != ZMK_KEYMAP_LAYER_ID_INVAL) {
-            WRITE_BIT(seen_layer_ids, id, 1);
+    for (int id = 0; id < ZMK_KEYMAP_LAYERS_LEN; id++) {
+        if (LAYER_ID_TO_INDEX(id) != ZMK_KEYMAP_LAYER_ID_INVAL) {
             continue;
         }
 
-        for (int candidate_id = 0; candidate_id < ZMK_KEYMAP_LAYERS_LEN; candidate_id++) {
-            if (!(seen_layer_ids & BIT(candidate_id))) {
-                keymap_layer_orders[index] = candidate_id;
-                return index;
-            }
+#if IS_ENABLED(CONFIG_ZMK_SETTINGS_STORE)
+        // Take the id of a removed layer last, since that ends its undo
+        if (removed_layers & BIT(id)) {
+            unused_id = MIN(unused_id, id);
+            continue;
         }
+#endif // IS_ENABLED(CONFIG_ZMK_SETTINGS_STORE)
+
+        return id;
     }
 
-    return -ENOSPC;
+    return unused_id;
+}
+
+#if IS_ENABLED(CONFIG_ZMK_SETTINGS_STORE)
+
+static void load_stock_layer(uint16_t layer_id) {
+    memcpy(zmk_keymap[layer_id], zmk_stock_keymap[layer_id], sizeof(zmk_keymap[layer_id]));
+
+    // This strlcpy does not end a string that is shorter than the buffer
+    memset(zmk_keymap_layer_names[layer_id], 0, CONFIG_ZMK_KEYMAP_LAYER_NAME_MAX_LEN);
+    strlcpy(zmk_keymap_layer_names[layer_id], zmk_stock_layer_names[layer_id],
+            CONFIG_ZMK_KEYMAP_LAYER_NAME_MAX_LEN);
+}
+
+#endif // IS_ENABLED(CONFIG_ZMK_SETTINGS_STORE)
+
+int zmk_keymap_add_layer(void) {
+    LOG_HEXDUMP_DBG(keymap_layer_orders, ZMK_KEYMAP_LAYERS_LEN, "Order");
+
+    zmk_keymap_layer_index_t index = LAYER_ID_TO_INDEX(ZMK_KEYMAP_LAYER_ID_INVAL);
+    zmk_keymap_layer_id_t id = find_unused_layer_id();
+    if (index == ZMK_KEYMAP_LAYER_ID_INVAL || id == ZMK_KEYMAP_LAYER_ID_INVAL) {
+        return -ENOSPC;
+    }
+
+    keymap_layer_orders[index] = id;
+
+#if IS_ENABLED(CONFIG_ZMK_SETTINGS_STORE)
+    // Start as the keymap file has it, as after a restart
+    load_stock_layer(id);
+    WRITE_BIT(removed_layers, id, 0);
+    WRITE_BIT(changed_layers, id, 1);
+#endif // IS_ENABLED(CONFIG_ZMK_SETTINGS_STORE)
+
+    return index;
 }
 
 int zmk_keymap_remove_layer(zmk_keymap_layer_index_t index) {
@@ -396,6 +477,10 @@ int zmk_keymap_remove_layer(zmk_keymap_layer_index_t index) {
 
     // The next layer that gets this id starts off
     zmk_keymap_layer_deactivate(id);
+
+#if IS_ENABLED(CONFIG_ZMK_SETTINGS_STORE)
+    WRITE_BIT(removed_layers, id, 1);
+#endif // IS_ENABLED(CONFIG_ZMK_SETTINGS_STORE)
 
     LOG_DBG("Removing layer index %d which is ID %d", index, keymap_layer_orders[index]);
     LOG_HEXDUMP_DBG(keymap_layer_orders, ZMK_KEYMAP_LAYERS_LEN, "Order");
@@ -431,6 +516,12 @@ int zmk_keymap_restore_layer(zmk_keymap_layer_id_t id, zmk_keymap_layer_index_t 
 
     keymap_layer_orders[at_index] = id;
 
+#if IS_ENABLED(CONFIG_ZMK_SETTINGS_STORE)
+    // A save in between dropped its record
+    WRITE_BIT(removed_layers, id, 0);
+    WRITE_BIT(changed_layers, id, 1);
+#endif // IS_ENABLED(CONFIG_ZMK_SETTINGS_STORE)
+
     return 0;
 }
 
@@ -448,7 +539,7 @@ int zmk_keymap_set_layer_name(zmk_keymap_layer_id_t id, const char *name, size_t
         zmk_keymap_layer_names[id][size] = 0;
     }
 
-    WRITE_BIT(changed_layer_names, id, 1);
+    mark_name_changed(id);
 
     return 0;
 }
@@ -475,9 +566,222 @@ int zmk_keymap_set_layer_name(zmk_keymap_layer_id_t id, const char *name, size_t
 
 #if IS_ENABLED(CONFIG_ZMK_KEYMAP_SETTINGS_STORAGE)
 
-#define PENDING_ARRAY_SIZE DIV_ROUND_UP(ZMK_KEYMAP_LEN, 8)
+#if IS_ENABLED(CONFIG_ZMK_KEYMAP_LAYER_REORDERING)
 
-static uint8_t zmk_keymap_layer_pending_changes[ZMK_KEYMAP_LAYERS_LEN][PENDING_ARRAY_SIZE];
+#define KEYMAP_LAYER_ORDER_INIT(n)                                                                 \
+    keymap_layer_orders[i] = i;                                                                    \
+    settings_layer_orders[i] = i;                                                                  \
+    i++;
+
+static void load_stock_keymap_layer_ordering() {
+    int i = 0;
+    DT_INST_FOREACH_CHILD_STATUS_OKAY(0, KEYMAP_LAYER_ORDER_INIT)
+    while (i < ZMK_KEYMAP_LAYERS_LEN) {
+        keymap_layer_orders[i] = ZMK_KEYMAP_LAYER_ID_INVAL;
+        settings_layer_orders[i] = ZMK_KEYMAP_LAYER_ID_INVAL;
+        i++;
+    }
+}
+#endif
+
+static void reload_from_stock_keymap(void) {
+    for (int l = 0; l < ZMK_KEYMAP_LAYERS_LEN; l++) {
+        for (int k = 0; k < ZMK_KEYMAP_LEN; k++) {
+            zmk_keymap[l][k] = zmk_stock_keymap[l][k];
+        }
+    }
+}
+
+#if IS_ENABLED(CONFIG_ZMK_SETTINGS_STORE)
+
+#define STORED_LAYER_VERSION 1
+#define STORED_LAYER_NAME_LEN 2
+#define STORED_LAYER_BINDING_SIZE 3
+#define STORED_LAYER_KEY_COUNT 4
+#define STORED_LAYER_NAME 8
+
+#define STORED_BINDING_SIZE 10
+
+#define STORED_LAYER_MAX_SIZE                                                                      \
+    (STORED_LAYER_NAME + CONFIG_ZMK_KEYMAP_LAYER_NAME_MAX_LEN - 1 +                                \
+     STORED_BINDING_SIZE * ZMK_KEYMAP_LEN + ZMK_SETTINGS_RECORD_CRC_SIZE)
+
+#define COUNT_STOCK_LAYER(n) +1
+#define STOCK_LAYER_COUNT (0 DT_INST_FOREACH_CHILD_STATUS_OKAY(0, COUNT_STOCK_LAYER))
+
+static bool is_layer_changed(uint16_t layer_id) { return (changed_layers & BIT(layer_id)) != 0; }
+
+static bool is_layer_in_order(uint16_t layer_id) {
+    return LAYER_ID_TO_INDEX(layer_id) != ZMK_KEYMAP_LAYER_ID_INVAL;
+}
+
+static size_t encode_layer(uint16_t layer_id, uint8_t *buf) {
+    size_t name_len = strlen(zmk_keymap_layer_names[layer_id]);
+
+    memset(buf, 0, STORED_LAYER_NAME);
+    buf[0] = STORED_LAYER_VERSION;
+    buf[STORED_LAYER_NAME_LEN] = name_len;
+    buf[STORED_LAYER_BINDING_SIZE] = STORED_BINDING_SIZE;
+    sys_put_le16(ZMK_KEYMAP_LEN, &buf[STORED_LAYER_KEY_COUNT]);
+    memcpy(&buf[STORED_LAYER_NAME], zmk_keymap_layer_names[layer_id], name_len);
+
+    uint8_t *out = &buf[STORED_LAYER_NAME + name_len];
+    for (int k = 0; k < ZMK_KEYMAP_LEN; k++) {
+        const struct zmk_behavior_binding *binding = &zmk_keymap[layer_id][k];
+        // Keep the id of a behavior that this firmware lacks
+        uint16_t id = binding->behavior_dev ? zmk_behavior_get_local_id(binding->behavior_dev)
+                                            : binding->local_id;
+
+        sys_put_le16(id, out);
+        sys_put_le32(binding->param1, &out[2]);
+        sys_put_le32(binding->param2, &out[6]);
+        out += STORED_BINDING_SIZE;
+    }
+
+    return out - buf;
+}
+
+static bool verify_layer(uint16_t layer_id, const uint8_t *buf, size_t len) {
+    if (len < STORED_LAYER_NAME) {
+        return false;
+    }
+
+    size_t name_len = buf[STORED_LAYER_NAME_LEN];
+    size_t key_count = sys_get_le16(&buf[STORED_LAYER_KEY_COUNT]);
+
+    return name_len < CONFIG_ZMK_KEYMAP_LAYER_NAME_MAX_LEN &&
+           buf[STORED_LAYER_BINDING_SIZE] == STORED_BINDING_SIZE &&
+           len >= STORED_LAYER_NAME + name_len + key_count * STORED_BINDING_SIZE;
+}
+
+// Remember the last behaviors, since a keymap uses few of them and each lookup walks the full list
+static const char *find_behavior_name(zmk_behavior_local_id_t id) {
+    static struct {
+        zmk_behavior_local_id_t id;
+        const char *name;
+    } cache[16];
+
+    int slot = id % ARRAY_SIZE(cache);
+    if (!cache[slot].name || cache[slot].id != id) {
+        cache[slot].id = id;
+        cache[slot].name = zmk_behavior_find_behavior_name_from_local_id(id);
+    }
+
+    return cache[slot].name;
+}
+
+static void load_layer(uint16_t layer_id, const uint8_t *buf, size_t len) {
+    size_t name_len = buf[STORED_LAYER_NAME_LEN];
+    size_t key_count = MIN(sys_get_le16(&buf[STORED_LAYER_KEY_COUNT]), ZMK_KEYMAP_LEN);
+
+    // Take the keys that the record lacks from the keymap file
+    load_stock_layer(layer_id);
+
+    memcpy(zmk_keymap_layer_names[layer_id], &buf[STORED_LAYER_NAME], name_len);
+    zmk_keymap_layer_names[layer_id][name_len] = 0;
+
+    const uint8_t *in = &buf[STORED_LAYER_NAME + name_len];
+    for (int k = 0; k < key_count; k++) {
+        uint16_t id = sys_get_le16(in);
+
+        zmk_keymap[layer_id][k] = (struct zmk_behavior_binding){
+            .local_id = id,
+            .behavior_dev = find_behavior_name(id),
+            .param1 = sys_get_le32(&in[2]),
+            .param2 = sys_get_le32(&in[6]),
+        };
+        in += STORED_BINDING_SIZE;
+    }
+}
+
+static void mark_layers_clean(void) { changed_layers = 0; }
+
+static void finish_layers_load(void) {
+    removed_layers = 0;
+
+    // No key would turn off a layer that is not in the order anymore
+    for (int id = 0; id < ZMK_KEYMAP_LAYERS_LEN; id++) {
+        if (zmk_keymap_layer_active(id) && !is_layer_in_order(id)) {
+            zmk_keymap_layer_deactivate(id);
+        }
+    }
+}
+
+ZMK_SETTINGS_FEATURE(keymap_feature, ZMK_SETTINGS_FEATURE_KEYMAP, STORED_LAYER_VERSION,
+                     ZMK_KEYMAP_LAYERS_LEN, STORED_LAYER_MAX_SIZE, .slot_dirty = is_layer_changed,
+                     .slot_in_use = is_layer_in_order, .encode = encode_layer,
+                     .verify = verify_layer, .load = load_layer, .apply_default = load_stock_layer,
+                     .mark_clean = mark_layers_clean, .after_apply = finish_layers_load);
+
+bool zmk_keymap_is_stored_order_valid(const uint8_t *order) {
+    uint32_t seen = 0;
+    bool ended = false;
+
+    // An id above the layers of this build is valid, since other firmware may have more layers
+    for (int i = 0; i < ZMK_KEYMAP_STORED_ORDER_LEN; i++) {
+        if (order[i] == ZMK_KEYMAP_LAYER_ID_INVAL) {
+            ended = true;
+            continue;
+        }
+
+        if (ended || order[i] >= ZMK_KEYMAP_STORED_ORDER_LEN || (seen & BIT(order[i]))) {
+            return false;
+        }
+
+        seen |= BIT(order[i]);
+    }
+
+    return (seen & BIT(_zmk_keymap_layer_default)) != 0;
+}
+
+void zmk_keymap_load_stored_order(const uint8_t *order) {
+    if (!order) {
+        load_stock_keymap_layer_ordering();
+        return;
+    }
+
+    int count = 0;
+    for (int i = 0; i < ZMK_KEYMAP_STORED_ORDER_LEN; i++) {
+        if (order[i] < ZMK_KEYMAP_LAYERS_LEN) {
+            keymap_layer_orders[count++] = order[i];
+        }
+    }
+
+    memset(&keymap_layer_orders[count], ZMK_KEYMAP_LAYER_ID_INVAL, ZMK_KEYMAP_LAYERS_LEN - count);
+    zmk_keymap_mark_order_stored();
+}
+
+bool zmk_keymap_get_stored_order(uint8_t *order) {
+    memset(order, ZMK_KEYMAP_LAYER_ID_INVAL, ZMK_KEYMAP_STORED_ORDER_LEN);
+    memcpy(order, keymap_layer_orders, sizeof(keymap_layer_orders));
+
+    for (int i = 0; i < ZMK_KEYMAP_LAYERS_LEN; i++) {
+        uint8_t stock_id = i < STOCK_LAYER_COUNT ? i : ZMK_KEYMAP_LAYER_ID_INVAL;
+        if (keymap_layer_orders[i] != stock_id) {
+            return true;
+        }
+    }
+
+    return false;
+}
+
+bool zmk_keymap_stored_order_changed(void) {
+    return memcmp(settings_layer_orders, keymap_layer_orders, sizeof(keymap_layer_orders)) != 0;
+}
+
+void zmk_keymap_mark_order_stored(void) {
+    memcpy(settings_layer_orders, keymap_layer_orders, sizeof(keymap_layer_orders));
+}
+
+int zmk_keymap_check_unsaved_changes(void) { return zmk_settings_store_unsaved() ? 1 : 0; }
+
+int zmk_keymap_save_changes(void) { return zmk_settings_store_save(); }
+
+int zmk_keymap_discard_changes(void) { return zmk_settings_store_discard(); }
+
+int zmk_keymap_reset_settings(void) { return zmk_settings_store_reset(); }
+
+#else
 
 struct zmk_behavior_binding_setting {
     zmk_behavior_local_id_t behavior_local_id;
@@ -501,7 +805,7 @@ int zmk_keymap_check_unsaved_changes(void) {
 #endif // IS_ENABLED(CONFIG_ZMK_KEYMAP_LAYER_REORDERING)
     }
 
-    return 0;
+    return changed_layer_names != 0 ? 1 : 0;
 }
 
 #define LAYER_ORDER_SETTINGS_KEY "keymap/layer_order"
@@ -599,31 +903,6 @@ int zmk_keymap_save_changes(void) {
     return save_layer_names();
 }
 
-#if IS_ENABLED(CONFIG_ZMK_KEYMAP_LAYER_REORDERING)
-
-#define KEYMAP_LAYER_ORDER_INIT(n)                                                                 \
-    keymap_layer_orders[i] = i;                                                                    \
-    settings_layer_orders[i] = i;                                                                  \
-    i++;
-
-static void load_stock_keymap_layer_ordering() {
-    int i = 0;
-    DT_INST_FOREACH_CHILD_STATUS_OKAY(0, KEYMAP_LAYER_ORDER_INIT)
-    while (i < ZMK_KEYMAP_LAYERS_LEN) {
-        keymap_layer_orders[i] = ZMK_KEYMAP_LAYER_ID_INVAL;
-        i++;
-    }
-}
-#endif
-
-static void reload_from_stock_keymap(void) {
-    for (int l = 0; l < ZMK_KEYMAP_LAYERS_LEN; l++) {
-        for (int k = 0; k < ZMK_KEYMAP_LEN; k++) {
-            zmk_keymap[l][k] = zmk_stock_keymap[l][k];
-        }
-    }
-}
-
 int zmk_keymap_discard_changes(void) {
     load_stock_keymap_layer_ordering();
     reload_from_stock_keymap();
@@ -701,6 +980,8 @@ int zmk_keymap_reset_settings(void) {
 
     return 0;
 }
+
+#endif // IS_ENABLED(CONFIG_ZMK_SETTINGS_STORE)
 
 #else
 
@@ -895,7 +1176,7 @@ ZMK_SUBSCRIPTION(keymap, zmk_position_state_changed);
 ZMK_SUBSCRIPTION(keymap, zmk_sensor_event);
 #endif /* ZMK_KEYMAP_HAS_SENSORS */
 
-#if IS_ENABLED(CONFIG_ZMK_KEYMAP_SETTINGS_STORAGE)
+#if IS_ENABLED(CONFIG_ZMK_KEYMAP_SETTINGS_STORAGE) && !IS_ENABLED(CONFIG_ZMK_SETTINGS_STORE)
 
 static int keymap_handle_set(const char *name, size_t len, settings_read_cb read_cb, void *cb_arg) {
     const char *next;
@@ -1023,7 +1304,7 @@ static int keymap_handle_commit(void) {
 SETTINGS_STATIC_HANDLER_DEFINE(keymap, "keymap", NULL, keymap_handle_set, keymap_handle_commit,
                                NULL);
 
-#endif // IS_ENABLED(CONFIG_ZMK_KEYMAP_SETTINGS_STORAGE)
+#endif // IS_ENABLED(CONFIG_ZMK_KEYMAP_SETTINGS_STORAGE) && !IS_ENABLED(CONFIG_ZMK_SETTINGS_STORE)
 
 int keymap_init(void) {
 #if IS_ENABLED(CONFIG_ZMK_KEYMAP_LAYER_REORDERING)

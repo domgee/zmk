@@ -1,0 +1,33 @@
+#include "../behavior_keymap.dtsi"
+
+&kscan {
+    events = <
+        ZMK_MOCK_PRESS(0,0,50)
+        ZMK_MOCK_RELEASE(0,0,10)
+    >;
+};
+
+&studio_test {
+    cut_matrix_200 {
+        at-ms = <200>;
+        command = "cut-matrix";
+        args = <1 0>;
+    };
+
+    cut_matrix_300 {
+        at-ms = <300>;
+        command = "cut-matrix";
+        args = <1 100>;
+    };
+
+    cut_matrix_400 {
+        at-ms = <400>;
+        command = "cut-matrix";
+        args = <1 100 1>;
+    };
+
+    exit_1000 {
+        at-ms = <1000>;
+        command = "exit";
+    };
+};

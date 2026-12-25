@@ -1,0 +1,78 @@
+#include "../behavior_keymap.dtsi"
+
+/*
+ * An empty name clears the name
+ */
+
+&kscan {
+    events = <
+        ZMK_MOCK_PRESS(0,0,50)
+        ZMK_MOCK_RELEASE(0,0,10)
+    >;
+};
+
+&studio_test {
+    /* request_id: 1 keymap { set_layer_props { layer_id: 1 name: "Nav" } } */
+    request_200_boot_0 {
+        at-ms = <200>;
+        frame = [ab 08 01 2a 09 62 07 08 01 12 03 4e 61 76 ad];
+    };
+
+    /* request_id: 2 keymap { save_changes: true } */
+    request_210_boot_0 {
+        at-ms = <210>;
+        frame = [ab 08 02 2a 02 20 01 ad];
+    };
+
+    exit_300_boot_0 {
+        at-ms = <300>;
+        command = "exit";
+    };
+
+    /* request_id: 3 keymap { get_keymap: true } */
+    request_200_boot_1 {
+        at-ms = <200>;
+        boot = <1>;
+        frame = [ab 08 03 2a 02 08 01 ad];
+    };
+
+    /* request_id: 4 keymap { set_layer_props { layer_id: 1 name: "" } } */
+    request_210_boot_1 {
+        at-ms = <210>;
+        boot = <1>;
+        frame = [ab 08 04 2a 04 62 02 08 01 ad];
+    };
+
+    /* request_id: 5 keymap { check_unsaved_changes: true } */
+    request_220_boot_1 {
+        at-ms = <220>;
+        boot = <1>;
+        frame = [ab 08 05 2a 02 18 01 ad];
+    };
+
+    /* request_id: 6 keymap { save_changes: true } */
+    request_230_boot_1 {
+        at-ms = <230>;
+        boot = <1>;
+        frame = [ab 08 06 2a 02 20 01 ad];
+    };
+
+    exit_300_boot_1 {
+        at-ms = <300>;
+        boot = <1>;
+        command = "exit";
+    };
+
+    /* request_id: 7 keymap { get_keymap: true } */
+    request_200_boot_2 {
+        at-ms = <200>;
+        boot = <2>;
+        frame = [ab 08 07 2a 02 08 01 ad];
+    };
+
+    exit_300_boot_2 {
+        at-ms = <300>;
+        boot = <2>;
+        command = "exit";
+    };
+};

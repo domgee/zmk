@@ -1,8 +1,11 @@
 # Copyright (c) 2026 The ZMK Contributors
 # SPDX-License-Identifier: MIT
 
+DT_CHOSEN_ZMK_SETTINGS_PARTITION := zmk,settings-partition
+
 config ZMK_SETTINGS_STORE
     bool "Settings partition for settings changed by the app"
+    default y if ZMK_STUDIO_RPC && $(dt_chosen_enabled,$(DT_CHOSEN_ZMK_SETTINGS_PARTITION))
     # The marker that ties the partition to the stock settings lives in their NVS
     depends on ZMK_KEYMAP_SETTINGS_STORAGE && ZMK_KEYMAP_LAYER_REORDERING && SETTINGS_NVS
     depends on !ZMK_SPLIT || ZMK_SPLIT_ROLE_CENTRAL

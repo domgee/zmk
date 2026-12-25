@@ -1,0 +1,287 @@
+#include "../behavior_keymap.dtsi"
+
+/*
+ * A flipped byte of the generation, the generation 0 and a wrong length say nothing about the partition
+ */
+
+&kscan {
+    events = <
+        ZMK_MOCK_PRESS(0,0,50)
+        ZMK_MOCK_RELEASE(0,0,10)
+    >;
+};
+
+&studio_test {
+    /* request_id: 1 keymap { set_layer_binding { layer_id: 0 key_position: 0 binding { behavior_id: 50397 param1: 458779 param2: 0 } } } */
+    request_200_boot_0 {
+        at-ms = <200>;
+        frame = [ab 08 01 2a 0c 12 0a 1a 08 08 ba 93 06 10 9b 80 1c ad];
+    };
+
+    /* request_id: 2 keymap { save_changes: true } */
+    request_210_boot_0 {
+        at-ms = <210>;
+        frame = [ab 08 02 2a 02 20 01 ad];
+    };
+
+    log_store_220_boot_0 {
+        at-ms = <220>;
+        command = "log-store";
+    };
+
+    change_marker_230_boot_0 {
+        at-ms = <230>;
+        command = "change-marker";
+        args = <8 90 0 0>;
+    };
+
+    exit_300_boot_0 {
+        at-ms = <300>;
+        command = "exit";
+    };
+
+    log_store_200_boot_1 {
+        at-ms = <200>;
+        boot = <1>;
+        command = "log-store";
+    };
+
+    /* request_id: 3 keymap { set_layer_binding { layer_id: 0 key_position: 0 binding { behavior_id: 50397 param1: 458779 param2: 0 } } } */
+    request_210_boot_1 {
+        at-ms = <210>;
+        boot = <1>;
+        frame = [ab 08 03 2a 0c 12 0a 1a 08 08 ba 93 06 10 9b 80 1c ad];
+    };
+
+    /* request_id: 4 keymap { save_changes: true } */
+    request_220_boot_1 {
+        at-ms = <220>;
+        boot = <1>;
+        frame = [ab 08 04 2a 02 20 01 ad];
+    };
+
+    /* request_id: 5 keymap { discard_changes: true } */
+    request_230_boot_1 {
+        at-ms = <230>;
+        boot = <1>;
+        frame = [ab 08 05 2a 02 28 01 ad];
+    };
+
+    log_store_240_boot_1 {
+        at-ms = <240>;
+        boot = <1>;
+        command = "log-store";
+    };
+
+    /* request_id: 6 core { reset_settings: true } */
+    request_250_boot_1 {
+        at-ms = <250>;
+        boot = <1>;
+        frame = [ab 08 06 1a 02 20 01 ad];
+    };
+
+    /* request_id: 7 keymap { set_layer_binding { layer_id: 0 key_position: 0 binding { behavior_id: 50397 param1: 458779 param2: 0 } } } */
+    request_260_boot_1 {
+        at-ms = <260>;
+        boot = <1>;
+        frame = [ab 08 07 2a 0c 12 0a 1a 08 08 ba 93 06 10 9b 80 1c ad];
+    };
+
+    /* request_id: 8 keymap { save_changes: true } */
+    request_270_boot_1 {
+        at-ms = <270>;
+        boot = <1>;
+        frame = [ab 08 08 2a 02 20 01 ad];
+    };
+
+    log_store_275_boot_1 {
+        at-ms = <275>;
+        boot = <1>;
+        command = "log-store";
+    };
+
+    change_marker_280_boot_1 {
+        at-ms = <280>;
+        boot = <1>;
+        command = "change-marker";
+        args = <8 0 1 0>;
+    };
+
+    change_marker_281_boot_1 {
+        at-ms = <281>;
+        boot = <1>;
+        command = "change-marker";
+        args = <9 0 1 0>;
+    };
+
+    change_marker_282_boot_1 {
+        at-ms = <282>;
+        boot = <1>;
+        command = "change-marker";
+        args = <10 0 1 0>;
+    };
+
+    change_marker_283_boot_1 {
+        at-ms = <283>;
+        boot = <1>;
+        command = "change-marker";
+        args = <11 0 1 0>;
+    };
+
+    exit_300_boot_1 {
+        at-ms = <300>;
+        boot = <1>;
+        command = "exit";
+    };
+
+    log_store_200_boot_2 {
+        at-ms = <200>;
+        boot = <2>;
+        command = "log-store";
+    };
+
+    /* request_id: 9 keymap { set_layer_binding { layer_id: 0 key_position: 0 binding { behavior_id: 50397 param1: 458779 param2: 0 } } } */
+    request_210_boot_2 {
+        at-ms = <210>;
+        boot = <2>;
+        frame = [ab 08 09 2a 0c 12 0a 1a 08 08 ba 93 06 10 9b 80 1c ad];
+    };
+
+    /* request_id: 10 keymap { save_changes: true } */
+    request_220_boot_2 {
+        at-ms = <220>;
+        boot = <2>;
+        frame = [ab 08 0a 2a 02 20 01 ad];
+    };
+
+    /* request_id: 11 keymap { discard_changes: true } */
+    request_230_boot_2 {
+        at-ms = <230>;
+        boot = <2>;
+        frame = [ab 08 0b 2a 02 28 01 ad];
+    };
+
+    log_store_240_boot_2 {
+        at-ms = <240>;
+        boot = <2>;
+        command = "log-store";
+    };
+
+    /* request_id: 12 core { reset_settings: true } */
+    request_250_boot_2 {
+        at-ms = <250>;
+        boot = <2>;
+        frame = [ab 08 0c 1a 02 20 01 ad];
+    };
+
+    /* request_id: 13 keymap { set_layer_binding { layer_id: 0 key_position: 0 binding { behavior_id: 50397 param1: 458779 param2: 0 } } } */
+    request_260_boot_2 {
+        at-ms = <260>;
+        boot = <2>;
+        frame = [ab 08 0d 2a 0c 12 0a 1a 08 08 ba 93 06 10 9b 80 1c ad];
+    };
+
+    /* request_id: 14 keymap { save_changes: true } */
+    request_270_boot_2 {
+        at-ms = <270>;
+        boot = <2>;
+        frame = [ab 08 0e 2a 02 20 01 ad];
+    };
+
+    log_store_275_boot_2 {
+        at-ms = <275>;
+        boot = <2>;
+        command = "log-store";
+    };
+
+    change_marker_280_boot_2 {
+        at-ms = <280>;
+        boot = <2>;
+        command = "change-marker";
+        args = <5 1 1 12>;
+    };
+
+    exit_300_boot_2 {
+        at-ms = <300>;
+        boot = <2>;
+        command = "exit";
+    };
+
+    log_store_200_boot_3 {
+        at-ms = <200>;
+        boot = <3>;
+        command = "log-store";
+    };
+
+    /* request_id: 15 keymap { set_layer_binding { layer_id: 0 key_position: 0 binding { behavior_id: 50397 param1: 458779 param2: 0 } } } */
+    request_210_boot_3 {
+        at-ms = <210>;
+        boot = <3>;
+        frame = [ab 08 0f 2a 0c 12 0a 1a 08 08 ba 93 06 10 9b 80 1c ad];
+    };
+
+    /* request_id: 16 keymap { save_changes: true } */
+    request_220_boot_3 {
+        at-ms = <220>;
+        boot = <3>;
+        frame = [ab 08 10 2a 02 20 01 ad];
+    };
+
+    /* request_id: 17 keymap { discard_changes: true } */
+    request_230_boot_3 {
+        at-ms = <230>;
+        boot = <3>;
+        frame = [ab 08 11 2a 02 28 01 ad];
+    };
+
+    log_store_240_boot_3 {
+        at-ms = <240>;
+        boot = <3>;
+        command = "log-store";
+    };
+
+    /* request_id: 18 core { reset_settings: true } */
+    request_300_boot_3 {
+        at-ms = <300>;
+        boot = <3>;
+        frame = [ab 08 12 1a 02 20 01 ad];
+    };
+
+    /* request_id: 19 keymap { set_layer_binding { layer_id: 0 key_position: 0 binding { behavior_id: 50397 param1: 458779 param2: 0 } } } */
+    request_310_boot_3 {
+        at-ms = <310>;
+        boot = <3>;
+        frame = [ab 08 13 2a 0c 12 0a 1a 08 08 ba 93 06 10 9b 80 1c ad];
+    };
+
+    /* request_id: 20 keymap { save_changes: true } */
+    request_320_boot_3 {
+        at-ms = <320>;
+        boot = <3>;
+        frame = [ab 08 14 2a 02 20 01 ad];
+    };
+
+    log_store_330_boot_3 {
+        at-ms = <330>;
+        boot = <3>;
+        command = "log-store";
+    };
+
+    exit_400_boot_3 {
+        at-ms = <400>;
+        boot = <3>;
+        command = "exit";
+    };
+
+    log_store_200_boot_4 {
+        at-ms = <200>;
+        boot = <4>;
+        command = "log-store";
+    };
+
+    exit_400_boot_4 {
+        at-ms = <400>;
+        boot = <4>;
+        command = "exit";
+    };
+};

@@ -73,6 +73,38 @@ int zmk_keymap_save_changes(void);
 int zmk_keymap_discard_changes(void);
 int zmk_keymap_reset_settings(void);
 
+#if IS_ENABLED(CONFIG_ZMK_SETTINGS_STORE)
+
+/** Length of a layer order in the settings store, enough for zmk_keymap_layers_state_t */
+#define ZMK_KEYMAP_STORED_ORDER_LEN 32
+
+/**
+ * @brief Check that a layer order names each layer once, without gaps, and has the default layer.
+ */
+bool zmk_keymap_is_stored_order_valid(const uint8_t *order);
+
+/**
+ * @brief Replace the layer order with a valid stored one. Call this on the key thread.
+ *
+ * @param order The stored order, or NULL for the order of the keymap file.
+ */
+void zmk_keymap_load_stored_order(const uint8_t *order);
+
+/**
+ * @brief Write the current layer order with its unused entries.
+ *
+ * @retval true if it differs from the order of the keymap file.
+ */
+bool zmk_keymap_get_stored_order(uint8_t *order);
+
+/**
+ * @brief Whether the layer order changed since the last load or save.
+ */
+bool zmk_keymap_stored_order_changed(void);
+void zmk_keymap_mark_order_stored(void);
+
+#endif // IS_ENABLED(CONFIG_ZMK_SETTINGS_STORE)
+
 int zmk_keymap_position_state_changed(uint8_t source, uint32_t position, bool pressed,
                                       int64_t timestamp);
 

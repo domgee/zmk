@@ -1,0 +1,44 @@
+#include "../behavior_keymap.dtsi"
+
+&kscan {
+    events = <
+        ZMK_MOCK_PRESS(0,0,50)
+        ZMK_MOCK_RELEASE(0,0,10)
+    >;
+};
+
+&studio_test {
+    put_legacy_settings_200_boot_0 {
+        at-ms = <200>;
+        command = "put-legacy-settings";
+    };
+
+    log_store_210_boot_0 {
+        at-ms = <210>;
+        command = "log-store";
+    };
+
+    exit_300_boot_0 {
+        at-ms = <300>;
+        command = "exit";
+    };
+
+    log_store_200_boot_1 {
+        at-ms = <200>;
+        boot = <1>;
+        command = "log-store";
+    };
+
+    /* request_id: 1 keymap { get_keymap: true } */
+    request_210_boot_1 {
+        at-ms = <210>;
+        boot = <1>;
+        frame = [ab 08 01 2a 02 08 01 ad];
+    };
+
+    exit_300_boot_1 {
+        at-ms = <300>;
+        boot = <1>;
+        command = "exit";
+    };
+};

@@ -5,8 +5,6 @@ released: usage_page 0x07 keycode 0x04 implicit_mods 0x00 explicit_mods 0x00
 boot 0 usb reply ab0a0808022a0442021001ad
 boot 0 usb reply ab0a0808032a045a021001ad
 boot 0 usb reply ab0a0808042a0452020a00ad
-boot 0 usb reply ab12042a020801ad
 boot 0 usb reply ab0a0808052a045a021003ad
 boot 0 usb reply ab0a2c08062a285a260a24080212001a0808ba93061088801c1a0808ba93061089801c1a040880eb041a040880eb04ad
-boot 0 usb reply ab12042a020801ad
 boot 0 exit

@@ -15,6 +15,7 @@ LOG_MODULE_DECLARE(zmk_studio, CONFIG_ZMK_STUDIO_LOG_LEVEL);
 #include <zmk/keymap.h>
 #include <zmk/studio/rpc.h>
 #include <zmk/physical_layouts.h>
+#include <zmk/settings_store.h>
 
 #include <pb_encode.h>
 
@@ -22,6 +23,16 @@ ZMK_RPC_SUBSYSTEM(keymap)
 
 #define KEYMAP_RESPONSE(type, ...) ZMK_RPC_RESPONSE(keymap, type, __VA_ARGS__)
 #define KEYMAP_NOTIFICATION(type, ...) ZMK_RPC_NOTIFICATION(keymap, type, __VA_ARGS__)
+
+static void notify_unsaved(bool unsaved) {
+#if IS_ENABLED(CONFIG_ZMK_SETTINGS_STORE)
+    // The store knows the state of all settings and notifies only when it changes
+    zmk_settings_store_notify_unsaved();
+#else
+    raise_zmk_studio_rpc_notification((struct zmk_studio_rpc_notification){
+        .notification = KEYMAP_NOTIFICATION(unsaved_changes_status_changed, unsaved)});
+#endif // IS_ENABLED(CONFIG_ZMK_SETTINGS_STORE)
+}
 
 static bool encode_layer_bindings(pb_ostream_t *stream, const pb_field_t *field, void *const *arg) {
     const zmk_keymap_layer_id_t layer_id = *(uint8_t *)*arg;
@@ -131,6 +142,19 @@ zmk_studio_Response get_keymap(const zmk_studio_Request *req) {
     return KEYMAP_RESPONSE(get_keymap, resp);
 }
 
+struct binding_change {
+    zmk_keymap_layer_id_t layer_id;
+    uint8_t key_position;
+    struct zmk_behavior_binding binding;
+};
+
+static int set_layer_binding_cb(void *arg) {
+    const struct binding_change *change = arg;
+
+    return zmk_keymap_set_layer_binding_at_idx(change->layer_id, change->key_position,
+                                               change->binding);
+}
+
 zmk_studio_Response set_layer_binding(const zmk_studio_Request *req) {
     LOG_DBG("");
     const zmk_keymap_SetLayerBindingRequest *set_req =
@@ -175,7 +199,12 @@ zmk_studio_Response set_layer_binding(const zmk_studio_Request *req) {
             zmk_keymap_SetLayerBindingResponse_SET_LAYER_BINDING_RESP_INVALID_PARAMETERS);
     }
 
-    ret = zmk_keymap_set_layer_binding_at_idx(set_req->layer_id, set_req->key_position, binding);
+    struct binding_change change = {
+        .layer_id = set_req->layer_id,
+        .key_position = set_req->key_position,
+        .binding = binding,
+    };
+    ret = zmk_settings_apply(set_layer_binding_cb, &change);
 
     if (ret < 0) {
         LOG_WRN("Setting the binding failed with %d", ret);
@@ -189,8 +218,7 @@ zmk_studio_Response set_layer_binding(const zmk_studio_Request *req) {
         }
     }
 
-    raise_zmk_studio_rpc_notification((struct zmk_studio_rpc_notification){
-        .notification = KEYMAP_NOTIFICATION(unsaved_changes_status_changed, true)});
+    notify_unsaved(true);
 
     return KEYMAP_RESPONSE(set_layer_binding,
                            zmk_keymap_SetLayerBindingResponse_SET_LAYER_BINDING_RESP_OK);
@@ -226,6 +254,10 @@ zmk_studio_Response save_changes(const zmk_studio_Request *req) {
     resp.result.ok = true;
 
     LOG_DBG("");
+#if IS_ENABLED(CONFIG_ZMK_SETTINGS_STORE)
+    // This saves the physical layout too
+    int ret = zmk_keymap_save_changes();
+#else
     int ret = zmk_physical_layouts_save_selected();
 
     if (ret < 0) {
@@ -235,37 +267,49 @@ zmk_studio_Response save_changes(const zmk_studio_Request *req) {
     }
 
     ret = zmk_keymap_save_changes();
+#endif // IS_ENABLED(CONFIG_ZMK_SETTINGS_STORE)
     if (ret < 0) {
         LOG_WRN("Failed to save keymap changes (%d)", ret);
         map_errno_to_save_resp(ret, &resp);
         return KEYMAP_RESPONSE(save_changes, resp);
     }
 
-    raise_zmk_studio_rpc_notification((struct zmk_studio_rpc_notification){
-        .notification = KEYMAP_NOTIFICATION(unsaved_changes_status_changed, false)});
+    notify_unsaved(false);
 
     return KEYMAP_RESPONSE(save_changes, resp);
 }
 
+static int revert_selected_cb(void *arg) { return zmk_physical_layouts_revert_selected(); }
+
 zmk_studio_Response discard_changes(const zmk_studio_Request *req) {
     LOG_DBG("");
-    int ret = zmk_physical_layouts_revert_selected();
+    // Discard the keymap first, since only that can fail while nothing changed
+    int ret = zmk_keymap_discard_changes();
     if (ret < 0) {
-        return ZMK_RPC_SIMPLE_ERR(GENERIC);
+        LOG_WRN("Failed to discard keymap changes (%d)", ret);
+        return KEYMAP_RESPONSE(discard_changes, false);
     }
 
-    ret = zmk_keymap_discard_changes();
+    ret = zmk_settings_apply(revert_selected_cb, NULL);
     if (ret < 0) {
-        return ZMK_RPC_SIMPLE_ERR(GENERIC);
+        LOG_WRN("Failed to discard the physical layout (%d)", ret);
+        return KEYMAP_RESPONSE(discard_changes, false);
     }
 
-    raise_zmk_studio_rpc_notification((struct zmk_studio_rpc_notification){
-        .notification = KEYMAP_NOTIFICATION(unsaved_changes_status_changed, false)});
+    notify_unsaved(false);
 
     return KEYMAP_RESPONSE(discard_changes, true);
 }
 
-static int keymap_settings_reset(void) { return zmk_keymap_reset_settings(); }
+static int keymap_settings_reset(void) {
+    int ret = zmk_keymap_reset_settings();
+
+#if IS_ENABLED(CONFIG_ZMK_SETTINGS_STORE)
+    notify_unsaved(false);
+#endif // IS_ENABLED(CONFIG_ZMK_SETTINGS_STORE)
+
+    return ret;
+}
 
 ZMK_RPC_SUBSYSTEM_SETTINGS_RESET(keymap, keymap_settings_reset);
 
@@ -354,6 +398,11 @@ zmk_studio_Response get_physical_layouts(const zmk_studio_Request *req) {
     return KEYMAP_RESPONSE(get_physical_layouts, resp);
 }
 
+static int select_physical_layout_cb(void *arg) {
+    const uint8_t *index = arg;
+    return zmk_physical_layouts_select(*index);
+}
+
 zmk_studio_Response set_active_physical_layout(const zmk_studio_Request *req) {
     LOG_DBG("");
     uint8_t index = (uint8_t)req->subsystem.keymap.request_type.set_active_physical_layout;
@@ -369,17 +418,27 @@ zmk_studio_Response set_active_physical_layout(const zmk_studio_Request *req) {
         return KEYMAP_RESPONSE(set_active_physical_layout, resp);
     }
 
-    int ret = zmk_physical_layouts_select(index);
+    int ret = zmk_settings_apply(select_physical_layout_cb, &index);
     if (ret < 0) {
         resp.which_result = zmk_keymap_SetActivePhysicalLayoutResponse_err_tag;
         resp.result.err =
             zmk_keymap_SetActivePhysicalLayoutErrorCode_SET_ACTIVE_PHYSICAL_LAYOUT_ERR_GENERIC;
     }
 
-    raise_zmk_studio_rpc_notification((struct zmk_studio_rpc_notification){
-        .notification = KEYMAP_NOTIFICATION(unsaved_changes_status_changed, true)});
+    notify_unsaved(true);
 
     return KEYMAP_RESPONSE(set_active_physical_layout, resp);
+}
+
+static int move_layer_cb(void *arg) {
+    const zmk_keymap_MoveLayerRequest *move_req = arg;
+
+    // Check the range before the values are narrowed
+    if (move_req->start_index > UINT8_MAX || move_req->dest_index > UINT8_MAX) {
+        return -EINVAL;
+    }
+
+    return zmk_keymap_move_layer(move_req->start_index, move_req->dest_index);
 }
 
 zmk_studio_Response move_layer(const zmk_studio_Request *req) {
@@ -388,15 +447,14 @@ zmk_studio_Response move_layer(const zmk_studio_Request *req) {
 
     zmk_keymap_MoveLayerResponse resp = zmk_keymap_MoveLayerResponse_init_zero;
 
-    int ret = zmk_keymap_move_layer(move_req->start_index, move_req->dest_index);
+    int ret = zmk_settings_apply(move_layer_cb, (void *)move_req);
 
     if (ret >= 0) {
         resp.which_result = zmk_keymap_SetActivePhysicalLayoutResponse_ok_tag;
         resp.result.ok.layers.funcs.encode = encode_keymap_layers;
         populate_keymap_extra_props(&resp.result.ok);
 
-        raise_zmk_studio_rpc_notification((struct zmk_studio_rpc_notification){
-            .notification = KEYMAP_NOTIFICATION(unsaved_changes_status_changed, true)});
+        notify_unsaved(true);
     } else {
         LOG_WRN("Failed to move layer: %d", ret);
         resp.which_result = zmk_keymap_MoveLayerResponse_err_tag;
@@ -406,6 +464,8 @@ zmk_studio_Response move_layer(const zmk_studio_Request *req) {
     return KEYMAP_RESPONSE(move_layer, resp);
 }
 
+static int add_layer_cb(void *arg) { return zmk_keymap_add_layer(); }
+
 zmk_studio_Response add_layer(const zmk_studio_Request *req) {
     LOG_DBG("");
     // Use a static here to keep the value valid during serialization
@@ -413,7 +473,7 @@ zmk_studio_Response add_layer(const zmk_studio_Request *req) {
 
     zmk_keymap_AddLayerResponse resp = zmk_keymap_AddLayerResponse_init_zero;
 
-    int ret = zmk_keymap_add_layer();
+    int ret = zmk_settings_apply(add_layer_cb, NULL);
 
     if (ret >= 0) {
         layer_id = zmk_keymap_layer_index_to_id(ret);
@@ -431,8 +491,7 @@ zmk_studio_Response add_layer(const zmk_studio_Request *req) {
         resp.result.ok.layer.bindings.funcs.encode = encode_layer_bindings;
         resp.result.ok.layer.bindings.arg = &layer_id;
 
-        raise_zmk_studio_rpc_notification((struct zmk_studio_rpc_notification){
-            .notification = KEYMAP_NOTIFICATION(unsaved_changes_status_changed, true)});
+        notify_unsaved(true);
     } else {
         LOG_WRN("Failed to add layer: %d", ret);
         resp.which_result = zmk_keymap_AddLayerResponse_err_tag;
@@ -449,19 +508,24 @@ zmk_studio_Response add_layer(const zmk_studio_Request *req) {
     return KEYMAP_RESPONSE(add_layer, resp);
 }
 
+static int remove_layer_cb(void *arg) {
+    const zmk_keymap_RemoveLayerRequest *rm_req = arg;
+
+    return rm_req->layer_index > UINT8_MAX ? -EINVAL : zmk_keymap_remove_layer(rm_req->layer_index);
+}
+
 zmk_studio_Response remove_layer(const zmk_studio_Request *req) {
     LOG_DBG("");
     const zmk_keymap_RemoveLayerRequest *rm_req = &req->subsystem.keymap.request_type.remove_layer;
 
     zmk_keymap_RemoveLayerResponse resp = zmk_keymap_RemoveLayerResponse_init_zero;
 
-    int ret = zmk_keymap_remove_layer(rm_req->layer_index);
+    int ret = zmk_settings_apply(remove_layer_cb, (void *)rm_req);
 
     if (ret >= 0) {
         resp.which_result = zmk_keymap_RemoveLayerResponse_ok_tag;
 
-        raise_zmk_studio_rpc_notification((struct zmk_studio_rpc_notification){
-            .notification = KEYMAP_NOTIFICATION(unsaved_changes_status_changed, true)});
+        notify_unsaved(true);
     } else {
         LOG_WRN("Failed to rm layer: %d", ret);
         resp.which_result = zmk_keymap_RemoveLayerResponse_err_tag;
@@ -478,6 +542,16 @@ zmk_studio_Response remove_layer(const zmk_studio_Request *req) {
     return KEYMAP_RESPONSE(remove_layer, resp);
 }
 
+static int restore_layer_cb(void *arg) {
+    const zmk_keymap_RestoreLayerRequest *restore_req = arg;
+
+    if (restore_req->layer_id > UINT8_MAX || restore_req->at_index > UINT8_MAX) {
+        return -EINVAL;
+    }
+
+    return zmk_keymap_restore_layer(restore_req->layer_id, restore_req->at_index);
+}
+
 zmk_studio_Response restore_layer(const zmk_studio_Request *req) {
     LOG_DBG("");
     const zmk_keymap_RestoreLayerRequest *restore_req =
@@ -489,7 +563,7 @@ zmk_studio_Response restore_layer(const zmk_studio_Request *req) {
 
     zmk_keymap_RestoreLayerResponse resp = zmk_keymap_RestoreLayerResponse_init_zero;
 
-    int ret = zmk_keymap_restore_layer(restore_req->layer_id, restore_req->at_index);
+    int ret = zmk_settings_apply(restore_layer_cb, (void *)restore_req);
 
     if (ret >= 0) {
         resp.which_result = zmk_keymap_RemoveLayerResponse_ok_tag;
@@ -501,8 +575,7 @@ zmk_studio_Response restore_layer(const zmk_studio_Request *req) {
         resp.result.ok.bindings.funcs.encode = encode_layer_bindings;
         resp.result.ok.bindings.arg = &layer_id;
 
-        raise_zmk_studio_rpc_notification((struct zmk_studio_rpc_notification){
-            .notification = KEYMAP_NOTIFICATION(unsaved_changes_status_changed, true)});
+        notify_unsaved(true);
     } else {
         LOG_WRN("Failed to restore layer: %d", ret);
         resp.which_result = zmk_keymap_RestoreLayerResponse_err_tag;
@@ -519,6 +592,16 @@ zmk_studio_Response restore_layer(const zmk_studio_Request *req) {
     return KEYMAP_RESPONSE(restore_layer, resp);
 }
 
+static int set_layer_name_cb(void *arg) {
+    const zmk_keymap_SetLayerPropsRequest *set_req = arg;
+
+    if (set_req->layer_id > UINT8_MAX) {
+        return -EINVAL;
+    }
+
+    return zmk_keymap_set_layer_name(set_req->layer_id, set_req->name, strlen(set_req->name));
+}
+
 zmk_studio_Response set_layer_props(const zmk_studio_Request *req) {
     LOG_DBG("");
     const zmk_keymap_SetLayerPropsRequest *set_req =
@@ -527,16 +610,11 @@ zmk_studio_Response set_layer_props(const zmk_studio_Request *req) {
     zmk_keymap_SetLayerPropsResponse resp =
         zmk_keymap_SetLayerPropsResponse_SET_LAYER_PROPS_RESP_OK;
 
-    if (strlen(set_req->name) <= 0) {
-        return KEYMAP_RESPONSE(set_layer_props, resp);
-    }
-
-    int ret = zmk_keymap_set_layer_name(set_req->layer_id, set_req->name, strlen(set_req->name));
+    // An empty name clears the name
+    int ret = zmk_settings_apply(set_layer_name_cb, (void *)set_req);
 
     if (ret >= 0) {
-
-        raise_zmk_studio_rpc_notification((struct zmk_studio_rpc_notification){
-            .notification = KEYMAP_NOTIFICATION(unsaved_changes_status_changed, true)});
+        notify_unsaved(true);
     } else {
         LOG_WRN("Failed to set layer props: %d", ret);
         switch (ret) {

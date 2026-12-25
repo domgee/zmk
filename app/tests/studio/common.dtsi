@@ -22,6 +22,7 @@
 / {
     chosen {
         zmk,physical-layout = &studio_test_layout;
+        zmk,settings-partition = &settings_partition;
     };
 
     studio_test_transform: studio_test_transform {
@@ -60,6 +61,19 @@
 
     studio_test: studio_test {
         compatible = "zmk,studio-rpc-test";
+    };
+};
+
+/* The same size and write size as on the keyboards, in the place of a partition no test uses */
+/delete-node/ &scratch_partition;
+
+&flash0 {
+    write-block-size = <4>;
+
+    partitions {
+        settings_partition: partition@e0000 {
+            reg = <0x000e0000 0x00010000>;
+        };
     };
 };
 

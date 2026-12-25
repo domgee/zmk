@@ -19,6 +19,7 @@ LOG_MODULE_REGISTER(zmk_studio, CONFIG_ZMK_STUDIO_LOG_LEVEL);
 #include <zmk/endpoints.h>
 #include <zmk/event_manager.h>
 #include <zmk/events/endpoint_changed.h>
+#include <zmk/settings_store.h>
 #include <zmk/studio/core.h>
 #include <zmk/studio/rpc.h>
 
@@ -471,9 +472,12 @@ static __attribute__((noinline)) void answer_request(void) {
 #if IS_ENABLED(CONFIG_THREAD_ANALYZER)
     thread_analyzer_print();
 #endif // IS_ENABLED(CONFIG_THREAD_ANALYZER)
+    // Hold the store until the response is sent, since it is encoded from the live settings
+    zmk_settings_store_lock();
     zmk_studio_Response resp = answer_frame();
 
     int err = send_response(&resp);
+    zmk_settings_store_unlock();
 #if IS_ENABLED(CONFIG_THREAD_ANALYZER)
     thread_analyzer_print();
 #endif // IS_ENABLED(CONFIG_THREAD_ANALYZER)

@@ -1,0 +1,33 @@
+#include "../behavior_keymap.dtsi"
+
+&kscan {
+    events = <
+        ZMK_MOCK_PRESS(0,0,50)
+        ZMK_MOCK_RELEASE(0,0,10)
+    >;
+};
+
+&studio_test {
+    fail_matrix_200 {
+        at-ms = <200>;
+        command = "fail-matrix";
+        args = <0>;
+    };
+
+    fail_matrix_300 {
+        at-ms = <300>;
+        command = "fail-matrix";
+        args = <1>;
+    };
+
+    fail_matrix_400 {
+        at-ms = <400>;
+        command = "fail-matrix";
+        args = <2>;
+    };
+
+    exit_1000 {
+        at-ms = <1000>;
+        command = "exit";
+    };
+};

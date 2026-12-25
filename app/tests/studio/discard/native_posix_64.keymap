@@ -1,0 +1,93 @@
+#include "../behavior_keymap.dtsi"
+
+/*
+ * The unsaved state is sent once per change. Discard brings back the bindings, the order and the names.
+ */
+
+&kscan {
+    events = <
+        ZMK_MOCK_PRESS(0,0,50)
+        ZMK_MOCK_RELEASE(0,0,400)
+        ZMK_MOCK_PRESS(0,0,50)
+        ZMK_MOCK_RELEASE(0,0,10)
+    >;
+};
+
+&studio_test {
+    /* request_id: 1 keymap { set_layer_binding { layer_id: 0 key_position: 0 binding { behavior_id: 50397 param1: 458779 param2: 0 } } } */
+    request_200 {
+        at-ms = <200>;
+        frame = [ab 08 01 2a 0c 12 0a 1a 08 08 ba 93 06 10 9b 80 1c ad];
+    };
+
+    /* request_id: 2 keymap { set_layer_props { layer_id: 1 name: "Nav" } } */
+    request_210 {
+        at-ms = <210>;
+        frame = [ab 08 02 2a 09 62 07 08 01 12 03 4e 61 76 ad];
+    };
+
+    /* request_id: 3 keymap { save_changes: true } */
+    request_220 {
+        at-ms = <220>;
+        frame = [ab 08 03 2a 02 20 01 ad];
+    };
+
+    /* request_id: 4 keymap { set_layer_binding { layer_id: 0 key_position: 0 binding { behavior_id: 50397 param1: 458780 param2: 0 } } } */
+    request_300 {
+        at-ms = <300>;
+        frame = [ab 08 04 2a 0c 12 0a 1a 08 08 ba 93 06 10 9c 80 1c ad];
+    };
+
+    /* request_id: 5 keymap { set_layer_props { layer_id: 1 name: "Oops" } } */
+    request_310 {
+        at-ms = <310>;
+        frame = [ab 08 05 2a 0a 62 08 08 01 12 04 4f 6f 70 73 ad];
+    };
+
+    /* request_id: 6 keymap { set_layer_binding { layer_id: 2 key_position: 3 binding { behavior_id: 50397 param1: 458781 param2: 0 } } } */
+    request_320 {
+        at-ms = <320>;
+        frame = [ab 08 06 2a 10 12 0e 08 02 10 03 1a 08 08 ba 93 06 10 9d 80 1c ad];
+    };
+
+    /* request_id: 7 keymap { move_layer { start_index: 1 dest_index: 2 } } */
+    request_330 {
+        at-ms = <330>;
+        frame = [ab 08 07 2a 06 42 04 08 01 10 02 ad];
+    };
+
+    /* request_id: 8 keymap { remove_layer { layer_index: 1 } } */
+    request_340 {
+        at-ms = <340>;
+        frame = [ab 08 08 2a 04 52 02 08 01 ad];
+    };
+
+    /* request_id: 9 keymap { discard_changes: true } */
+    request_350 {
+        at-ms = <350>;
+        frame = [ab 08 09 2a 02 28 01 ad];
+    };
+
+    /* request_id: 10 keymap { check_unsaved_changes: true } */
+    request_360 {
+        at-ms = <360>;
+        frame = [ab 08 0a 2a 02 18 01 ad];
+    };
+
+    /* request_id: 11 keymap { get_keymap: true } */
+    request_370 {
+        at-ms = <370>;
+        frame = [ab 08 0b 2a 02 08 01 ad];
+    };
+
+    /* request_id: 12 keymap { discard_changes: true } */
+    request_380 {
+        at-ms = <380>;
+        frame = [ab 08 0c 2a 02 28 01 ad];
+    };
+
+    exit_700 {
+        at-ms = <700>;
+        command = "exit";
+    };
+};

@@ -1,0 +1,100 @@
+#include "../behavior_keymap.dtsi"
+
+/*
+ * Both upper layers are on, and a key goes up or down in every tick around the Discard. The edited result
+ * is V, from layer 1 on top. The saved one is U, from layer 1 through a transparent key of layer 2. A W or
+ * C would be a mix of both.
+ */
+
+/ {
+    keymap {
+        default_layer {
+            bindings = <
+                &kp A &kp B
+                &tog 1 &tog 2
+            >;
+        };
+    };
+};
+
+&kscan {
+    events = <
+        ZMK_MOCK_PRESS(1,0,50)
+        ZMK_MOCK_RELEASE(1,0,10)
+        ZMK_MOCK_PRESS(1,1,10)
+        ZMK_MOCK_RELEASE(1,1,380)
+        ZMK_MOCK_PRESS(0,0,10)
+        ZMK_MOCK_RELEASE(0,0,10)
+        ZMK_MOCK_PRESS(0,0,10)
+        ZMK_MOCK_RELEASE(0,0,10)
+        ZMK_MOCK_PRESS(0,0,10)
+        ZMK_MOCK_RELEASE(0,0,10)
+        ZMK_MOCK_PRESS(0,0,10)
+        ZMK_MOCK_RELEASE(0,0,10)
+        ZMK_MOCK_PRESS(0,0,10)
+        ZMK_MOCK_RELEASE(0,0,10)
+        ZMK_MOCK_PRESS(0,0,10)
+        ZMK_MOCK_RELEASE(0,0,10)
+        ZMK_MOCK_PRESS(0,0,10)
+        ZMK_MOCK_RELEASE(0,0,10)
+        ZMK_MOCK_PRESS(0,0,10)
+        ZMK_MOCK_RELEASE(0,0,10)
+        ZMK_MOCK_PRESS(0,0,10)
+        ZMK_MOCK_RELEASE(0,0,10)
+        ZMK_MOCK_PRESS(0,0,10)
+        ZMK_MOCK_RELEASE(0,0,10)
+        ZMK_MOCK_PRESS(0,0,10)
+        ZMK_MOCK_RELEASE(0,0,10)
+        ZMK_MOCK_PRESS(0,0,10)
+        ZMK_MOCK_RELEASE(0,0,10)
+    >;
+};
+
+&studio_test {
+    /* request_id: 1 keymap { set_layer_binding { layer_id: 2 key_position: 0 binding { behavior_id: 56811 param1: 0 param2: 0 } } } */
+    request_10 {
+        at-ms = <10>;
+        frame = [ab 08 01 2a 0a 12 08 08 02 1a 04 08 d6 f7 06 ad];
+    };
+
+    /* request_id: 2 keymap { set_layer_binding { layer_id: 1 key_position: 0 binding { behavior_id: 50397 param1: 458776 param2: 0 } } } */
+    request_20 {
+        at-ms = <20>;
+        frame = [ab 08 02 2a 0e 12 0c 08 01 1a 08 08 ba 93 06 10 98 80 1c ad];
+    };
+
+    /* request_id: 3 keymap { save_changes: true } */
+    request_30 {
+        at-ms = <30>;
+        frame = [ab 08 03 2a 02 20 01 ad];
+    };
+
+    /* request_id: 4 keymap { set_layer_binding { layer_id: 1 key_position: 0 binding { behavior_id: 50397 param1: 458777 param2: 0 } } } */
+    request_400 {
+        at-ms = <400>;
+        frame = [ab 08 04 2a 0e 12 0c 08 01 1a 08 08 ba 93 06 10 99 80 1c ad];
+    };
+
+    /* request_id: 5 keymap { set_layer_binding { layer_id: 2 key_position: 0 binding { behavior_id: 50397 param1: 458778 param2: 0 } } } */
+    request_410 {
+        at-ms = <410>;
+        frame = [ab 08 05 2a 0e 12 0c 08 02 1a 08 08 ba 93 06 10 9a 80 1c ad];
+    };
+
+    /* request_id: 6 keymap { move_layer { start_index: 1 dest_index: 2 } } */
+    request_420 {
+        at-ms = <420>;
+        frame = [ab 08 06 2a 06 42 04 08 01 10 02 ad];
+    };
+
+    /* request_id: 7 keymap { discard_changes: true } */
+    request_700 {
+        at-ms = <700>;
+        frame = [ab 08 07 2a 02 28 01 ad];
+    };
+
+    exit_1300 {
+        at-ms = <1300>;
+        command = "exit";
+    };
+};

@@ -1,4 +1,3 @@
 s/.*hid_listener_keycode_//p
 s/.*studio_test: //p
-s/.*zss: /zss: /p
 s/.*zmk: \(Behaviors\{0,1\} .* id \)/\1/p

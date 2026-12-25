@@ -335,10 +335,9 @@ int zmk_physical_layouts_select_initial(void) {
 
 int zmk_physical_layouts_check_unsaved_selection(void) {
 #if IS_ENABLED(CONFIG_SETTINGS)
-    return saved_selected_index < 0 ||
-                   saved_selected_index == (uint8_t)zmk_physical_layouts_get_selected()
-               ? 0
-               : 1;
+    int saved =
+        saved_selected_index < 0 ? get_index_of_layout(get_default_layout()) : saved_selected_index;
+    return saved == zmk_physical_layouts_get_selected() ? 0 : 1;
 #else
     return -ENOTSUP;
 #endif
@@ -348,13 +347,26 @@ int zmk_physical_layouts_save_selected(void) {
 #if IS_ENABLED(CONFIG_SETTINGS)
     uint8_t val = (uint8_t)zmk_physical_layouts_get_selected();
 
-    return settings_save_one("physical_layouts/selected", &val, sizeof(val));
+    int ret = settings_save_one("physical_layouts/selected", &val, sizeof(val));
+    if (ret >= 0) {
+        saved_selected_index = val;
+    }
+
+    return ret;
 #else
     return -ENOTSUP;
 #endif
 }
 
-int zmk_physical_layouts_revert_selected(void) { return zmk_physical_layouts_select_initial(); }
+int zmk_physical_layouts_revert_selected(void) {
+#if IS_ENABLED(CONFIG_SETTINGS)
+    if (saved_selected_index >= 0) {
+        return zmk_physical_layouts_select(saved_selected_index);
+    }
+#endif
+
+    return zmk_physical_layouts_select_initial();
+}
 
 int zmk_physical_layouts_get_position_map(uint8_t source, uint8_t dest, size_t map_size,
                                           uint32_t map[map_size]) {

@@ -1,0 +1,47 @@
+#include "../behavior_keymap.dtsi"
+
+&kscan {
+    events = <
+        ZMK_MOCK_PRESS(0,0,50)
+        ZMK_MOCK_RELEASE(0,0,10)
+    >;
+};
+
+&studio_test {
+    /* request_id: 1 keymap { set_layer_binding { layer_id: 0 key_position: 0 binding { behavior_id: 50397 param1: 458779 param2: 0 } } } */
+    request_200_boot_0 {
+        at-ms = <200>;
+        frame = [ab 08 01 2a 0c 12 0a 1a 08 08 ba 93 06 10 9b 80 1c ad];
+    };
+
+    /* request_id: 2 keymap { set_layer_props { layer_id: 1 name: "Nav" } } */
+    request_210_boot_0 {
+        at-ms = <210>;
+        frame = [ab 08 02 2a 09 62 07 08 01 12 03 4e 61 76 ad];
+    };
+
+    exit_300_boot_0 {
+        at-ms = <300>;
+        command = "exit";
+    };
+
+    /* request_id: 3 keymap { get_keymap: true } */
+    request_200_boot_1 {
+        at-ms = <200>;
+        boot = <1>;
+        frame = [ab 08 03 2a 02 08 01 ad];
+    };
+
+    /* request_id: 4 keymap { check_unsaved_changes: true } */
+    request_210_boot_1 {
+        at-ms = <210>;
+        boot = <1>;
+        frame = [ab 08 04 2a 02 18 01 ad];
+    };
+
+    exit_300_boot_1 {
+        at-ms = <300>;
+        boot = <1>;
+        command = "exit";
+    };
+};
