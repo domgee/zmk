@@ -1,0 +1,39 @@
+#include "../behavior_keymap.dtsi"
+
+&kscan {
+    events = <
+        ZMK_MOCK_PRESS(1,1,200)
+        ZMK_MOCK_RELEASE(1,1,60)
+    >;
+};
+
+&studio_test {
+    /* request_id: 1 keymap { get_keymap: true } */
+    request_100 {
+        at-ms = <100>;
+        frame = [ab 08 01 2a 02 08 01 ad];
+    };
+
+    /* request_id: 2 keymap { check_unsaved_changes: true } */
+    request_500 {
+        at-ms = <500>;
+        frame = [ab 08 02 2a 02 18 01 ad];
+    };
+
+    force_transport_600 {
+        at-ms = <600>;
+        command = "force-transport";
+        args = <1 0>;
+    };
+
+    /* request_id: 3 keymap { check_unsaved_changes: true } */
+    request_700 {
+        at-ms = <700>;
+        frame = [ab 08 03 2a 02 18 01 ad];
+    };
+
+    exit_800 {
+        at-ms = <800>;
+        command = "exit";
+    };
+};

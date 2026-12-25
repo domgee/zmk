@@ -1,0 +1,11 @@
+boot 0 notify unsaved 1
+boot 0 notify unsaved 0
+pressed: usage_page 0x07 keycode 0x04 implicit_mods 0x00 explicit_mods 0x00
+released: usage_page 0x07 keycode 0x04 implicit_mods 0x00 explicit_mods 0x00
+boot 0 tx complete
+boot 0 usb reply ab0a0608011a021000ad
+boot 0 tx complete
+boot 0 usb reply ab120412020801ad
+boot 0 tx complete
+boot 0 usb reply ab12042a020800ad
+boot 0 exit

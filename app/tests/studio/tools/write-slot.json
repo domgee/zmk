@@ -1,0 +1,30 @@
+{
+    "request": {
+        "requestId": 171,
+        "settings": {
+            "writeSlot": {
+                "feature": "FEATURE_COMBOS",
+                "slot": 31,
+                "combo": {
+                    "keyPositions": [
+                        0,
+                        1,
+                        59
+                    ],
+                    "binding": {
+                        "behaviorId": 44203,
+                        "param1": 458756,
+                        "param2": 173
+                    },
+                    "layerMask": 172,
+                    "windowMs": 50,
+                    "idleMs": 173,
+                    "releaseOnLastKey": true,
+                    "enabled": true
+                }
+            }
+        }
+    },
+    "payload": "08ab01aa06261a240802101f1a1e0a0300013b120b08d6b2051084801c18ad0118ac01203228ad0130013801",
+    "frame": "ab08acab01aa06261a240802101f1a1e0a0300013b120b08d6b2051084801c18acad0118acac01203228acad0130013801ad"
+}

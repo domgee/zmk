@@ -1,0 +1,80 @@
+# Copyright (c) 2026 The ZMK Contributors
+# SPDX-License-Identifier: MIT
+
+description: |
+  Studio transports for the host tests. Each child node sends one request or runs one command at a
+  fixed time. The responses are logged as hex.
+
+compatible: "zmk,studio-rpc-test"
+
+properties:
+  tx-mode:
+    type: string
+    default: sync
+    description: |
+      How the transports send.
+      sync: take everything at once.
+      chunk <n>: take at most n bytes at a time.
+      fail <n>: return an error from the n-th call of each message.
+      reject: start a send that is refused at once, so no completion follows.
+      async-usb <ms n>: a work item takes n bytes after the given time and completes. The RPC thread
+      releases the send.
+      async-ble <ms n>: hand over n bytes, then a work item completes and releases the send after
+      the given time.
+      0 ms means no completion and 0 bytes means everything.
+    enum:
+      - sync
+      - chunk
+      - fail
+      - reject
+      - async-usb
+      - async-ble
+  tx-args:
+    type: array
+    default: [0, 0]
+    description: Arguments of tx-mode
+
+child-binding:
+  description: One request or command
+
+  properties:
+    at-ms:
+      type: int
+      required: true
+      description: Time since boot. A request at this time is answered before the next millisecond.
+    boot:
+      type: int
+      default: 0
+      description: Number of the boot in which this runs, for tests with several boots
+    frame:
+      type: uint8-array
+      description: Bytes to receive, with the start and end byte. See tests/studio/tools/frames.py.
+    command:
+      type: string
+      description: |
+        Runs on the key thread.
+        set-tx-mode: use tx-mode and args from now on.
+        complete-tx: complete the running async send now.
+        force-transport <n>: switch as after an endpoint change, 0 to USB and 1 to Bluetooth.
+        connect-client <n>: a new client connects to transport n.
+        notify-unsaved <0|1>: raise the notification about unsaved changes.
+        exit: end this boot. Every boot needs one.
+      enum:
+        - set-tx-mode
+        - complete-tx
+        - force-transport
+        - connect-client
+        - notify-unsaved
+        - exit
+    args:
+      type: array
+      default: [0, 0]
+    tx-mode:
+      type: string
+      enum:
+        - sync
+        - chunk
+        - fail
+        - reject
+        - async-usb
+        - async-ble

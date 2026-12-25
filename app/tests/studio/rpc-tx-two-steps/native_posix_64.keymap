@@ -1,0 +1,24 @@
+#include "../behavior_keymap.dtsi"
+
+&kscan {
+    events = <
+        ZMK_MOCK_PRESS(0,0,10)
+        ZMK_MOCK_RELEASE(0,0,10)
+    >;
+};
+
+&studio_test {
+    tx-mode = "async-usb";
+    tx-args = <10 4>;
+
+    /* request_id: 1 core { get_lock_state: true }, then request_id: 2 core { get_lock_state: true } */
+    requests_100 {
+        at-ms = <100>;
+        frame = [ab 08 01 1a 02 10 01 ad ab 08 02 1a 02 10 01 ad];
+    };
+
+    exit_500 {
+        at-ms = <500>;
+        command = "exit";
+    };
+};

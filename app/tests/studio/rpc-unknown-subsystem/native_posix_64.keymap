@@ -1,0 +1,33 @@
+#include "../behavior_keymap.dtsi"
+
+&kscan {
+    events = <
+        ZMK_MOCK_PRESS(0,0,10)
+        ZMK_MOCK_RELEASE(0,0,10)
+    >;
+};
+
+&studio_test {
+    /* request_id: 7, then field 99, which no subsystem has */
+    request_100 {
+        at-ms = <100>;
+        frame = [ab 08 07 9a 06 02 08 01 ad];
+    };
+
+    /* request_id: 8 core { lock: true } */
+    request_200 {
+        at-ms = <200>;
+        frame = [ab 08 08 1a 02 18 01 ad];
+    };
+
+    /* request_id: 9 core { get_lock_state: true } */
+    request_300 {
+        at-ms = <300>;
+        frame = [ab 08 09 1a 02 10 01 ad];
+    };
+
+    exit_400 {
+        at-ms = <400>;
+        command = "exit";
+    };
+};

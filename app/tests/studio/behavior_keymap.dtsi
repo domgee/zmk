@@ -1,0 +1,28 @@
+#include "common.dtsi"
+
+/ {
+    keymap {
+        compatible = "zmk,keymap";
+
+        default_layer {
+            bindings = <
+                &kp A &kp B
+                &mo 1 &studio_unlock
+            >;
+        };
+
+        second_layer {
+            bindings = <
+                &kp C &kp D
+                &trans &trans
+            >;
+        };
+
+        third_layer {
+            bindings = <
+                &kp E &kp F
+                &none &none
+            >;
+        };
+    };
+};

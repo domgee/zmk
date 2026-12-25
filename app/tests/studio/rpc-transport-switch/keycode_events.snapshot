@@ -1,0 +1,16 @@
+boot 0 tx complete
+boot 0 force transport 1
+pressed: usage_page 0x07 keycode 0x04 implicit_mods 0x00 explicit_mods 0x00
+boot 0 tx complete
+boot 0 tx complete
+boot 0 tx complete
+boot 0 usb reply ab0a3a08012a36323412320a0454657374120608c80110c801120908c80110c80118c801120908c80110c80120c801120c08c80110c80118c80120c801ad
+released: usage_page 0x07 keycode 0x04 implicit_mods 0x00 explicit_mods 0x00
+boot 0 ble reply ab0a0608021a021001ad
+boot 0 force transport 0
+boot 0 usb cut (-5) ab0a3a08032a36323412320a04546573
+boot 0 force transport 1
+boot 0 ble reply ab0a0608041a021001ad
+boot 0 force transport 0
+boot 0 usb reply abab0a0608051a021001ad
+boot 0 exit

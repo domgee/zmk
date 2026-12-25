@@ -1,0 +1,7 @@
+boot 0 usb reply ab0a06080112021001ad
+boot 0 usb reply ab120412020801ad
+boot 0 usb reply ab0a0608022a021800ad
+boot 0 force transport 1
+boot 0 ble reply ab120412020800ad
+boot 0 ble reply ab0a06080312021001ad
+boot 0 exit

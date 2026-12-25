@@ -1,0 +1,36 @@
+#include "../behavior_keymap.dtsi"
+
+&kscan {
+    events = <
+        ZMK_MOCK_PRESS(0,0,10)
+        ZMK_MOCK_RELEASE(0,0,10)
+    >;
+};
+
+&studio_test {
+    tx-mode = "chunk";
+    tx-args = <1 0>;
+
+    /* request_id: 171 core { get_lock_state: true } */
+    request_100 {
+        at-ms = <100>;
+        frame = [ab 08 ac ab 01 1a 02 10 01 ad];
+    };
+
+    /* request_id: 22316 core { get_lock_state: true } */
+    request_200 {
+        at-ms = <200>;
+        frame = [ab 08 ac ac ae 01 1a 02 10 01 ad];
+    };
+
+    /* request_id: 173 core { get_device_info: true } */
+    request_300 {
+        at-ms = <300>;
+        frame = [ab 08 ac ad 01 1a 02 08 01 ad];
+    };
+
+    exit_400 {
+        at-ms = <400>;
+        command = "exit";
+    };
+};

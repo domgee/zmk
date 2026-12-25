@@ -1,0 +1,292 @@
+/*
+ * Copyright (c) 2026 The ZMK Contributors
+ *
+ * SPDX-License-Identifier: MIT
+ */
+
+#define DT_DRV_COMPAT zmk_studio_rpc_test
+
+#include <stdlib.h>
+
+#include <zephyr/device.h>
+#include <zephyr/init.h>
+#include <zephyr/kernel.h>
+#include <zephyr/logging/log.h>
+#include <zephyr/sys/ring_buffer.h>
+#include <zephyr/sys/util.h>
+
+#include <cmdline.h>
+#include <soc.h>
+
+#include <zmk/studio/rpc.h>
+#include <zmk/studio/tx_op.h>
+
+LOG_MODULE_DECLARE(zmk_studio, CONFIG_ZMK_STUDIO_LOG_LEVEL);
+
+BUILD_ASSERT(DT_NUM_INST_STATUS_OKAY(DT_DRV_COMPAT) == 1,
+             "The Studio test transport needs one zmk,studio-rpc-test node");
+
+// Named after the tokens of the devicetree strings
+enum tx_mode {
+    TX_MODE_sync,
+    TX_MODE_chunk,
+    TX_MODE_fail,
+    TX_MODE_reject,
+    TX_MODE_async_usb,
+    TX_MODE_async_ble,
+};
+
+enum test_command {
+    COMMAND_receive_frame,
+    COMMAND_set_tx_mode,
+    COMMAND_complete_tx,
+    COMMAND_force_transport,
+    COMMAND_connect_client,
+    COMMAND_notify_unsaved,
+    COMMAND_exit,
+};
+
+struct test_item {
+    struct k_work_delayable work;
+    uint32_t at_ms;
+    uint32_t boot;
+    enum test_command command;
+    enum tx_mode tx_mode;
+    uint32_t args[2];
+    const uint8_t *frame;
+    size_t frame_len;
+    size_t received;
+};
+
+#define TX_MODE(node_id) _CONCAT(TX_MODE_, DT_STRING_TOKEN(node_id, tx_mode))
+
+static enum tx_mode tx_mode = TX_MODE(DT_DRV_INST(0));
+static uint32_t tx_args[2] = DT_INST_PROP(0, tx_args);
+static uint32_t tx_calls;
+
+ZMK_RPC_TX_OP_DEFINE(tx_op);
+
+static uint32_t boot;
+
+// Bytes of the current message that left the keyboard
+static uint8_t wire[1024];
+static size_t wire_len;
+
+static void take_bytes(struct ring_buf *buf, uint32_t max) {
+    uint32_t len = max == 0 ? sizeof(wire) : max;
+    wire_len += ring_buf_get(buf, &wire[wire_len], MIN(len, sizeof(wire) - wire_len));
+}
+
+// The console cuts lines at 255 characters
+#define LOG_LINE_BYTES 64
+
+static void log_wire(const char *transport, int err) {
+    char hex[2 * LOG_LINE_BYTES + 1];
+    size_t logged = MIN(wire_len, LOG_LINE_BYTES);
+
+    bin2hex(wire, logged, hex, sizeof(hex));
+    if (err == 0) {
+        LOG_INF("studio_test: boot %d %s reply %s", boot, transport, hex);
+    } else {
+        LOG_INF("studio_test: boot %d %s cut (%d) %s", boot, transport, err,
+                wire_len > 0 ? hex : "nothing");
+    }
+
+    while (logged < wire_len) {
+        size_t len = MIN(wire_len - logged, LOG_LINE_BYTES);
+        bin2hex(&wire[logged], len, hex, sizeof(hex));
+        LOG_INF("studio_test: boot %d %s more %s", boot, transport, hex);
+        logged += len;
+    }
+
+    wire_len = 0;
+}
+
+static void complete_tx_cb(struct k_work *work) {
+    LOG_INF("studio_test: boot %d tx complete", boot);
+
+    if (tx_mode == TX_MODE_async_usb) {
+        take_bytes(zmk_rpc_get_tx_buf(), tx_args[1]);
+        zmk_rpc_tx_op_complete(&tx_op, 0);
+    } else {
+        zmk_rpc_tx_op_complete(&tx_op, 0);
+        zmk_rpc_tx_op_release(&tx_op);
+    }
+}
+
+static K_WORK_DELAYABLE_DEFINE(complete_tx_work, complete_tx_cb);
+
+static int send_async(struct ring_buf *buf) {
+    int err = zmk_rpc_tx_op_start(&tx_op);
+    if (err < 0) {
+        return err;
+    }
+
+    // The mode can change while this waits
+    bool release_after_wait = tx_mode == TX_MODE_async_usb;
+    if (!release_after_wait) {
+        take_bytes(buf, tx_args[1]);
+    }
+
+    if (tx_args[0] > 0) {
+        k_work_schedule(&complete_tx_work, K_MSEC(tx_args[0]));
+    }
+
+    err = zmk_rpc_tx_op_wait(&tx_op, K_MSEC(CONFIG_ZMK_STUDIO_TRANSPORT_TX_TIMEOUT_MS));
+
+    if (release_after_wait) {
+        k_work_cancel_delayable(&complete_tx_work);
+        zmk_rpc_tx_op_release(&tx_op);
+    }
+
+    return err;
+}
+
+static int send_step(struct ring_buf *buf) {
+    switch (tx_mode) {
+    case TX_MODE_sync:
+        take_bytes(buf, 0);
+        return 0;
+    case TX_MODE_chunk:
+        take_bytes(buf, tx_args[0]);
+        return 0;
+    case TX_MODE_fail:
+        if (tx_calls == tx_args[0]) {
+            return -EIO;
+        }
+        take_bytes(buf, 0);
+        return 0;
+    case TX_MODE_reject: {
+        int err = zmk_rpc_tx_op_start(&tx_op);
+        if (err < 0) {
+            return err;
+        }
+        zmk_rpc_tx_op_release(&tx_op);
+        return -EIO;
+    }
+    case TX_MODE_async_usb:
+    case TX_MODE_async_ble:
+        return send_async(buf);
+    }
+
+    return -EINVAL;
+}
+
+static int test_tx_notify(struct ring_buf *buf, size_t added, bool msg_done, void *user_data) {
+    int err = 0;
+
+    tx_calls++;
+    while (err == 0 && (msg_done ? !ring_buf_is_empty(buf) : ring_buf_space_get(buf) == 0)) {
+        err = send_step(buf);
+    }
+
+    if (msg_done || err < 0) {
+        log_wire(user_data, err);
+        tx_calls = 0;
+    }
+
+    return err;
+}
+
+static void *usb_user_data(void) { return "usb"; }
+
+static void *ble_user_data(void) { return "ble"; }
+
+ZMK_RPC_TRANSPORT(test_usb, ZMK_TRANSPORT_USB, NULL, NULL, usb_user_data, test_tx_notify);
+ZMK_RPC_TRANSPORT(test_ble, ZMK_TRANSPORT_BLE, NULL, NULL, ble_user_data, test_tx_notify);
+
+static void receive_frame(struct test_item *item) {
+    item->received += ring_buf_put(zmk_rpc_get_rx_buf(), &item->frame[item->received],
+                                   item->frame_len - item->received);
+    zmk_rpc_rx_notify();
+
+    if (item->received < item->frame_len) {
+        // Give the RPC thread time to make room
+        k_work_schedule(&item->work, K_MSEC(1));
+    }
+}
+
+static void test_item_cb(struct k_work *work) {
+    struct test_item *item = CONTAINER_OF(k_work_delayable_from_work(work), struct test_item, work);
+
+    switch (item->command) {
+    case COMMAND_receive_frame:
+        receive_frame(item);
+        break;
+    case COMMAND_set_tx_mode:
+        tx_mode = item->tx_mode;
+        memcpy(tx_args, item->args, sizeof(tx_args));
+        break;
+    case COMMAND_complete_tx:
+        k_work_reschedule(&complete_tx_work, K_NO_WAIT);
+        break;
+    case COMMAND_force_transport:
+        LOG_INF("studio_test: boot %d force transport %d", boot, item->args[0]);
+        zmk_rpc_test_force_transport(item->args[0]);
+        break;
+    case COMMAND_connect_client:
+        zmk_rpc_client_connected(item->args[0]);
+        break;
+    case COMMAND_notify_unsaved:
+        LOG_INF("studio_test: boot %d notify unsaved %d", boot, item->args[0]);
+        raise_zmk_studio_rpc_notification((struct zmk_studio_rpc_notification){
+            .notification =
+                ZMK_RPC_NOTIFICATION(keymap, unsaved_changes_status_changed, item->args[0] != 0)});
+        break;
+    case COMMAND_exit:
+        LOG_INF("studio_test: boot %d exit", boot);
+        exit(0);
+    }
+}
+
+#define HAS_FRAME(node_id) DT_NODE_HAS_PROP(node_id, frame)
+
+#define TEST_FRAME(node_id)                                                                        \
+    COND_CODE_1(HAS_FRAME(node_id),                                                                \
+                (static const uint8_t _CONCAT(frame_, node_id)[] = DT_PROP(node_id, frame);), ())
+
+DT_INST_FOREACH_CHILD(0, TEST_FRAME)
+
+#define TEST_ITEM(node_id)                                                                         \
+    {.work = Z_WORK_DELAYABLE_INITIALIZER(test_item_cb),                                           \
+     .at_ms = DT_PROP(node_id, at_ms),                                                             \
+     .boot = DT_PROP(node_id, boot),                                                               \
+     .args = DT_PROP(node_id, args),                                                               \
+     .tx_mode =                                                                                    \
+         COND_CODE_1(DT_NODE_HAS_PROP(node_id, tx_mode), (TX_MODE(node_id)), (TX_MODE_sync)),      \
+     COND_CODE_1(HAS_FRAME(node_id),                                                               \
+                 (.command = COMMAND_receive_frame, .frame = _CONCAT(frame_, node_id),             \
+                  .frame_len = sizeof(_CONCAT(frame_, node_id)), ),                                \
+                 (.command = _CONCAT(COMMAND_, DT_STRING_TOKEN(node_id, command)), ))},
+
+static struct test_item test_items[] = {DT_INST_FOREACH_CHILD(0, TEST_ITEM)};
+
+static void add_boot_option(void) {
+    static struct args_struct_t options[] = {{.option = "studio-test-boot",
+                                              .name = "n",
+                                              .type = 'u',
+                                              .dest = (void *)&boot,
+                                              .descript = "Number of this boot in a Studio test"},
+                                             ARG_TABLE_ENDMARKER};
+
+    native_add_command_line_opts(options);
+}
+
+NATIVE_TASK(add_boot_option, PRE_BOOT_1, 1);
+
+static int test_rpc_transport_init(void) {
+    // An option that is not given is set to the highest value
+    if (boot == UINT32_MAX) {
+        boot = 0;
+    }
+
+    for (int i = 0; i < ARRAY_SIZE(test_items); i++) {
+        if (test_items[i].boot == boot) {
+            k_work_schedule(&test_items[i].work, K_TIMEOUT_ABS_MS(test_items[i].at_ms));
+        }
+    }
+
+    return 0;
+}
+
+SYS_INIT(test_rpc_transport_init, APPLICATION, CONFIG_APPLICATION_INIT_PRIORITY);

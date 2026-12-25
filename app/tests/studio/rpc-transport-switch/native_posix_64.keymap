@@ -1,0 +1,93 @@
+#include "../behavior_keymap.dtsi"
+
+&kscan {
+    events = <
+        ZMK_MOCK_PRESS(0,0,135)
+        ZMK_MOCK_RELEASE(0,0,10)
+    >;
+};
+
+&studio_test {
+    tx-mode = "async-usb";
+    tx-args = <20 0>;
+
+    /* request_id: 1 keymap { get_physical_layouts: true } */
+    request_100 {
+        at-ms = <100>;
+        frame = [ab 08 01 2a 02 30 01 ad];
+    };
+
+    force_transport_130 {
+        at-ms = <130>;
+        command = "force-transport";
+        args = <1 0>;
+    };
+
+    set_tx_mode_900 {
+        at-ms = <900>;
+        command = "set-tx-mode";
+        tx-mode = "sync";
+        args = <0 0>;
+    };
+
+    /* request_id: 2 core { get_lock_state: true } */
+    request_1000 {
+        at-ms = <1000>;
+        frame = [ab 08 02 1a 02 10 01 ad];
+    };
+
+    force_transport_1100 {
+        at-ms = <1100>;
+        command = "force-transport";
+        args = <0 0>;
+    };
+
+    set_tx_mode_1150 {
+        at-ms = <1150>;
+        command = "set-tx-mode";
+        tx-mode = "fail";
+        args = <2 0>;
+    };
+
+    /* request_id: 3 keymap { get_physical_layouts: true } */
+    request_1200 {
+        at-ms = <1200>;
+        frame = [ab 08 03 2a 02 30 01 ad];
+    };
+
+    set_tx_mode_1250 {
+        at-ms = <1250>;
+        command = "set-tx-mode";
+        tx-mode = "sync";
+        args = <0 0>;
+    };
+
+    force_transport_1300 {
+        at-ms = <1300>;
+        command = "force-transport";
+        args = <1 0>;
+    };
+
+    /* request_id: 4 core { get_lock_state: true } */
+    request_1400 {
+        at-ms = <1400>;
+        frame = [ab 08 04 1a 02 10 01 ad];
+    };
+
+    force_transport_1500 {
+        at-ms = <1500>;
+        command = "force-transport";
+        args = <0 0>;
+    };
+
+    /* request_id: 5 core { get_lock_state: true } */
+    request_1600 {
+        at-ms = <1600>;
+        frame = [ab 08 05 1a 02 10 01 ad];
+    };
+
+    exit_1700 {
+        at-ms = <1700>;
+        command = "exit";
+    };
+};

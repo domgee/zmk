@@ -88,6 +88,12 @@ config ZMK_STUDIO_TRANSPORT_TX_TIMEOUT_MS
       When the client takes no data for this long, the rest of the message is
       dropped.
 
+config ZMK_STUDIO_TRANSPORT_TEST
+    bool "Test transport"
+    depends on ARCH_POSIX
+    help
+      Send requests from the devicetree and log the responses, for the host tests.
+
 endmenu
 
 config ZMK_STUDIO_RPC_THREAD_STACK_SIZE

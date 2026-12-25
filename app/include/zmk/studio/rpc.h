@@ -239,6 +239,13 @@ void zmk_rpc_rx_notify(void);
  */
 void zmk_rpc_client_connected(enum zmk_transport transport);
 
+#if IS_ENABLED(CONFIG_ZMK_STUDIO_TRANSPORT_TEST)
+/**
+ * @brief Switch the transport as after an endpoint change. The host has no real endpoints.
+ */
+void zmk_rpc_test_force_transport(enum zmk_transport transport);
+#endif // IS_ENABLED(CONFIG_ZMK_STUDIO_TRANSPORT_TEST)
+
 #define ZMK_RPC_TRANSPORT(name, _transport, _rx_start, _rx_stop, _tx_user_data, _tx_notify)        \
     STRUCT_SECTION_ITERABLE(zmk_rpc_transport, name) = {                                           \
         .transport = _transport,                                                                   \

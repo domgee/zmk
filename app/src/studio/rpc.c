@@ -483,6 +483,10 @@ static void change_transport(enum zmk_transport transport) {
 #endif
 }
 
+#if IS_ENABLED(CONFIG_ZMK_STUDIO_TRANSPORT_TEST)
+void zmk_rpc_test_force_transport(enum zmk_transport transport) { change_transport(transport); }
+#endif // IS_ENABLED(CONFIG_ZMK_STUDIO_TRANSPORT_TEST)
+
 static int studio_rpc_listener_cb(const zmk_event_t *eh) {
     struct zmk_endpoint_changed *ep_changed = as_zmk_endpoint_changed(eh);
     if (ep_changed) {

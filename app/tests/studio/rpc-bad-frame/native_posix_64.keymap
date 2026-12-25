@@ -1,0 +1,48 @@
+#include "../behavior_keymap.dtsi"
+
+#define BYTES_10 01 02 03 04 05 06 07 08 09 0a
+#define BYTES_100 BYTES_10 BYTES_10 BYTES_10 BYTES_10 BYTES_10 BYTES_10 BYTES_10 BYTES_10 BYTES_10 BYTES_10
+
+&kscan {
+    events = <
+        ZMK_MOCK_PRESS(0,0,10)
+        ZMK_MOCK_RELEASE(0,0,10)
+    >;
+};
+
+&studio_test {
+    /* A complete frame whose request id has no end */
+    garbage_100 {
+        at-ms = <100>;
+        frame = [ab 08 ff ad];
+    };
+
+    /* A complete frame of 600 bytes, longer than the RX buffer */
+    too_long_200 {
+        at-ms = <200>;
+        frame = [ab BYTES_100 BYTES_100 BYTES_100 BYTES_100 BYTES_100 BYTES_100 ad];
+    };
+
+    /* Bytes outside a frame */
+    outside_frame_300 {
+        at-ms = <300>;
+        frame = [01 02 ad 03];
+    };
+
+    /* The start of a request, cut off by request_id: 5 core { get_lock_state: true } */
+    start_in_frame_400 {
+        at-ms = <400>;
+        frame = [ab 08 04 1a ab 08 05 1a 02 10 01 ad];
+    };
+
+    /* request_id: 6 core { get_lock_state: true } */
+    request_500 {
+        at-ms = <500>;
+        frame = [ab 08 06 1a 02 10 01 ad];
+    };
+
+    exit_600 {
+        at-ms = <600>;
+        command = "exit";
+    };
+};

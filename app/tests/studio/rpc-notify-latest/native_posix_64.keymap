@@ -1,0 +1,38 @@
+#include "../behavior_keymap.dtsi"
+
+&kscan {
+    events = <
+        ZMK_MOCK_PRESS(1,1,200)
+        ZMK_MOCK_RELEASE(1,1,60)
+        ZMK_MOCK_PRESS(0,0,60)
+        ZMK_MOCK_RELEASE(0,0,60)
+    >;
+};
+
+&studio_test {
+    tx-mode = "async-ble";
+    tx-args = <500 0>;
+
+    /* request_id: 1 core { get_lock_state: true } */
+    request_100 {
+        at-ms = <100>;
+        frame = [ab 08 01 1a 02 10 01 ad];
+    };
+
+    notify_unsaved_250 {
+        at-ms = <250>;
+        command = "notify-unsaved";
+        args = <1 0>;
+    };
+
+    notify_unsaved_300 {
+        at-ms = <300>;
+        command = "notify-unsaved";
+        args = <0 0>;
+    };
+
+    exit_3000 {
+        at-ms = <3000>;
+        command = "exit";
+    };
+};
