@@ -712,9 +712,10 @@ int zmk_keymap_reset_settings(void) { return -ENOTSUP; }
 
 #endif // IS_ENABLED(CONFIG_ZMK_KEYMAP_SETTINGS_STORAGE)
 
-static int invoke_position_binding(uint8_t source, const struct zmk_behavior_binding *binding,
-                                   zmk_keymap_layer_id_t layer_id, uint32_t position, bool pressed,
-                                   int64_t timestamp) {
+static int zmk_keymap_apply_position_state(uint8_t source,
+                                           const struct zmk_behavior_binding *binding,
+                                           zmk_keymap_layer_id_t layer_id, uint32_t position,
+                                           bool pressed, int64_t timestamp) {
     struct zmk_behavior_binding_event event = {
         .layer = layer_id,
         .position = position,
@@ -739,8 +740,8 @@ static int release_position(uint8_t source, uint32_t position, int64_t timestamp
     struct zmk_behavior_binding binding = pressed_bindings[position].binding;
     pressed_bindings[position].valid = false;
 
-    int ret = invoke_position_binding(source, &binding, pressed_bindings[position].layer_id,
-                                      position, false, timestamp);
+    int ret = zmk_keymap_apply_position_state(source, &binding, pressed_bindings[position].layer_id,
+                                              position, false, timestamp);
 
     return ret > 0 ? -ENOTSUP : ret;
 }
@@ -770,8 +771,8 @@ static int press_position(uint8_t source, uint32_t position, int64_t timestamp) 
         pressed_bindings[position].layer_id = layer_id;
         pressed_bindings[position].valid = true;
 
-        int ret = invoke_position_binding(source, &pressed_bindings[position].binding, layer_id,
-                                          position, true, timestamp);
+        int ret = zmk_keymap_apply_position_state(source, &pressed_bindings[position].binding,
+                                                  layer_id, position, true, timestamp);
         if (ret > 0) {
             LOG_DBG("behavior processing to continue to next layer");
             pressed_bindings[position].valid = false;
