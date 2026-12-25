@@ -46,6 +46,17 @@ struct msg_postfix {
 
 typedef void (*zmk_split_wired_process_tx_callback_t)(void);
 
+/**
+ * @brief Drop the bytes that wait to be sent, when no transfer reads from the buffer.
+ *
+ * Lock the interrupts when one of them sends.
+ */
+static inline void zmk_split_wired_drop_pending(struct ring_buf *tx_buf) {
+    // Take back what a transfer claimed and did not finish
+    ring_buf_get_finish(tx_buf, 0);
+    ring_buf_get(tx_buf, NULL, ring_buf_size_get(tx_buf));
+}
+
 #if IS_ENABLED(CONFIG_ZMK_SPLIT_WIRED_UART_MODE_POLLING)
 
 void zmk_split_wired_poll_out(struct ring_buf *tx_buf, const struct device *uart);
@@ -88,6 +99,7 @@ struct zmk_split_wired_async_state {
 
 int zmk_split_wired_async_init(struct zmk_split_wired_async_state *state);
 void zmk_split_wired_async_tx(struct zmk_split_wired_async_state *state);
+void zmk_split_wired_async_tx_drop(struct zmk_split_wired_async_state *state);
 int zmk_split_wired_async_rx(struct zmk_split_wired_async_state *state);
 int zmk_split_wired_async_rx_cancel(struct zmk_split_wired_async_state *state);
 

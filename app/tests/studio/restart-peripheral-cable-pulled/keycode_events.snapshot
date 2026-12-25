@@ -1,0 +1,13 @@
+pressed: usage_page 0x07 keycode 0x04 implicit_mods 0x00 explicit_mods 0x00
+boot 0 split cable in
+released: usage_page 0x07 keycode 0x04 implicit_mods 0x00 explicit_mods 0x00
+boot 0 split sent some polls
+boot 0 usb reply ab0a070801aa06022800ad
+boot 0 split cable out
+boot 0 split sent some polls
+boot 0 split cable in
+boot 0 split sent some polls
+boot 0 usb reply ab0a070802aa06022800ad
+boot 0 split sent behavior bootload 1
+boot 0 split sent some polls
+boot 0 exit

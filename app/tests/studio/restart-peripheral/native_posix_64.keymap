@@ -11,11 +11,13 @@
     split_uart: split_uart {
         compatible = "zephyr,uart-emul";
         current-speed = <0>;
+        tx-fifo-size = <4096>;
     };
 
     wired_split {
         compatible = "zmk,wired-split";
         device = <&split_uart>;
+        half-duplex;
         detect-gpios = <&gpio0 1 GPIO_ACTIVE_HIGH>;
     };
 };
@@ -40,8 +42,8 @@
         frame = [ab 08 02 aa 06 04 2a 02 08 01 ad];
     };
 
-    log_split_120 {
-        at-ms = <120>;
+    log_split_140 {
+        at-ms = <140>;
         command = "log-split";
     };
 
@@ -57,42 +59,42 @@
         frame = [ab 08 03 aa 06 02 08 01 ad];
     };
 
-    log_split_220 {
-        at-ms = <220>;
-        command = "log-split";
-    };
-
-    /* request_id: 4 settings { restart { half: 1 } } */
-    request_230 {
-        at-ms = <230>;
-        frame = [ab 08 04 aa 06 04 2a 02 08 01 ad];
-    };
-
     log_split_240 {
         at-ms = <240>;
         command = "log-split";
     };
 
-    /* request_id: 5 settings { restart { half: 2 } } */
+    /* request_id: 4 settings { restart { half: 1 } } */
     request_250 {
         at-ms = <250>;
-        frame = [ab 08 05 aa 06 04 2a 02 08 02 ad];
+        frame = [ab 08 04 aa 06 04 2a 02 08 01 ad];
     };
 
-    log_split_260 {
-        at-ms = <260>;
+    log_split_290 {
+        at-ms = <290>;
         command = "log-split";
     };
 
-    set_split_cable_270 {
-        at-ms = <270>;
+    /* request_id: 5 settings { restart { half: 2 } } */
+    request_300 {
+        at-ms = <300>;
+        frame = [ab 08 05 aa 06 04 2a 02 08 02 ad];
+    };
+
+    log_split_340 {
+        at-ms = <340>;
+        command = "log-split";
+    };
+
+    set_split_cable_350 {
+        at-ms = <350>;
         command = "set-split-cable";
         args = <0 0>;
     };
 
     /* request_id: 6 settings { restart { half: 1 } } */
-    request_280 {
-        at-ms = <280>;
+    request_360 {
+        at-ms = <360>;
         frame = [ab 08 06 aa 06 04 2a 02 08 01 ad];
     };
 

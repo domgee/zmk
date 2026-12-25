@@ -125,6 +125,7 @@ void zmk_split_wired_fifo_fill(const struct device *dev, struct ring_buf *tx_buf
 enum ASYNC_STATE_BITS {
     ASYNC_STATE_BIT_RXBUF0_USED = 0,
     ASYNC_STATE_BIT_RXBUF1_USED,
+    ASYNC_STATE_BIT_TX_DROP,
 };
 
 void zmk_split_wired_async_tx(struct zmk_split_wired_async_state *state) {
@@ -145,6 +146,27 @@ void zmk_split_wired_async_tx(struct zmk_split_wired_async_state *state) {
     int err = uart_tx(state->uart, buf, claim_len, SYS_FOREVER_US);
     if (err < 0) {
         LOG_DBG("NO TX %d", err);
+    }
+}
+
+void zmk_split_wired_async_tx_drop(struct zmk_split_wired_async_state *state) {
+    unsigned int key = irq_lock();
+
+    // Leave the buffer to the callback while the UART reads from it
+    if (uart_tx_abort(state->uart) == 0) {
+        atomic_set_bit(&state->state, ASYNC_STATE_BIT_TX_DROP);
+    } else {
+        zmk_split_wired_drop_pending(state->tx_buf);
+    }
+
+    irq_unlock(key);
+}
+
+static void drop_after_tx(struct zmk_split_wired_async_state *state) {
+    zmk_split_wired_drop_pending(state->tx_buf);
+
+    if (state->dir_gpio) {
+        gpio_pin_set_dt(state->dir_gpio, 0);
     }
 }
 
@@ -179,12 +201,22 @@ static void async_uart_cb(const struct device *dev, struct uart_event *ev, void 
 
     switch (ev->type) {
     case UART_TX_ABORTED:
+        if (atomic_test_and_clear_bit(&state->state, ASYNC_STATE_BIT_TX_DROP)) {
+            drop_after_tx(state);
+            break;
+        }
+
         // This can only really occur for a TX timeout for a HW flow control UART setup. What to do
         // here in practice?
         LOG_WRN("TX Aborted");
         break;
     case UART_TX_DONE:
         LOG_DBG("TX Done %d", ev->data.tx.len);
+        if (atomic_test_and_clear_bit(&state->state, ASYNC_STATE_BIT_TX_DROP)) {
+            drop_after_tx(state);
+            break;
+        }
+
         ring_buf_get_finish(state->tx_buf, ev->data.tx.len);
         if (ring_buf_size_get(state->tx_buf) > 0) {
             zmk_split_wired_async_tx(state);

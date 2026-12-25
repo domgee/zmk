@@ -1,0 +1,87 @@
+#include "../behavior_keymap.dtsi"
+
+/*
+ * The cable is pulled while the restart waits for its turn to be sent. It is dropped and is not sent at the
+ * next connection, where a new one is.
+ */
+
+#include <dt-bindings/gpio/gpio.h>
+
+/ {
+    split_uart: split_uart {
+        compatible = "zephyr,uart-emul";
+        current-speed = <0>;
+        tx-fifo-size = <4096>;
+    };
+
+    wired_split {
+        compatible = "zmk,wired-split";
+        device = <&split_uart>;
+        half-duplex;
+        detect-gpios = <&gpio0 1 GPIO_ACTIVE_HIGH>;
+    };
+};
+
+&kscan {
+    events = <
+        ZMK_MOCK_PRESS(0,0,50)
+        ZMK_MOCK_RELEASE(0,0,10)
+    >;
+};
+
+&studio_test {
+    set_split_cable_100 {
+        at-ms = <100>;
+        command = "set-split-cable";
+        args = <1 0>;
+    };
+
+    log_split_200 {
+        at-ms = <200>;
+        command = "log-split";
+    };
+
+    /* request_id: 1 settings { restart { half: 1 } } */
+    request_210 {
+        at-ms = <210>;
+        frame = [ab 08 01 aa 06 04 2a 02 08 01 ad];
+    };
+
+    set_split_cable_211 {
+        at-ms = <211>;
+        command = "set-split-cable";
+        args = <0 0>;
+    };
+
+    log_split_300 {
+        at-ms = <300>;
+        command = "log-split";
+    };
+
+    set_split_cable_310 {
+        at-ms = <310>;
+        command = "set-split-cable";
+        args = <1 0>;
+    };
+
+    log_split_400 {
+        at-ms = <400>;
+        command = "log-split";
+    };
+
+    /* request_id: 2 settings { restart { half: 1 } } */
+    request_410 {
+        at-ms = <410>;
+        frame = [ab 08 02 aa 06 04 2a 02 08 01 ad];
+    };
+
+    log_split_450 {
+        at-ms = <450>;
+        command = "log-split";
+    };
+
+    exit_500 {
+        at-ms = <500>;
+        command = "exit";
+    };
+};

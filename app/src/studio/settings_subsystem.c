@@ -228,6 +228,10 @@ static void restart_peripheral_cb(struct k_work *work) {
 
     peripheral_restart.err =
         zmk_split_central_invoke_behavior(peripheral_restart.source, &binding, event, true);
+
+    if (peripheral_restart.err >= 0) {
+        zmk_split_central_peripheral_restarting(peripheral_restart.source);
+    }
 }
 
 static K_WORK_DEFINE(restart_peripheral_work, restart_peripheral_cb);

@@ -18,6 +18,8 @@ typedef int (*zmk_split_transport_central_status_changed_cb_t)(
 typedef int (*zmk_split_transport_central_send_command_t)(
     uint8_t source, struct zmk_split_transport_central_command cmd);
 typedef int (*zmk_split_transport_central_get_available_source_ids_t)(uint8_t *sources);
+// Optional, for a transport that does not notice that a peripheral restarts
+typedef void (*zmk_split_transport_central_peripheral_restarting_t)(uint8_t source);
 typedef int (*zmk_split_transport_central_set_status_callback_t)(
     zmk_split_transport_central_status_changed_cb_t cb);
 
@@ -27,6 +29,7 @@ struct zmk_split_transport_central_api {
     zmk_split_transport_set_enabled_t set_enabled;
     zmk_split_transport_get_status_t get_status;
     zmk_split_transport_central_set_status_callback_t set_status_callback;
+    zmk_split_transport_central_peripheral_restarting_t peripheral_restarting;
 };
 
 struct zmk_split_transport_central {

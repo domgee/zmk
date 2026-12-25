@@ -40,6 +40,13 @@ int zmk_split_central_invoke_behavior(uint8_t source, struct zmk_behavior_bindin
  */
 bool zmk_split_central_peripheral_connected(uint8_t source);
 
+/**
+ * @brief Release the keys held on a peripheral that was just told to restart.
+ *
+ * Call it on the system work queue, right after the command was sent.
+ */
+void zmk_split_central_peripheral_restarting(uint8_t source);
+
 #if IS_ENABLED(CONFIG_ZMK_SPLIT_PERIPHERAL_HID_INDICATORS)
 
 int zmk_split_central_update_hid_indicator(zmk_hid_indicators_t indicators);

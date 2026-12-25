@@ -134,6 +134,12 @@ bool zmk_split_central_peripheral_connected(uint8_t source) {
     return false;
 }
 
+void zmk_split_central_peripheral_restarting(uint8_t source) {
+    if (active_transport && active_transport->api && active_transport->api->peripheral_restarting) {
+        active_transport->api->peripheral_restarting(source);
+    }
+}
+
 #if IS_ENABLED(CONFIG_ZMK_SPLIT_PERIPHERAL_HID_INDICATORS)
 
 int zmk_split_central_update_hid_indicator(zmk_hid_indicators_t indicators) {

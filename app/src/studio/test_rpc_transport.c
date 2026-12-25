@@ -18,6 +18,7 @@
 #if DT_HAS_COMPAT_STATUS_OKAY(zmk_wired_split)
 #include <zephyr/drivers/gpio/gpio_emul.h>
 #include <zephyr/drivers/serial/uart_emul.h>
+#include <zephyr/sys/crc.h>
 #endif // DT_HAS_COMPAT_STATUS_OKAY(zmk_wired_split)
 
 #include <cmdline.h>
@@ -29,6 +30,10 @@
 #include "msg_framing.h"
 #include "test_commands.h"
 #include "test_uart.h"
+
+#if DT_HAS_COMPAT_STATUS_OKAY(zmk_wired_split)
+#include "../split/wired/wired.h"
+#endif // DT_HAS_COMPAT_STATUS_OKAY(zmk_wired_split)
 
 LOG_MODULE_DECLARE(zmk_studio, CONFIG_ZMK_STUDIO_LOG_LEVEL);
 
@@ -138,6 +143,8 @@ void sys_arch_reboot(int type) {
 
 #define SPLIT_NODE DT_COMPAT_GET_ANY_STATUS_OKAY(zmk_wired_split)
 
+static const struct device *split_uart = DEVICE_DT_GET(DT_PHANDLE(SPLIT_NODE, device));
+
 static void set_split_cable(bool is_in) {
     const struct gpio_dt_spec detect = GPIO_DT_SPEC_GET(SPLIT_NODE, detect_gpios);
 
@@ -145,21 +152,52 @@ static void set_split_cable(bool is_in) {
     gpio_emul_input_set(detect.port, detect.pin, is_in);
 }
 
+static void send_split_key(uint8_t position, bool pressed) {
+    struct {
+        struct event_envelope envelope;
+        struct msg_postfix postfix;
+    } __packed message = {
+        .envelope = {
+            .prefix = {.magic_prefix = ZMK_SPLIT_WIRED_ENVELOPE_MAGIC_PREFIX,
+                       .payload_size = sizeof(struct event_payload)},
+            .payload = {
+                .event = {.type = ZMK_SPLIT_TRANSPORT_PERIPHERAL_EVENT_TYPE_KEY_POSITION_EVENT,
+                          .data.key_position_event = {.position = position, .pressed = pressed}}}}};
+
+    message.postfix.crc = crc32_ieee((uint8_t *)&message.envelope, sizeof(message.envelope));
+    uart_emul_put_rx_data(split_uart, (uint8_t *)&message, sizeof(message));
+}
+
 static void log_split(void) {
-    uint8_t sent[64];
-    char text[sizeof(sent) + 1];
-    char hex[2 * sizeof(sent) + 1];
+    static uint8_t sent[DT_PROP(DT_PHANDLE(SPLIT_NODE, device), tx_fifo_size)];
+    size_t len = uart_emul_get_tx_data(split_uart, sent, sizeof(sent));
+    bool has_polls = false;
 
-    size_t len =
-        uart_emul_get_tx_data(DEVICE_DT_GET(DT_PHANDLE(SPLIT_NODE, device)), sent, sizeof(sent));
-    bin2hex(sent, len, hex, sizeof(hex));
+    for (size_t pos = 0; pos < len;) {
+        struct command_envelope envelope = {0};
+        memcpy(&envelope, &sent[pos], MIN(len - pos, sizeof(envelope)));
 
-    for (size_t i = 0; i < len; i++) {
-        text[i] = IN_RANGE(sent[i], ' ', '~') ? sent[i] : '.';
+        if (memcmp(envelope.prefix.magic_prefix, ZMK_SPLIT_WIRED_ENVELOPE_MAGIC_PREFIX,
+                   sizeof(envelope.prefix.magic_prefix)) != 0) {
+            LOG_INF("studio_test: boot %d split sent an unknown byte 0x%02x", boot, sent[pos]);
+            pos++;
+            continue;
+        }
+
+        const struct zmk_split_transport_central_command *cmd = &envelope.payload.cmd;
+        if (cmd->type == ZMK_SPLIT_TRANSPORT_CENTRAL_CMD_TYPE_POLL_EVENTS) {
+            has_polls = true;
+        } else if (cmd->type == ZMK_SPLIT_TRANSPORT_CENTRAL_CMD_TYPE_INVOKE_BEHAVIOR) {
+            LOG_INF("studio_test: boot %d split sent behavior %.16s %d", boot,
+                    cmd->data.invoke_behavior.behavior_dev, cmd->data.invoke_behavior.state);
+        } else {
+            LOG_INF("studio_test: boot %d split sent command %d", boot, cmd->type);
+        }
+
+        pos += MSG_EXTRA_SIZE + envelope.prefix.payload_size;
     }
-    text[len] = '\0';
 
-    LOG_INF("studio_test: boot %d split sent %s %s", boot, len > 0 ? hex : "nothing", text);
+    LOG_INF("studio_test: boot %d split sent %s polls", boot, has_polls ? "some" : "no");
 }
 
 #endif // DT_HAS_COMPAT_STATUS_OKAY(zmk_wired_split)
@@ -341,6 +379,9 @@ static void test_item_cb(struct k_work *work) {
 #if DT_HAS_COMPAT_STATUS_OKAY(zmk_wired_split)
     case COMMAND_set_split_cable:
         set_split_cable(item->args[0] != 0);
+        break;
+    case COMMAND_send_split_key:
+        send_split_key(item->args[0], item->args[1] != 0);
         break;
     case COMMAND_log_split:
         log_split();

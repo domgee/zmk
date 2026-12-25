@@ -1,0 +1,229 @@
+#define STUDIO_TEST_KEYS 8
+
+#include "../common.dtsi"
+
+/*
+ * The other half is told to restart while its keys are held, and does not come back to release them. A
+ * modifier is released, the key of a pending combo is typed and an undecided hold-tap is a tap. So is a key
+ * that was pressed before the command arrived. A half that did not restart can release its keys later
+ * without effect, and types on. Pulling the cable releases a key too.
+ */
+
+#include <dt-bindings/gpio/gpio.h>
+
+/ {
+    split_uart: split_uart {
+        compatible = "zephyr,uart-emul";
+        current-speed = <0>;
+        tx-fifo-size = <4096>;
+    };
+
+    wired_split {
+        compatible = "zmk,wired-split";
+        device = <&split_uart>;
+        half-duplex;
+        detect-gpios = <&gpio0 1 GPIO_ACTIVE_HIGH>;
+    };
+};
+
+/ {
+    keymap {
+        compatible = "zmk,keymap";
+
+        default_layer {
+            bindings = <
+                &kp LSHIFT &kp A &kp B &mt LCTRL D
+                &kp E      &none &none &none
+            >;
+        };
+    };
+};
+
+&kscan {
+    events = <
+        ZMK_MOCK_PRESS(0,0,50)
+        ZMK_MOCK_RELEASE(0,0,10)
+    >;
+};
+
+&studio_test {
+    /* request_id: 1 settings { write_slot { feature: FEATURE_COMBOS slot: 0 combo { key_positions: [1, 2] binding { behavior_id: 50397 param1: 458779 } layer_mask: 1 window_ms: 300 enabled: true } } } */
+    request_50 {
+        at-ms = <50>;
+        frame = [ab 08 01 aa 06 1b 1a 19 08 02 1a 15 0a 02 01 02 12 08 08 ba 93 06 10 9b 80 1c 18 01 20 ac ac 02 38 01 ad];
+    };
+
+    set_split_cable_100 {
+        at-ms = <100>;
+        command = "set-split-cable";
+        args = <1 0>;
+    };
+
+    send_split_key_200 {
+        at-ms = <200>;
+        command = "send-split-key";
+        args = <0 1>;
+    };
+
+    /* request_id: 2 settings { restart { half: 1 } } */
+    request_250 {
+        at-ms = <250>;
+        frame = [ab 08 02 aa 06 04 2a 02 08 01 ad];
+    };
+
+    log_split_390 {
+        at-ms = <390>;
+        command = "log-split";
+    };
+
+    send_split_key_400 {
+        at-ms = <400>;
+        command = "send-split-key";
+        args = <0 0>;
+    };
+
+    send_split_key_420 {
+        at-ms = <420>;
+        command = "send-split-key";
+        args = <4 1>;
+    };
+
+    send_split_key_440 {
+        at-ms = <440>;
+        command = "send-split-key";
+        args = <4 0>;
+    };
+
+    send_split_key_500 {
+        at-ms = <500>;
+        command = "send-split-key";
+        args = <1 1>;
+    };
+
+    /* request_id: 3 settings { restart { half: 1 } } */
+    request_520 {
+        at-ms = <520>;
+        frame = [ab 08 03 aa 06 04 2a 02 08 01 ad];
+    };
+
+    log_split_610 {
+        at-ms = <610>;
+        command = "log-split";
+    };
+
+    send_split_key_620 {
+        at-ms = <620>;
+        command = "send-split-key";
+        args = <1 0>;
+    };
+
+    send_split_key_640 {
+        at-ms = <640>;
+        command = "send-split-key";
+        args = <4 1>;
+    };
+
+    send_split_key_660 {
+        at-ms = <660>;
+        command = "send-split-key";
+        args = <4 0>;
+    };
+
+    send_split_key_700 {
+        at-ms = <700>;
+        command = "send-split-key";
+        args = <3 1>;
+    };
+
+    /* request_id: 4 settings { restart { half: 1 } } */
+    request_710 {
+        at-ms = <710>;
+        frame = [ab 08 04 aa 06 04 2a 02 08 01 ad];
+    };
+
+    log_split_810 {
+        at-ms = <810>;
+        command = "log-split";
+    };
+
+    send_split_key_820 {
+        at-ms = <820>;
+        command = "send-split-key";
+        args = <3 0>;
+    };
+
+    send_split_key_840 {
+        at-ms = <840>;
+        command = "send-split-key";
+        args = <4 1>;
+    };
+
+    send_split_key_860 {
+        at-ms = <860>;
+        command = "send-split-key";
+        args = <4 0>;
+    };
+
+    /* request_id: 5 settings { restart { half: 1 } } */
+    request_900 {
+        at-ms = <900>;
+        frame = [ab 08 05 aa 06 04 2a 02 08 01 ad];
+    };
+
+    send_split_key_910 {
+        at-ms = <910>;
+        command = "send-split-key";
+        args = <4 1>;
+    };
+
+    log_split_990 {
+        at-ms = <990>;
+        command = "log-split";
+    };
+
+    send_split_key_1000 {
+        at-ms = <1000>;
+        command = "send-split-key";
+        args = <4 0>;
+    };
+
+    send_split_key_1100 {
+        at-ms = <1100>;
+        command = "send-split-key";
+        args = <0 1>;
+    };
+
+    set_split_cable_1130 {
+        at-ms = <1130>;
+        command = "set-split-cable";
+        args = <0 0>;
+    };
+
+    log_split_1190 {
+        at-ms = <1190>;
+        command = "log-split";
+    };
+
+    set_split_cable_1200 {
+        at-ms = <1200>;
+        command = "set-split-cable";
+        args = <1 0>;
+    };
+
+    send_split_key_1250 {
+        at-ms = <1250>;
+        command = "send-split-key";
+        args = <4 1>;
+    };
+
+    send_split_key_1270 {
+        at-ms = <1270>;
+        command = "send-split-key";
+        args = <4 0>;
+    };
+
+    exit_1400 {
+        at-ms = <1400>;
+        command = "exit";
+    };
+};
