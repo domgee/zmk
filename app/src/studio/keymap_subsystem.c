@@ -37,6 +37,14 @@ static bool encode_layer_bindings(pb_ostream_t *stream, const pb_field_t *field,
             bb.param1 = binding->param1;
             bb.param2 = binding->param2;
         }
+#if IS_ENABLED(CONFIG_ZMK_BEHAVIOR_LOCAL_IDS_IN_BINDINGS)
+        else if (binding && binding->local_id != 0) {
+            // Report what is stored for a behavior that this firmware lacks
+            bb.behavior_id = binding->local_id;
+            bb.param1 = binding->param1;
+            bb.param2 = binding->param2;
+        }
+#endif // IS_ENABLED(CONFIG_ZMK_BEHAVIOR_LOCAL_IDS_IN_BINDINGS)
 
         if (!pb_encode_tag_for_field(stream, field)) {
             return false;
@@ -152,6 +160,9 @@ zmk_studio_Response set_layer_binding(const zmk_studio_Request *req) {
     }
 
     struct zmk_behavior_binding binding = (struct zmk_behavior_binding){
+#if IS_ENABLED(CONFIG_ZMK_BEHAVIOR_LOCAL_IDS_IN_BINDINGS)
+        .local_id = bid,
+#endif
         .behavior_dev = behavior_name,
         .param1 = set_req->binding.param1,
         .param2 = set_req->binding.param2,

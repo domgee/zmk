@@ -293,6 +293,22 @@ const char *zmk_behavior_find_behavior_name_from_local_id(zmk_behavior_local_id_
 static int behavior_local_id_init(void) {
     STRUCT_SECTION_FOREACH(zmk_behavior_local_id_map, item) {
         item->local_id = crc16_ansi(item->device->name, strlen(item->device->name));
+
+        // The build fails on these too, see scripts/check_behavior_local_ids.py
+        if (item->local_id == 0 || item->local_id == UINT16_MAX) {
+            LOG_ERR("Behavior %s gets the reserved id %d", item->device->name, item->local_id);
+        }
+
+        STRUCT_SECTION_FOREACH(zmk_behavior_local_id_map, other) {
+            if (other == item) {
+                break;
+            }
+
+            if (other->local_id == item->local_id) {
+                LOG_ERR("Behaviors %s and %s share the id %d", other->device->name,
+                        item->device->name, item->local_id);
+            }
+        }
     }
 
     return 0;

@@ -9,6 +9,19 @@ set(ZEPHYR_EXTRA_MODULES "${ZMK_EXTRA_MODULES};${CMAKE_CURRENT_SOURCE_DIR}/modul
 find_package(Zephyr REQUIRED HINTS ../zephyr)
 project(zmk)
 
+if(CONFIG_ZMK_BEHAVIOR_LOCAL_ID_TYPE_CRC16)
+  execute_process(
+    COMMAND ${CMAKE_COMMAND} -E env
+      PYTHONPATH=${ZEPHYR_BASE}/scripts/dts/python-devicetree/src
+      ${PYTHON_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/scripts/check_behavior_local_ids.py ${EDT_PICKLE}
+    RESULT_VARIABLE local_ids_result
+    ERROR_VARIABLE local_ids_error
+  )
+  if(NOT local_ids_result EQUAL 0)
+    message(FATAL_ERROR "The behaviors have no unique ids.\n${local_ids_error}")
+  endif()
+endif()
+
 zephyr_linker_sources(SECTIONS include/linker/zmk-behaviors.ld)
 zephyr_linker_sources(RODATA include/linker/zmk-events.ld)
 

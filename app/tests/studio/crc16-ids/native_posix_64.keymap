@@ -1,0 +1,25 @@
+#include "../behavior_keymap.dtsi"
+
+/*
+ * The ids come from the names of the behaviors, so they are the same in every build
+ */
+
+&kscan {
+    events = <
+        ZMK_MOCK_PRESS(0,0,50)
+        ZMK_MOCK_RELEASE(0,0,10)
+    >;
+};
+
+&studio_test {
+    /* request_id: 1 behaviors { list_all_behaviors: true } */
+    request_100 {
+        at-ms = <100>;
+        frame = [ab 08 01 22 02 08 01 ad];
+    };
+
+    exit_200 {
+        at-ms = <200>;
+        command = "exit";
+    };
+};
