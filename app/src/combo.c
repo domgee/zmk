@@ -59,6 +59,11 @@ struct combo_cfg {
 
 struct active_combo {
     uint16_t combo_idx;
+    // Copies of the settings that pressed the combo, so its release matches the press after the
+    // combo itself changed
+    struct zmk_behavior_binding behavior;
+    bool slow_release;
+    uint8_t key_count;
     // key_positions_pressed is filled with key_positions when the combo is pressed.
     // The keys are removed from this array when they are released.
     // Once this array is empty, the behavior is released.
@@ -278,7 +283,7 @@ static int release_pressed_keys() {
     return count;
 }
 
-static inline int press_combo_behavior(int combo_idx, const struct combo_cfg *combo,
+static inline int press_combo_behavior(int combo_idx, const struct zmk_behavior_binding *behavior,
                                        int32_t timestamp) {
     struct zmk_behavior_binding_event event = {
         .position = ZMK_VIRTUAL_KEY_POSITION_COMBO(combo_idx),
@@ -290,10 +295,10 @@ static inline int press_combo_behavior(int combo_idx, const struct combo_cfg *co
 
     last_combo_timestamp = timestamp;
 
-    return zmk_behavior_invoke_binding(&combo->behavior, event, true);
+    return zmk_behavior_invoke_binding(behavior, event, true);
 }
 
-static inline int release_combo_behavior(int combo_idx, const struct combo_cfg *combo,
+static inline int release_combo_behavior(int combo_idx, const struct zmk_behavior_binding *behavior,
                                          int32_t timestamp) {
     struct zmk_behavior_binding_event event = {
         .position = ZMK_VIRTUAL_KEY_POSITION_COMBO(combo_idx),
@@ -303,12 +308,12 @@ static inline int release_combo_behavior(int combo_idx, const struct combo_cfg *
 #endif
     };
 
-    return zmk_behavior_invoke_binding(&combo->behavior, event, false);
+    return zmk_behavior_invoke_binding(behavior, event, false);
 }
 
 static void move_pressed_keys_to_active_combo(struct active_combo *active_combo) {
 
-    int combo_length = MIN(pressed_keys_count, combos[active_combo->combo_idx].key_position_len);
+    int combo_length = MIN(pressed_keys_count, active_combo->key_count);
     for (int i = 0; i < combo_length; i++) {
         active_combo->key_positions_pressed[i] = pressed_keys[i];
     }
@@ -343,8 +348,15 @@ static void activate_combo(int combo_idx) {
         release_pressed_keys();
         return;
     }
+
+    active_combo->behavior = combos[combo_idx].behavior;
+    active_combo->slow_release = combos[combo_idx].slow_release;
+    active_combo->key_count = combos[combo_idx].key_position_len;
     move_pressed_keys_to_active_combo(active_combo);
-    press_combo_behavior(combo_idx, &combos[combo_idx],
+
+    // The behavior may raise events that move the active combos
+    struct zmk_behavior_binding behavior = active_combo->behavior;
+    press_combo_behavior(combo_idx, &behavior,
                          active_combo->key_positions_pressed[0].data.timestamp);
 }
 
@@ -364,8 +376,8 @@ static bool release_combo_key(int32_t position, int64_t timestamp) {
         struct active_combo *active_combo = &active_combos[combo_idx];
 
         bool key_released = false;
-        bool all_keys_pressed = active_combo->key_positions_pressed_count ==
-                                combos[active_combo->combo_idx].key_position_len;
+        bool all_keys_pressed =
+            active_combo->key_positions_pressed_count == active_combo->key_count;
         bool all_keys_released = true;
         for (int i = 0; i < active_combo->key_positions_pressed_count; i++) {
             if (key_released) {
@@ -380,9 +392,11 @@ static bool release_combo_key(int32_t position, int64_t timestamp) {
 
         if (key_released) {
             active_combo->key_positions_pressed_count--;
-            const struct combo_cfg *c = &combos[active_combo->combo_idx];
-            if ((c->slow_release && all_keys_released) || (!c->slow_release && all_keys_pressed)) {
-                release_combo_behavior(active_combo->combo_idx, c, timestamp);
+            if ((active_combo->slow_release && all_keys_released) ||
+                (!active_combo->slow_release && all_keys_pressed)) {
+                // The behavior may raise events that move the active combos
+                struct zmk_behavior_binding behavior = active_combo->behavior;
+                release_combo_behavior(active_combo->combo_idx, &behavior, timestamp);
             }
             if (all_keys_released) {
                 deactivate_combo(combo_idx);
