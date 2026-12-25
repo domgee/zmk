@@ -1,0 +1,109 @@
+#include "../behavior_keymap.dtsi"
+
+/*
+ * The other half restarts through its bootloader behavior, sent once over the cable. It is refused while
+ * the cable is out.
+ */
+
+#include <dt-bindings/gpio/gpio.h>
+
+/ {
+    split_uart: split_uart {
+        compatible = "zephyr,uart-emul";
+        current-speed = <0>;
+    };
+
+    wired_split {
+        compatible = "zmk,wired-split";
+        device = <&split_uart>;
+        detect-gpios = <&gpio0 1 GPIO_ACTIVE_HIGH>;
+    };
+};
+
+&kscan {
+    events = <
+        ZMK_MOCK_PRESS(0,0,50)
+        ZMK_MOCK_RELEASE(0,0,10)
+    >;
+};
+
+&studio_test {
+    /* request_id: 1 settings { get_info: true } */
+    request_100 {
+        at-ms = <100>;
+        frame = [ab 08 01 aa 06 02 08 01 ad];
+    };
+
+    /* request_id: 2 settings { restart { half: 1 } } */
+    request_110 {
+        at-ms = <110>;
+        frame = [ab 08 02 aa 06 04 2a 02 08 01 ad];
+    };
+
+    log_split_120 {
+        at-ms = <120>;
+        command = "log-split";
+    };
+
+    set_split_cable_200 {
+        at-ms = <200>;
+        command = "set-split-cable";
+        args = <1 0>;
+    };
+
+    /* request_id: 3 settings { get_info: true } */
+    request_210 {
+        at-ms = <210>;
+        frame = [ab 08 03 aa 06 02 08 01 ad];
+    };
+
+    log_split_220 {
+        at-ms = <220>;
+        command = "log-split";
+    };
+
+    /* request_id: 4 settings { restart { half: 1 } } */
+    request_230 {
+        at-ms = <230>;
+        frame = [ab 08 04 aa 06 04 2a 02 08 01 ad];
+    };
+
+    log_split_240 {
+        at-ms = <240>;
+        command = "log-split";
+    };
+
+    /* request_id: 5 settings { restart { half: 2 } } */
+    request_250 {
+        at-ms = <250>;
+        frame = [ab 08 05 aa 06 04 2a 02 08 02 ad];
+    };
+
+    log_split_260 {
+        at-ms = <260>;
+        command = "log-split";
+    };
+
+    set_split_cable_270 {
+        at-ms = <270>;
+        command = "set-split-cable";
+        args = <0 0>;
+    };
+
+    /* request_id: 6 settings { restart { half: 1 } } */
+    request_280 {
+        at-ms = <280>;
+        frame = [ab 08 06 aa 06 04 2a 02 08 01 ad];
+    };
+
+    /* request_id: 7 settings { get_info: true } */
+    request_500 {
+        at-ms = <500>;
+        frame = [ab 08 07 aa 06 02 08 01 ad];
+    };
+
+    exit_600 {
+        at-ms = <600>;
+        command = "exit";
+    };
+};

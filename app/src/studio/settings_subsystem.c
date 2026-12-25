@@ -6,11 +6,15 @@
 
 #include <stdio.h>
 
+#include <zephyr/kernel.h>
 #include <zephyr/logging/log.h>
+#include <zephyr/sys/reboot.h>
 
 LOG_MODULE_DECLARE(zmk_studio, CONFIG_ZMK_STUDIO_LOG_LEVEL);
 
 #include <drivers/behavior.h>
+
+#include <dt-bindings/zmk/reset.h>
 
 #include <zmk/behavior.h>
 #include <zmk/keymap.h>
@@ -195,7 +199,83 @@ zmk_studio_Response get_info(const zmk_studio_Request *req) {
     return SETTINGS_RESPONSE(get_info, info);
 }
 
+// Give the USB driver time to hand the last bytes of the response to the host
+#define RESTART_DELAY K_MSEC(100)
+
+static void restart_work_cb(struct k_work *work) { sys_reboot(RST_UF2); }
+
+static K_WORK_DELAYABLE_DEFINE(restart_work, restart_work_cb);
+
+static void restart_after_response(bool sent) {
+    // Restart also when the response failed, since the user asked for it and the app may be gone
+    LOG_INF("Restarting to the bootloader, response %s", sent ? "sent" : "failed");
+    k_work_schedule(&restart_work, RESTART_DELAY);
+}
+
+#if PERIPHERAL_COUNT > 0 && HAS_BOOTLOADER_BEHAVIOR
+
+static struct {
+    uint8_t source;
+    int err;
+} peripheral_restart;
+
+static void restart_peripheral_cb(struct k_work *work) {
+    struct zmk_behavior_binding binding = {.behavior_dev = DEVICE_DT_NAME(BOOTLOADER_NODE)};
+    struct zmk_behavior_binding_event event = {
+        .timestamp = k_uptime_get(),
+        .source = peripheral_restart.source,
+    };
+
+    peripheral_restart.err =
+        zmk_split_central_invoke_behavior(peripheral_restart.source, &binding, event, true);
+}
+
+static K_WORK_DEFINE(restart_peripheral_work, restart_peripheral_cb);
+
+static zmk_settings_RestartResponse restart_peripheral(uint8_t source) {
+    if (!zmk_split_central_peripheral_connected(source)) {
+        return zmk_settings_RestartResponse_RESTART_ERR_NOT_CONNECTED;
+    }
+
+    // Send it on the key thread, the only one that may write to the buffer of the wired split
+    struct k_work_sync sync;
+    peripheral_restart.source = source;
+    k_work_submit(&restart_peripheral_work);
+    k_work_flush(&restart_peripheral_work, &sync);
+
+    if (peripheral_restart.err < 0) {
+        LOG_WRN("Failed to restart peripheral %d (%d)", source, peripheral_restart.err);
+        return zmk_settings_RestartResponse_RESTART_ERR_GENERIC;
+    }
+
+    return zmk_settings_RestartResponse_RESTART_SENT;
+}
+
+#else
+
+static zmk_settings_RestartResponse restart_peripheral(uint8_t source) {
+    return zmk_settings_RestartResponse_RESTART_ERR_GENERIC;
+}
+
+#endif // PERIPHERAL_COUNT > 0 && HAS_BOOTLOADER_BEHAVIOR
+
+zmk_studio_Response restart(const zmk_studio_Request *req) {
+    uint32_t half = req->subsystem.settings.request_type.restart.half;
+
+    if (half == CENTRAL_HALF_ID) {
+        zmk_rpc_after_response(restart_after_response);
+        return SETTINGS_RESPONSE(restart, zmk_settings_RestartResponse_RESTART_SENT);
+    }
+
+    if (half > PERIPHERAL_COUNT) {
+        return SETTINGS_RESPONSE(restart, zmk_settings_RestartResponse_RESTART_ERR_INVALID_HALF);
+    }
+
+    return SETTINGS_RESPONSE(restart, restart_peripheral(half - 1));
+}
+
 ZMK_RPC_SUBSYSTEM_HANDLER(settings, get_info, ZMK_STUDIO_RPC_HANDLER_UNSECURED);
+ZMK_RPC_SUBSYSTEM_HANDLER(settings, restart, ZMK_STUDIO_RPC_HANDLER_SECURED);
 
 #if IS_ENABLED(CONFIG_ZMK_SETTINGS_STORE) && IS_ENABLED(CONFIG_ZMK_COMBO_RUNTIME)
 

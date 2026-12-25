@@ -1,0 +1,13 @@
+pressed: usage_page 0x07 keycode 0x04 implicit_mods 0x00 explicit_mods 0x00
+released: usage_page 0x07 keycode 0x04 implicit_mods 0x00 explicit_mods 0x00
+boot 0 notify unsaved 1
+boot 0 tx complete
+boot 0 usb reply ab0a070801aa06022800ad
+boot 0 restart type 0x57
+pressed: usage_page 0x07 keycode 0x04 implicit_mods 0x00 explicit_mods 0x00
+released: usage_page 0x07 keycode 0x04 implicit_mods 0x00 explicit_mods 0x00
+boot 1 notify unsaved 1
+boot 1 usb cut (-110) ab0a070802aa06022800ad
+boot 1 usb cut (-16) nothing
+boot 1 usb cut (-16) nothing
+boot 1 restart type 0x57

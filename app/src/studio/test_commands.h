@@ -22,6 +22,8 @@ enum test_command {
     COMMAND_set_uart,
     COMMAND_set_uart_host,
     COMMAND_log_uart,
+    COMMAND_set_split_cable,
+    COMMAND_log_split,
     COMMAND_exit,
 
     // Commands for the settings store

@@ -1,0 +1,67 @@
+#include "../behavior_keymap.dtsi"
+
+/*
+ * The reply waits longer than the delay of the restart. The keyboard restarts after the reply was
+ * confirmed, and in the second boot after the reply failed.
+ */
+
+&kscan {
+    events = <
+        ZMK_MOCK_PRESS(0,0,50)
+        ZMK_MOCK_RELEASE(0,0,10)
+    >;
+};
+
+&studio_test {
+    set_tx_mode_90_boot_0 {
+        at-ms = <90>;
+        command = "set-tx-mode";
+        tx-mode = "async-ble";
+        args = <500 0>;
+    };
+
+    /* request_id: 1 settings { restart { half: 0 } } */
+    request_100_boot_0 {
+        at-ms = <100>;
+        frame = [ab 08 01 aa 06 02 2a 00 ad];
+    };
+
+    notify_unsaved_550_boot_0 {
+        at-ms = <550>;
+        command = "notify-unsaved";
+        args = <1 0>;
+    };
+
+    exit_1500_boot_0 {
+        at-ms = <1500>;
+        command = "exit";
+    };
+
+    set_tx_mode_90_boot_1 {
+        at-ms = <90>;
+        boot = <1>;
+        command = "set-tx-mode";
+        tx-mode = "async-ble";
+        args = <0 0>;
+    };
+
+    /* request_id: 2 settings { restart { half: 0 } } */
+    request_100_boot_1 {
+        at-ms = <100>;
+        boot = <1>;
+        frame = [ab 08 02 aa 06 02 2a 00 ad];
+    };
+
+    notify_unsaved_2050_boot_1 {
+        at-ms = <2050>;
+        boot = <1>;
+        command = "notify-unsaved";
+        args = <1 0>;
+    };
+
+    exit_4000_boot_1 {
+        at-ms = <4000>;
+        boot = <1>;
+        command = "exit";
+    };
+};

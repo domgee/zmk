@@ -1,0 +1,68 @@
+#include "../behavior_keymap.dtsi"
+
+/*
+ * A restart needs the unlock. An unknown half is refused and does not restart anything. The left half
+ * restarts after its reply.
+ */
+
+&kscan {
+    events = <
+        ZMK_MOCK_PRESS(1,1,350)
+        ZMK_MOCK_RELEASE(1,1,20)
+    >;
+};
+
+&studio_test {
+    /* request_id: 1 settings { restart { half: 0 } } */
+    request_100 {
+        at-ms = <100>;
+        frame = [ab 08 01 aa 06 02 2a 00 ad];
+    };
+
+    /* request_id: 2 settings { get_info: true } */
+    request_300 {
+        at-ms = <300>;
+        frame = [ab 08 02 aa 06 02 08 01 ad];
+    };
+
+    /* request_id: 3 settings { restart { half: 1 } } */
+    request_400 {
+        at-ms = <400>;
+        frame = [ab 08 03 aa 06 04 2a 02 08 01 ad];
+    };
+
+    /* request_id: 4 settings { restart { half: 256 } } */
+    request_410 {
+        at-ms = <410>;
+        frame = [ab 08 04 aa 06 05 2a 03 08 80 02 ad];
+    };
+
+    /* request_id: 5 settings { restart { half: 4294967295 } } */
+    request_420 {
+        at-ms = <420>;
+        frame = [ab 08 05 aa 06 08 2a 06 08 ff ff ff ff 0f ad];
+    };
+
+    /* request_id: 6 settings { get_info: true } */
+    request_600 {
+        at-ms = <600>;
+        frame = [ab 08 06 aa 06 02 08 01 ad];
+    };
+
+    /* request_id: 7 settings { restart { half: 0 } } */
+    request_610 {
+        at-ms = <610>;
+        frame = [ab 08 07 aa 06 02 2a 00 ad];
+    };
+
+    /* request_id: 8 settings { get_info: true } */
+    request_660 {
+        at-ms = <660>;
+        frame = [ab 08 08 aa 06 02 08 01 ad];
+    };
+
+    exit_1000 {
+        at-ms = <1000>;
+        command = "exit";
+    };
+};

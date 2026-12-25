@@ -73,7 +73,9 @@ child-binding:
         set-uart-host <n 0|1>: the USB host is 0 suspended, 1 connected or 2 unplugged, and whether
           the port is open.
         log-uart: log whether the TX interrupt of the UART is on.
-        exit: end this boot. Every boot needs one.
+        set-split-cable <0|1>: the cable to the other half is out or in.
+        log-split: log the bytes sent over the cable since the last time.
+        exit: end this boot. Every boot needs one, unless it ends with a restart to the bootloader.
 
         These run on a thread with the priority of the RPC thread and need the settings store. A
         record is named by its id in the partition.
@@ -117,6 +119,8 @@ child-binding:
         - set-uart
         - set-uart-host
         - log-uart
+        - set-split-cable
+        - log-split
         - exit
         - log-store
         - reload-store

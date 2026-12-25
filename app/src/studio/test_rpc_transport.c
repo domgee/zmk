@@ -15,6 +15,11 @@
 #include <zephyr/sys/ring_buffer.h>
 #include <zephyr/sys/util.h>
 
+#if DT_HAS_COMPAT_STATUS_OKAY(zmk_wired_split)
+#include <zephyr/drivers/gpio/gpio_emul.h>
+#include <zephyr/drivers/serial/uart_emul.h>
+#endif // DT_HAS_COMPAT_STATUS_OKAY(zmk_wired_split)
+
 #include <cmdline.h>
 #include <soc.h>
 
@@ -121,6 +126,43 @@ void zmk_studio_test_uart_sent(const uint8_t *buf, size_t len) {
 }
 
 #endif // IS_ENABLED(CONFIG_ZMK_STUDIO_TEST_UART)
+
+// Replace the stub of the host, so a test shows the restart and its type. sys_reboot expects no
+// return.
+void sys_arch_reboot(int type) {
+    LOG_INF("studio_test: boot %d restart type 0x%x", boot, type);
+    exit(0);
+}
+
+#if DT_HAS_COMPAT_STATUS_OKAY(zmk_wired_split)
+
+#define SPLIT_NODE DT_COMPAT_GET_ANY_STATUS_OKAY(zmk_wired_split)
+
+static void set_split_cable(bool is_in) {
+    const struct gpio_dt_spec detect = GPIO_DT_SPEC_GET(SPLIT_NODE, detect_gpios);
+
+    LOG_INF("studio_test: boot %d split cable %s", boot, is_in ? "in" : "out");
+    gpio_emul_input_set(detect.port, detect.pin, is_in);
+}
+
+static void log_split(void) {
+    uint8_t sent[64];
+    char text[sizeof(sent) + 1];
+    char hex[2 * sizeof(sent) + 1];
+
+    size_t len =
+        uart_emul_get_tx_data(DEVICE_DT_GET(DT_PHANDLE(SPLIT_NODE, device)), sent, sizeof(sent));
+    bin2hex(sent, len, hex, sizeof(hex));
+
+    for (size_t i = 0; i < len; i++) {
+        text[i] = IN_RANGE(sent[i], ' ', '~') ? sent[i] : '.';
+    }
+    text[len] = '\0';
+
+    LOG_INF("studio_test: boot %d split sent %s %s", boot, len > 0 ? hex : "nothing", text);
+}
+
+#endif // DT_HAS_COMPAT_STATUS_OKAY(zmk_wired_split)
 
 static void complete_tx_cb(struct k_work *work) {
     LOG_INF("studio_test: boot %d tx complete", boot);
@@ -296,6 +338,14 @@ static void test_item_cb(struct k_work *work) {
                 zmk_studio_test_uart_is_tx_enabled() ? "on" : "off");
         break;
 #endif // IS_ENABLED(CONFIG_ZMK_STUDIO_TEST_UART)
+#if DT_HAS_COMPAT_STATUS_OKAY(zmk_wired_split)
+    case COMMAND_set_split_cable:
+        set_split_cable(item->args[0] != 0);
+        break;
+    case COMMAND_log_split:
+        log_split();
+        break;
+#endif // DT_HAS_COMPAT_STATUS_OKAY(zmk_wired_split)
     case COMMAND_exit:
         LOG_INF("studio_test: boot %d exit", boot);
         exit(0);
@@ -307,7 +357,7 @@ static void test_item_cb(struct k_work *work) {
         }
 #endif // IS_ENABLED(CONFIG_ZMK_SETTINGS_STORE)
 
-        LOG_ERR("The command needs the test UART or the settings store");
+        LOG_ERR("The command needs the test UART, a wired split or the settings store");
         exit(1);
     }
 }
