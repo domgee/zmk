@@ -24,6 +24,6 @@ zss: apply took 0 us
 zss: boot state 0, interrupted 0, unreadable 0, saves 1
 pressed: usage_page 0x07 keycode 0x1B implicit_mods 0x00 explicit_mods 0x00
 released: usage_page 0x07 keycode 0x1B implicit_mods 0x00 explicit_mods 0x00
-zss: boot 2 state 0, unsaved 0, interrupted 0, unreadable 0, old entries 0, checksum 9fefb2f3
+zss: boot 2 state 0, unsaved 0, interrupted 0, unreadable 0, old entries 0, checksum 73fca291
 zss: boot 2 records 0001 0002 0400
 boot 2 exit

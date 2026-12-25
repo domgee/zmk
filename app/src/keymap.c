@@ -20,6 +20,10 @@ LOG_MODULE_DECLARE(zmk, CONFIG_ZMK_LOG_LEVEL);
 #include <zmk/settings_store.h>
 #include <zmk/virtual_key_position.h>
 
+#if IS_ENABLED(CONFIG_ZMK_COMBO_RUNTIME)
+#include <zmk/combo_runtime.h>
+#endif
+
 #include <zmk/event_manager.h>
 #include <zmk/events/position_state_changed.h>
 #include <zmk/events/layer_state_changed.h>
@@ -465,6 +469,16 @@ int zmk_keymap_add_layer(void) {
     if (index == ZMK_KEYMAP_LAYER_ID_INVAL || id == ZMK_KEYMAP_LAYER_ID_INVAL) {
         return -ENOSPC;
     }
+
+#if IS_ENABLED(CONFIG_ZMK_COMBO_RUNTIME)
+    // Settle the pending combo keys with the layers they were pressed on
+    if (zmk_combo_drain_pending() < 0) {
+        return -EBUSY;
+    }
+
+    // No combo of an earlier layer with this id is on the new one
+    zmk_combo_clear_layer(id);
+#endif // IS_ENABLED(CONFIG_ZMK_COMBO_RUNTIME)
 
     // A key or a conditional layer can turn on an id that no layer has
     zmk_keymap_layer_deactivate(id);

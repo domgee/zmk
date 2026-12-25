@@ -14,11 +14,11 @@ zss: apply took 0 us
 zss: boot state 0, interrupted 0, unreadable 1, saves 1
 pressed: usage_page 0x07 keycode 0x04 implicit_mods 0x00 explicit_mods 0x00
 released: usage_page 0x07 keycode 0x04 implicit_mods 0x00 explicit_mods 0x00
-zss: boot 1 state 0, unsaved 0, interrupted 0, unreadable 1, old entries 0, checksum 02daa0d4
+zss: boot 1 state 0, unsaved 0, interrupted 0, unreadable 1, old entries 0, checksum 876d02ae
 zss: boot 1 records 0001 0002 0400 0401
 zss: record 0x0400 is not readable
 zss: apply took 0 us
 boot 1 usb reply ab0a0608042a022801ad
-zss: boot 1 state 0, unsaved 0, interrupted 0, unreadable 1, old entries 0, checksum 02daa0d4
+zss: boot 1 state 0, unsaved 0, interrupted 0, unreadable 1, old entries 0, checksum 876d02ae
 zss: boot 1 records 0001 0002 0400 0401
 boot 1 exit

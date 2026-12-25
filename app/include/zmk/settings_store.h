@@ -31,6 +31,7 @@ enum zmk_settings_store_state {
  */
 enum zmk_settings_feature_id {
     ZMK_SETTINGS_FEATURE_KEYMAP = 1,
+    ZMK_SETTINGS_FEATURE_COMBOS = 2,
 };
 
 // Every stored record starts with the format version of its feature and ends with a CRC32

@@ -23,9 +23,16 @@
 #include <zmk/keymap.h>
 #include <zmk/virtual_key_position.h>
 
+#if IS_ENABLED(CONFIG_ZMK_COMBO_RUNTIME)
+#include <zephyr/sys/byteorder.h>
+
+#include <zmk/combo_runtime.h>
+#include <zmk/settings_store.h>
+#endif // IS_ENABLED(CONFIG_ZMK_COMBO_RUNTIME)
+
 LOG_MODULE_DECLARE(zmk, CONFIG_ZMK_LOG_LEVEL);
 
-#if DT_HAS_COMPAT_STATUS_OKAY(DT_DRV_COMPAT)
+#if DT_HAS_COMPAT_STATUS_OKAY(DT_DRV_COMPAT) || IS_ENABLED(CONFIG_ZMK_COMBO_RUNTIME)
 
 #if CONFIG_ZMK_COMBO_MAX_KEYS_PER_COMBO > 0
 
@@ -43,7 +50,29 @@ LOG_MODULE_DECLARE(zmk, CONFIG_ZMK_LOG_LEVEL);
 #define COMBOS_KEYS_BYTE_ARRAY(node_id)                                                            \
     uint8_t _CONCAT(combo_prop_, node_id)[DT_PROP_LEN(node_id, key_positions)];
 
-#define MAX_COMBO_KEYS sizeof(union {DT_INST_FOREACH_CHILD(0, COMBOS_KEYS_BYTE_ARRAY)})
+// The combo slots also exist in a keymap without a combos node
+#if DT_HAS_COMPAT_STATUS_OKAY(DT_DRV_COMPAT)
+#define COMBO_FOREACH_CHILD(fn) DT_INST_FOREACH_CHILD(0, fn)
+#define COMBO_FOREACH_CHILD_VARGS(fn, ...) DT_INST_FOREACH_CHILD_VARGS(0, fn, __VA_ARGS__)
+#else
+#define COMBO_FOREACH_CHILD(fn)
+#define COMBO_FOREACH_CHILD_VARGS(fn, ...)
+#endif
+
+#define DT_MAX_COMBO_KEYS sizeof(union {COMBO_FOREACH_CHILD(COMBOS_KEYS_BYTE_ARRAY)})
+
+#if IS_ENABLED(CONFIG_ZMK_COMBO_RUNTIME)
+
+#define MAX_COMBO_KEYS CONFIG_ZMK_COMBO_RUNTIME_MAX_KEYS
+
+BUILD_ASSERT(DT_MAX_COMBO_KEYS <= MAX_COMBO_KEYS,
+             "A combo of the keymap file has more keys than CONFIG_ZMK_COMBO_RUNTIME_MAX_KEYS");
+
+#else
+
+#define MAX_COMBO_KEYS DT_MAX_COMBO_KEYS
+
+#endif // IS_ENABLED(CONFIG_ZMK_COMBO_RUNTIME)
 
 struct combo_cfg {
     int32_t key_positions[MAX_COMBO_KEYS];
@@ -101,7 +130,7 @@ struct active_combo {
                 ())
 
 #define COMBO_CONFIGS_WITH_MATCHING_POSITIONS_LEN(positions, _ignore)                              \
-    DT_INST_FOREACH_CHILD_VARGS(0, COMBO_INST, positions)
+    COMBO_FOREACH_CHILD_VARGS(COMBO_INST, positions)
 
 // We do some magic here to generate the `combos` array by "key position length", looping
 // by key position length and on each iteration, only include entries where the `key-positions`
@@ -109,15 +138,50 @@ struct active_combo {
 // Doing so allows our bitmasks to be "shorted key positions list first" when searching for matches.
 // `20` is chosen as a reasonable limit, since the theoretical maximum number of keys you might
 // reasonably press simultaneously with 10 fingers is 20 keys, two keys per finger.
-static const struct combo_cfg combos[] = {
-    LISTIFY(20, COMBO_CONFIGS_WITH_MATCHING_POSITIONS_LEN, (), 0)};
+#define COMBO_INITIALIZER                                                                          \
+    { LISTIFY(20, COMBO_CONFIGS_WITH_MATCHING_POSITIONS_LEN, (), 0) }
 
 #define COMBO_ONE(n) +1
 
-#define COMBO_CHILDREN_COUNT (0 DT_INST_FOREACH_CHILD(0, COMBO_ONE))
+#define COMBO_CHILDREN_COUNT (0 COMBO_FOREACH_CHILD(COMBO_ONE))
+
+#if IS_ENABLED(CONFIG_ZMK_COMBO_RUNTIME)
+
+#define COMBO_COUNT CONFIG_ZMK_COMBO_RUNTIME_SLOTS
+
+BUILD_ASSERT(COMBO_CHILDREN_COUNT <= COMBO_COUNT,
+             "The keymap file has more combos than CONFIG_ZMK_COMBO_RUNTIME_SLOTS");
+BUILD_ASSERT(COMBO_COUNT <= 32, "The slot bitmaps have 32 bits");
+
+// The combos of the keymap file are the defaults of the first slots
+static const struct combo_cfg stock_combos[] = COMBO_INITIALIZER;
+
+static struct combo_cfg combos[COMBO_COUNT];
+
+static uint32_t used_slots;
+static uint32_t enabled_slots;
+// Slots that differ from storage
+static uint32_t changed_slots;
+
+// The last output of each slot that this firmware lacks, kept until the next load, so the app can
+// undo a change of such a combo
+static struct {
+    uint16_t id;
+    uint32_t param1;
+    uint32_t param2;
+    bool valid;
+} remembered_outputs[COMBO_COUNT];
+
+#else
+
+#define COMBO_COUNT COMBO_CHILDREN_COUNT
+
+static const struct combo_cfg combos[] = COMBO_INITIALIZER;
+
+#endif // IS_ENABLED(CONFIG_ZMK_COMBO_RUNTIME)
 
 // We need at least 4 bytes to avoid alignment issues
-#define BYTES_FOR_COMBOS_MASK DIV_ROUND_UP(COMBO_CHILDREN_COUNT, 32)
+#define BYTES_FOR_COMBOS_MASK DIV_ROUND_UP(COMBO_COUNT, 32)
 
 uint8_t pressed_keys_count = 0;
 // set of keys pressed
@@ -147,16 +211,55 @@ static void store_last_tapped(int64_t timestamp) {
     }
 }
 
-// Store the combo key pointer in the combos array, one pointer for each key position
-// The combos are sorted shortest-first, then by virtual-key-position.
-static int initialize_combo(size_t index) {
-    const struct combo_cfg *new_combo = &combos[index];
+// Whether the combo takes part in key presses
+static bool is_combo_live(size_t index) {
+#if IS_ENABLED(CONFIG_ZMK_COMBO_RUNTIME)
+    return (used_slots & enabled_slots & BIT(index)) && combos[index].behavior.behavior_dev;
+#else
+    return true;
+#endif
+}
 
-    for (size_t kp = 0; kp < new_combo->key_position_len; kp++) {
-        sys_bitfield_set_bit((mem_addr_t)&combo_lookup[new_combo->key_positions[kp]], index);
+// Store the combo key pointer in the combos array, one pointer for each key position
+static void rebuild_lookup(void) {
+    memset(combo_lookup, 0, sizeof(combo_lookup));
+
+    for (size_t index = 0; index < ARRAY_SIZE(combos); index++) {
+        if (!is_combo_live(index)) {
+            continue;
+        }
+
+        const struct combo_cfg *combo = &combos[index];
+        for (size_t kp = 0; kp < combo->key_position_len; kp++) {
+            sys_bitfield_set_bit((mem_addr_t)&combo_lookup[combo->key_positions[kp]], index);
+        }
+    }
+}
+
+static bool has_combos(int32_t position) {
+    if (position < 0 || position >= ZMK_KEYMAP_LEN) {
+        return false;
     }
 
-    return 0;
+    for (int i = 0; i < BYTES_FOR_COMBOS_MASK; i++) {
+        if (combo_lookup[position][i]) {
+            return true;
+        }
+    }
+
+    return false;
+}
+
+// A slot may get other keys while its output is still held, and one virtual position must never
+// have two presses
+static bool is_combo_active(size_t index) {
+    for (int i = 0; i < active_combo_count; i++) {
+        if (active_combos[i].combo_idx == index) {
+            return true;
+        }
+    }
+
+    return false;
 }
 
 static bool combo_active_on_layer(const struct combo_cfg *combo, zmk_keymap_layer_id_t layer_id) {
@@ -164,10 +267,20 @@ static bool combo_active_on_layer(const struct combo_cfg *combo, zmk_keymap_laye
 }
 
 static bool is_quick_tap(const struct combo_cfg *combo, int64_t timestamp) {
+    // Off, also for a key that is raised again with a time before the last tap
+    if (combo->require_prior_idle_ms <= 0) {
+        return false;
+    }
+
     return (last_tapped_timestamp + combo->require_prior_idle_ms) > timestamp;
 }
 
 static int setup_candidates_for_first_keypress(int32_t position, int64_t timestamp) {
+    // Leave a key without combos before anything else is looked up
+    if (!has_combos(position)) {
+        return 0;
+    }
+
     int number_of_combo_candidates = 0;
     // The mask follows a layer that moves in the order
     zmk_keymap_layer_id_t highest_active_layer =
@@ -177,7 +290,7 @@ static int setup_candidates_for_first_keypress(int32_t position, int64_t timesta
         if (sys_bitfield_test_bit((mem_addr_t)&combo_lookup[position], i)) {
             const struct combo_cfg *combo = &combos[i];
             if (combo_active_on_layer(combo, highest_active_layer) &&
-                !is_quick_tap(combo, timestamp)) {
+                !is_quick_tap(combo, timestamp) && !is_combo_active(i)) {
                 sys_bitfield_set_bit((mem_addr_t)&candidates, i);
                 number_of_combo_candidates++;
             }
@@ -199,6 +312,11 @@ static inline uint8_t zero_one_or_more_bits(uint32_t field) {
 }
 
 static int filter_candidates(int32_t position) {
+    if (position < 0 || position >= ZMK_KEYMAP_LEN) {
+        memset(candidates, 0, sizeof(candidates));
+        return 0;
+    }
+
     int matches = 0;
     for (int i = 0; i < BYTES_FOR_COMBOS_MASK; i++) {
         candidates[i] &= combo_lookup[position][i];
@@ -213,10 +331,10 @@ static int filter_candidates(int32_t position) {
 
 static int64_t first_candidate_timeout() {
     if (pressed_keys_count == 0) {
-        return LONG_MAX;
+        return LLONG_MAX;
     }
 
-    int64_t first_timeout = LONG_MAX;
+    int64_t first_timeout = LLONG_MAX;
     for (int i = 0; i < ARRAY_SIZE(combos); i++) {
         if (sys_bitfield_test_bit((mem_addr_t)&candidates, i)) {
             first_timeout = MIN(first_timeout, combos[i].timeout_ms);
@@ -414,6 +532,9 @@ static bool release_combo_key(int32_t position, int64_t timestamp) {
 
 static int cleanup() {
     k_work_cancel_delayable(&timeout_task);
+    // Forget the cancelled time, so a key that is pending again gets its timeout also when that
+    // falls on the same time
+    timeout_task_timeout_at = 0;
     memset(candidates, 0, BYTES_FOR_COMBOS_MASK * sizeof(uint32_t));
     if (fully_pressed_combo != INT16_MAX) {
         activate_combo(fully_pressed_combo);
@@ -485,6 +606,11 @@ static int position_state_down(const zmk_event_t *ev, struct zmk_position_state_
 }
 
 static int position_state_up(const zmk_event_t *ev, struct zmk_position_state_changed *data) {
+    // Nothing to settle or release, as on every key of a keyboard without combos
+    if (pressed_keys_count == 0 && active_combo_count == 0) {
+        return ZMK_EV_EVENT_BUBBLE;
+    }
+
     int released_keys = cleanup();
     if (release_combo_key(data->position, data->timestamp)) {
         return ZMK_EV_EVENT_HANDLED;
@@ -548,6 +674,394 @@ ZMK_LISTENER(combo, behavior_combo_listener);
 ZMK_SUBSCRIPTION(combo, zmk_position_state_changed);
 ZMK_SUBSCRIPTION(combo, zmk_keycode_state_changed);
 
+#if IS_ENABLED(CONFIG_ZMK_COMBO_RUNTIME)
+
+// Rounds that settle the pending keys. Each round passes one key on for good, and a key comes back
+// only when an undecided hold-tap held it.
+#ifdef CONFIG_ZMK_BEHAVIOR_HOLD_TAP_MAX_CAPTURED_EVENTS
+#define DRAIN_MAX_ROUNDS (2 * (MAX_COMBO_KEYS + CONFIG_ZMK_BEHAVIOR_HOLD_TAP_MAX_CAPTURED_EVENTS))
+#else
+#define DRAIN_MAX_ROUNDS (2 * MAX_COMBO_KEYS)
+#endif
+
+int zmk_combo_drain_pending(void) {
+    ZMK_SETTINGS_ASSERT_KEY_THREAD();
+
+    // One cleanup can leave keys pending again, since it raises all but the first one anew
+    for (int round = 0; pressed_keys_count > 0; round++) {
+        if (round == DRAIN_MAX_ROUNDS) {
+            LOG_ERR("Combo keys are still pending after %d rounds", round);
+            return -EBUSY;
+        }
+
+        cleanup();
+    }
+
+    return 0;
+}
+
+static void empty_slot(uint16_t slot) {
+    combos[slot] = (struct combo_cfg){0};
+    WRITE_BIT(used_slots, slot, 0);
+    WRITE_BIT(enabled_slots, slot, 0);
+}
+
+static void load_stock_combo(uint16_t slot) {
+    remembered_outputs[slot].valid = false;
+
+    if (slot >= COMBO_CHILDREN_COUNT) {
+        empty_slot(slot);
+        return;
+    }
+
+    combos[slot] = stock_combos[slot];
+    WRITE_BIT(used_slots, slot, 1);
+    WRITE_BIT(enabled_slots, slot, 1);
+}
+
+static void put_combo(uint16_t slot, const struct zmk_combo_config *config) {
+    struct combo_cfg *combo = &combos[slot];
+
+    *combo = (struct combo_cfg){
+        .key_position_len = config->key_count,
+        .require_prior_idle_ms = config->idle_ms,
+        .timeout_ms = config->window_ms,
+        .layer_mask = config->layer_mask,
+        .behavior = {.behavior_dev = config->behavior_dev,
+                     .param1 = config->param1,
+                     .param2 = config->param2},
+        .slow_release = config->release_on_last_key,
+    };
+
+    for (int i = 0; i < config->key_count; i++) {
+        combo->key_positions[i] = config->key_positions[i];
+    }
+
+    WRITE_BIT(used_slots, slot, 1);
+    WRITE_BIT(enabled_slots, slot, config->enabled);
+}
+
+uint32_t zmk_combo_check(const struct zmk_combo_config *config) {
+    uint32_t invalid = 0;
+
+    if (!IN_RANGE(config->key_count, 2, MAX_COMBO_KEYS)) {
+        return ZMK_COMBO_INVALID_KEYS;
+    }
+
+    for (int i = 0; i < config->key_count; i++) {
+        if (config->key_positions[i] >= ZMK_KEYMAP_LEN) {
+            invalid |= ZMK_COMBO_INVALID_KEYS;
+        }
+
+        for (int j = 0; j < i; j++) {
+            if (config->key_positions[i] == config->key_positions[j]) {
+                invalid |= ZMK_COMBO_INVALID_KEYS;
+            }
+        }
+    }
+
+    if (config->layer_mask & ~COMBO_ALL_LAYERS) {
+        invalid |= ZMK_COMBO_INVALID_LAYERS;
+    }
+
+    if (!IN_RANGE(config->window_ms, ZMK_COMBO_WINDOW_MIN_MS, ZMK_COMBO_WINDOW_MAX_MS) ||
+        config->idle_ms > ZMK_COMBO_IDLE_MAX_MS) {
+        invalid |= ZMK_COMBO_INVALID_TIMING;
+    }
+
+    return invalid;
+}
+
+bool zmk_combo_is_remembered_output(uint16_t slot, uint16_t id, uint32_t param1, uint32_t param2) {
+    return slot < COMBO_COUNT && remembered_outputs[slot].valid &&
+           remembered_outputs[slot].id == id && remembered_outputs[slot].param1 == param1 &&
+           remembered_outputs[slot].param2 == param2;
+}
+
+int zmk_combo_get(uint16_t slot, struct zmk_combo_config *config) {
+    if (slot >= COMBO_COUNT) {
+        return -EINVAL;
+    }
+
+    if (!(used_slots & BIT(slot))) {
+        return -ENOENT;
+    }
+
+    const struct combo_cfg *combo = &combos[slot];
+
+    *config = (struct zmk_combo_config){
+        .key_count = combo->key_position_len,
+        .enabled = (enabled_slots & BIT(slot)) != 0,
+        .release_on_last_key = combo->slow_release,
+        .window_ms = MIN(combo->timeout_ms, UINT16_MAX),
+        // The keymap file turns the idle requirement off with -1
+        .idle_ms = MAX(combo->require_prior_idle_ms, 0),
+        .layer_mask = combo->layer_mask,
+        .behavior_dev = combo->behavior.behavior_dev,
+        // Only a remembered output can be in a slot without a behavior
+        .unresolved_id = combo->behavior.behavior_dev ? 0 : remembered_outputs[slot].id,
+        .param1 = combo->behavior.param1,
+        .param2 = combo->behavior.param2,
+    };
+
+    for (int i = 0; i < combo->key_position_len; i++) {
+        config->key_positions[i] = combo->key_positions[i];
+    }
+
+    return 0;
+}
+
+static bool is_same_config(const struct zmk_combo_config *a, const struct zmk_combo_config *b) {
+    return a->key_count == b->key_count &&
+           memcmp(a->key_positions, b->key_positions, a->key_count * sizeof(a->key_positions[0])) ==
+               0 &&
+           a->enabled == b->enabled && a->release_on_last_key == b->release_on_last_key &&
+           a->window_ms == b->window_ms && a->idle_ms == b->idle_ms &&
+           a->layer_mask == b->layer_mask && !a->behavior_dev == !b->behavior_dev &&
+           (!a->behavior_dev || strcmp(a->behavior_dev, b->behavior_dev) == 0) &&
+           a->param1 == b->param1 && a->param2 == b->param2;
+}
+
+int zmk_combo_set(uint16_t slot, const struct zmk_combo_config *config) {
+    ZMK_SETTINGS_ASSERT_KEY_THREAD();
+
+    if (slot >= COMBO_COUNT || zmk_combo_check(config) != 0) {
+        return -EINVAL;
+    }
+
+    if (!config->behavior_dev && !zmk_combo_is_remembered_output(slot, config->unresolved_id,
+                                                                 config->param1, config->param2)) {
+        return -ENOTSUP;
+    }
+
+    struct zmk_combo_config old;
+    if (zmk_combo_get(slot, &old) == 0 && is_same_config(&old, config)) {
+        return 0;
+    }
+
+    // Settle the pending keys with the combos they were pressed for
+    int err = zmk_combo_drain_pending();
+    if (err < 0) {
+        return err;
+    }
+
+    put_combo(slot, config);
+    WRITE_BIT(changed_slots, slot, 1);
+    rebuild_lookup();
+
+    return 0;
+}
+
+int zmk_combo_clear(uint16_t slot) {
+    ZMK_SETTINGS_ASSERT_KEY_THREAD();
+
+    if (slot >= COMBO_COUNT) {
+        return -EINVAL;
+    }
+
+    if (!(used_slots & BIT(slot))) {
+        return 0;
+    }
+
+    int err = zmk_combo_drain_pending();
+    if (err < 0) {
+        return err;
+    }
+
+    empty_slot(slot);
+    WRITE_BIT(changed_slots, slot, 1);
+    rebuild_lookup();
+
+    return 0;
+}
+
+void zmk_combo_clear_layer(zmk_keymap_layer_id_t layer_id) {
+    ZMK_SETTINGS_ASSERT_KEY_THREAD();
+
+    for (int slot = 0; slot < COMBO_COUNT; slot++) {
+        if ((used_slots & BIT(slot)) && (combos[slot].layer_mask & BIT(layer_id))) {
+            combos[slot].layer_mask &= ~BIT(layer_id);
+            WRITE_BIT(changed_slots, slot, 1);
+        }
+    }
+}
+
+int zmk_combo_set_raw_output(uint16_t slot, uint16_t id, uint32_t param1, uint32_t param2) {
+    ZMK_SETTINGS_ASSERT_KEY_THREAD();
+
+    if (slot >= COMBO_COUNT || !(used_slots & BIT(slot))) {
+        return -EINVAL;
+    }
+
+    int err = zmk_combo_drain_pending();
+    if (err < 0) {
+        return err;
+    }
+
+    remembered_outputs[slot].id = id;
+    remembered_outputs[slot].param1 = param1;
+    remembered_outputs[slot].param2 = param2;
+    remembered_outputs[slot].valid = true;
+
+    combos[slot].behavior = (struct zmk_behavior_binding){.param1 = param1, .param2 = param2};
+    WRITE_BIT(changed_slots, slot, 1);
+    rebuild_lookup();
+
+    return 0;
+}
+
+#if IS_ENABLED(CONFIG_ZMK_SETTINGS_STORE)
+
+// Stored combo, all integers are little-endian. The key positions follow the fixed part.
+#define STORED_COMBO_VERSION 1
+#define STORED_COMBO_FLAGS 1
+#define STORED_COMBO_KEY_COUNT 2
+#define STORED_COMBO_WINDOW 4
+#define STORED_COMBO_IDLE 6
+#define STORED_COMBO_LAYERS 8
+#define STORED_COMBO_BEHAVIOR 12
+#define STORED_COMBO_PARAM1 14
+#define STORED_COMBO_PARAM2 18
+#define STORED_COMBO_KEYS 22
+
+#define STORED_COMBO_FLAG_ENABLED BIT(0)
+#define STORED_COMBO_FLAG_RELEASE_ON_LAST_KEY BIT(1)
+
+#define STORED_COMBO_MAX_SIZE                                                                      \
+    (STORED_COMBO_KEYS + 2 * MAX_COMBO_KEYS + ZMK_SETTINGS_RECORD_CRC_SIZE)
+
+static bool is_combo_changed(uint16_t slot) { return (changed_slots & BIT(slot)) != 0; }
+
+// A cleared combo of the keymap file needs a record too, else it is back after a restart
+static bool is_combo_stored(uint16_t slot) {
+    return (used_slots & BIT(slot)) || slot < COMBO_CHILDREN_COUNT;
+}
+
+static size_t encode_combo(uint16_t slot, uint8_t *buf) {
+    struct zmk_combo_config config = {0};
+    zmk_combo_get(slot, &config);
+
+    memset(buf, 0, STORED_COMBO_KEYS);
+    buf[0] = STORED_COMBO_VERSION;
+    buf[STORED_COMBO_FLAGS] =
+        (config.enabled ? STORED_COMBO_FLAG_ENABLED : 0) |
+        (config.release_on_last_key ? STORED_COMBO_FLAG_RELEASE_ON_LAST_KEY : 0);
+    // An empty slot is stored without keys
+    buf[STORED_COMBO_KEY_COUNT] = config.key_count;
+    sys_put_le16(config.window_ms, &buf[STORED_COMBO_WINDOW]);
+    sys_put_le16(config.idle_ms, &buf[STORED_COMBO_IDLE]);
+    sys_put_le32(config.layer_mask, &buf[STORED_COMBO_LAYERS]);
+    // Keep the id of a behavior that this firmware lacks
+    sys_put_le16(config.behavior_dev ? zmk_behavior_get_local_id(config.behavior_dev)
+                                     : config.unresolved_id,
+                 &buf[STORED_COMBO_BEHAVIOR]);
+    sys_put_le32(config.param1, &buf[STORED_COMBO_PARAM1]);
+    sys_put_le32(config.param2, &buf[STORED_COMBO_PARAM2]);
+
+    for (int i = 0; i < config.key_count; i++) {
+        sys_put_le16(config.key_positions[i], &buf[STORED_COMBO_KEYS + 2 * i]);
+    }
+
+    return STORED_COMBO_KEYS + 2 * config.key_count;
+}
+
+static bool verify_combo(uint16_t slot, const uint8_t *buf, size_t len) {
+    if (len < STORED_COMBO_KEYS) {
+        return false;
+    }
+
+    size_t key_count = buf[STORED_COMBO_KEY_COUNT];
+    if (key_count == 0) {
+        return true;
+    }
+
+    if (!IN_RANGE(key_count, 2, MAX_COMBO_KEYS) || len < STORED_COMBO_KEYS + 2 * key_count ||
+        sys_get_le16(&buf[STORED_COMBO_WINDOW]) == 0 ||
+        sys_get_le16(&buf[STORED_COMBO_IDLE]) > INT16_MAX) {
+        return false;
+    }
+
+    // The lookup table has one entry per key and the key matching needs different keys
+    for (int i = 0; i < key_count; i++) {
+        uint16_t position = sys_get_le16(&buf[STORED_COMBO_KEYS + 2 * i]);
+        if (position >= ZMK_KEYMAP_LEN) {
+            return false;
+        }
+
+        for (int j = 0; j < i; j++) {
+            if (position == sys_get_le16(&buf[STORED_COMBO_KEYS + 2 * j])) {
+                return false;
+            }
+        }
+    }
+
+    return true;
+}
+
+static void load_combo(uint16_t slot, const uint8_t *buf, size_t len) {
+    ZMK_SETTINGS_ASSERT_KEY_THREAD();
+
+    remembered_outputs[slot].valid = false;
+
+    struct zmk_combo_config config = {
+        .key_count = buf[STORED_COMBO_KEY_COUNT],
+        .enabled = (buf[STORED_COMBO_FLAGS] & STORED_COMBO_FLAG_ENABLED) != 0,
+        .release_on_last_key =
+            (buf[STORED_COMBO_FLAGS] & STORED_COMBO_FLAG_RELEASE_ON_LAST_KEY) != 0,
+        .window_ms = sys_get_le16(&buf[STORED_COMBO_WINDOW]),
+        .idle_ms = sys_get_le16(&buf[STORED_COMBO_IDLE]),
+        // Drop the layers of a firmware that has more of them
+        .layer_mask = sys_get_le32(&buf[STORED_COMBO_LAYERS]) & COMBO_ALL_LAYERS,
+        .param1 = sys_get_le32(&buf[STORED_COMBO_PARAM1]),
+        .param2 = sys_get_le32(&buf[STORED_COMBO_PARAM2]),
+    };
+
+    if (config.key_count == 0) {
+        empty_slot(slot);
+        return;
+    }
+
+    for (int i = 0; i < config.key_count; i++) {
+        config.key_positions[i] = sys_get_le16(&buf[STORED_COMBO_KEYS + 2 * i]);
+    }
+
+    uint16_t id = sys_get_le16(&buf[STORED_COMBO_BEHAVIOR]);
+    config.behavior_dev = zmk_behavior_find_behavior_name_from_local_id(id);
+    if (!config.behavior_dev) {
+        remembered_outputs[slot].id = id;
+        remembered_outputs[slot].param1 = config.param1;
+        remembered_outputs[slot].param2 = config.param2;
+        remembered_outputs[slot].valid = true;
+    }
+
+    put_combo(slot, &config);
+}
+
+static void load_default_combo(uint16_t slot) {
+    ZMK_SETTINGS_ASSERT_KEY_THREAD();
+
+    load_stock_combo(slot);
+}
+
+static void mark_combos_clean(void) {
+    ZMK_SETTINGS_ASSERT_KEY_THREAD();
+
+    changed_slots = 0;
+}
+
+static void finish_combos_load(void) { rebuild_lookup(); }
+
+ZMK_SETTINGS_FEATURE(combo_feature, ZMK_SETTINGS_FEATURE_COMBOS, STORED_COMBO_VERSION, COMBO_COUNT,
+                     STORED_COMBO_MAX_SIZE, .slot_dirty = is_combo_changed,
+                     .slot_in_use = is_combo_stored, .encode = encode_combo, .verify = verify_combo,
+                     .load = load_combo, .apply_default = load_default_combo,
+                     .mark_clean = mark_combos_clean, .before_apply = zmk_combo_drain_pending,
+                     .after_apply = finish_combos_load);
+
+#endif // IS_ENABLED(CONFIG_ZMK_SETTINGS_STORE)
+
+#endif // IS_ENABLED(CONFIG_ZMK_COMBO_RUNTIME)
+
 static int combo_init(void) {
     for (size_t i = 0; i < CONFIG_ZMK_COMBO_MAX_PRESSED_COMBOS; i++) {
         active_combos[i].combo_idx = UINT16_MAX;
@@ -555,9 +1069,15 @@ static int combo_init(void) {
 
     k_work_init_delayable(&timeout_task, combo_timeout_handler);
     LOG_WRN("Have %d combos!", ARRAY_SIZE(combos));
-    for (int i = 0; i < ARRAY_SIZE(combos); i++) {
-        initialize_combo(i);
+
+#if IS_ENABLED(CONFIG_ZMK_COMBO_RUNTIME)
+    for (int slot = 0; slot < COMBO_COUNT; slot++) {
+        load_stock_combo(slot);
     }
+#endif // IS_ENABLED(CONFIG_ZMK_COMBO_RUNTIME)
+
+    rebuild_lookup();
+
     return 0;
 }
 

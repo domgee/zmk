@@ -476,6 +476,27 @@ config ZMK_COMBO_MAX_KEYS_PER_COMBO
     help
        Deprecated: This is now auto-calculated based on `key-positions` in devicetree
 
+config ZMK_COMBO_RUNTIME
+    bool "Combo slots that change at runtime"
+    default y if ZMK_SETTINGS_STORE
+    help
+      Keep the combos in slots that can change while the keyboard runs. The
+      combos of the keymap file are the defaults of the first slots.
+
+if ZMK_COMBO_RUNTIME
+
+config ZMK_COMBO_RUNTIME_SLOTS
+    int "Number of combo slots"
+    range 1 32
+    default 32
+
+config ZMK_COMBO_RUNTIME_MAX_KEYS
+    int "Maximum number of keys of a combo"
+    range 2 6
+    default 6
+
+endif # ZMK_COMBO_RUNTIME
+
 # Combo options
 endmenu
 
