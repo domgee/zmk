@@ -988,6 +988,8 @@ static int stage_records(void) {
             uint16_t id = STORE_ID_RECORD(feature->id, copy, slot);
             ssize_t len = store_read(id, buf, feature->max_record_size);
             if (len < 0 && len != -ENOENT) {
+                // A restore relies on the count, so never lower it before every record was read
+                unreadable_records = MAX(unreadable_records, unreadable_count);
                 return len;
             }
 
@@ -1001,7 +1003,6 @@ static int stage_records(void) {
         }
     }
 
-    // Keep the last count when a read fails, since a restore relies on it
     unreadable_records = unreadable_count;
 
     return 0;

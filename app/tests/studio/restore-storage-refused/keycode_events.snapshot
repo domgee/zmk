@@ -8,21 +8,29 @@ boot 0 usb reply ab12042a020801ad
 boot 0 usb reply ab0a0608022a026000ad
 boot 0 usb reply ab0a0808032a0422020801ad
 boot 0 usb reply ab12042a020800ad
+zss: record 0x0400 is not readable
+boot 0 usb reply ab0a0608042a022800ad
+boot 0 usb reply ab0a070805aa06024002ad
+zss: boot 0 state 0, unsaved 0, interrupted 0, unreadable 1, old entries 0, checksum f1102b72
+zss: boot 0 records 0001 0002 0400 0401
+zss: apply took 0 us
+boot 0 usb reply ab0a0608062a022801ad
+boot 0 usb reply ab0a070807aa06024000ad
 zss: record 0x0401 is not readable
 zss: apply took 0 us
 zss: boot state 0, interrupted 0, unreadable 1, saves 1
-boot 0 usb reply ab0a070804aa06024002ad
-boot 0 usb reply ab0a070805aa06024801ad
-boot 0 usb reply ab0a090806aa060452020801ad
-boot 0 usb reply ab0a0608072a022800ad
 boot 0 usb reply ab0a070808aa06024002ad
 boot 0 usb reply ab0a070809aa06024801ad
 boot 0 usb reply ab0a09080aaa060452020801ad
-boot 0 usb reply ab0a3f080baa063a323810341a340100000a04000000ddc41900070000000000ddc4050007000000000027d501000000000000007d0f0000000000000000cbd5
+boot 0 usb reply ab0a06080b2a022800ad
+boot 0 usb reply ab0a07080caa06024002ad
+boot 0 usb reply ab0a07080daa06024801ad
+boot 0 usb reply ab0a09080eaa060452020801ad
+boot 0 usb reply ab0a3f080faa063a323810341a340100000a04000000ddc41900070000000000ddc4050007000000000027d501000000000000007d0f0000000000000000cbd5
 boot 0 usb more 438ead
-boot 0 usb reply ab0a3f080caa063a323810341a340100000a04000000ddc40600070000000000ddc40700070000000000ebdd0000000000000000ebdd0000000000000000823c
+boot 0 usb reply ab0a3f0810aa063a323810341a340100000a04000000ddc40600070000000000ddc40700070000000000ebdd0000000000000000ebdd0000000000000000823c
 boot 0 usb more 2b04ad
-boot 0 usb reply ab0a06080d2a021800ad
-zss: boot 0 state 0, unsaved 0, interrupted 0, unreadable 1, old entries 0, checksum 831cd984
+boot 0 usb reply ab0a0608112a021800ad
+zss: boot 0 state 0, unsaved 0, interrupted 0, unreadable 1, old entries 0, checksum 518f8507
 zss: boot 0 records 0001 0002 0400 0401
 boot 0 exit
