@@ -1,0 +1,127 @@
+decide: 0 decided hold-timer (balanced decision moment timer)
+pressed: usage_page 0x07 keycode 0xE1 implicit_mods 0x00 explicit_mods 0x00
+mods 0x02
+mods 0x02
+released: usage_page 0x07 keycode 0xE1 implicit_mods 0x00 explicit_mods 0x00
+mods 0x00
+mods 0x00
+pressed: usage_page 0x07 keycode 0x04 implicit_mods 0x00 explicit_mods 0x00
+mods 0x00
+released: usage_page 0x07 keycode 0x04 implicit_mods 0x00 explicit_mods 0x00
+mods 0x00
+decide: 0 decided hold-timer (balanced decision moment timer)
+pressed: usage_page 0x07 keycode 0xE1 implicit_mods 0x00 explicit_mods 0x00
+mods 0x02
+mods 0x02
+pressed: usage_page 0x07 keycode 0x1B implicit_mods 0x00 explicit_mods 0x00
+mods 0x02
+released: usage_page 0x07 keycode 0x1B implicit_mods 0x00 explicit_mods 0x00
+mods 0x02
+released: usage_page 0x07 keycode 0xE1 implicit_mods 0x00 explicit_mods 0x00
+mods 0x00
+mods 0x00
+pressed: usage_page 0x07 keycode 0x1B implicit_mods 0x00 explicit_mods 0x00
+mods 0x00
+decide: 0 decided hold-timer (balanced decision moment timer)
+pressed: usage_page 0x07 keycode 0xE1 implicit_mods 0x00 explicit_mods 0x00
+mods 0x02
+mods 0x02
+released: usage_page 0x07 keycode 0x1B implicit_mods 0x00 explicit_mods 0x00
+mods 0x02
+released: usage_page 0x07 keycode 0xE1 implicit_mods 0x00 explicit_mods 0x00
+mods 0x00
+mods 0x00
+pressed: usage_page 0x07 keycode 0x04 implicit_mods 0x00 explicit_mods 0x00
+mods 0x00
+released: usage_page 0x07 keycode 0x04 implicit_mods 0x00 explicit_mods 0x00
+mods 0x00
+decide: 6 decided hold-timer (balanced decision moment timer)
+pressed: usage_page 0x07 keycode 0x07 implicit_mods 0x00 explicit_mods 0x00
+mods 0x00
+released: usage_page 0x07 keycode 0x07 implicit_mods 0x00 explicit_mods 0x00
+mods 0x00
+decide: 8 decided hold-timer (balanced decision moment timer)
+pressed: usage_page 0x07 keycode 0x09 implicit_mods 0x01 explicit_mods 0x00
+mods 0x01
+released: usage_page 0x07 keycode 0x09 implicit_mods 0x01 explicit_mods 0x00
+mods 0x00
+decide: 0 decided hold-timer (balanced decision moment timer)
+pressed: usage_page 0x07 keycode 0xE1 implicit_mods 0x00 explicit_mods 0x00
+mods 0x02
+mods 0x02
+released: usage_page 0x07 keycode 0xE1 implicit_mods 0x00 explicit_mods 0x00
+mods 0x00
+mods 0x00
+pressed: usage_page 0x07 keycode 0x04 implicit_mods 0x00 explicit_mods 0x00
+mods 0x00
+released: usage_page 0x07 keycode 0x04 implicit_mods 0x00 explicit_mods 0x00
+mods 0x00
+decide: 0 decided hold-timer (balanced decision moment timer)
+pressed: usage_page 0x07 keycode 0xE1 implicit_mods 0x00 explicit_mods 0x00
+mods 0x02
+mods 0x02
+released: usage_page 0x07 keycode 0xE1 implicit_mods 0x00 explicit_mods 0x00
+mods 0x00
+mods 0x00
+pressed: usage_page 0x07 keycode 0x04 implicit_mods 0x00 explicit_mods 0x00
+mods 0x00
+released: usage_page 0x07 keycode 0x04 implicit_mods 0x00 explicit_mods 0x00
+mods 0x00
+decide: 12 decided hold-timer (balanced decision moment timer)
+pressed: usage_page 0x07 keycode 0xE1 implicit_mods 0x00 explicit_mods 0x00
+mods 0x02
+mods 0x02
+released: usage_page 0x07 keycode 0xE1 implicit_mods 0x00 explicit_mods 0x00
+mods 0x00
+mods 0x00
+pressed: usage_page 0x07 keycode 0x14 implicit_mods 0x00 explicit_mods 0x00
+mods 0x00
+released: usage_page 0x07 keycode 0x14 implicit_mods 0x00 explicit_mods 0x00
+mods 0x00
+decide: 5 decided hold-timer (tap-preferred decision moment timer)
+pressed: usage_page 0x07 keycode 0xE5 implicit_mods 0x00 explicit_mods 0x00
+mods 0x20
+mods 0x20
+pressed: usage_page 0x07 keycode 0x1C implicit_mods 0x00 explicit_mods 0x00
+mods 0x20
+released: usage_page 0x07 keycode 0x1C implicit_mods 0x00 explicit_mods 0x00
+mods 0x20
+released: usage_page 0x07 keycode 0xE5 implicit_mods 0x00 explicit_mods 0x00
+mods 0x00
+mods 0x00
+decide: 1 decided tap (tap-preferred decision moment key-up)
+pressed: usage_page 0x07 keycode 0x05 implicit_mods 0x00 explicit_mods 0x00
+mods 0x00
+decide: 0 decided hold-timer (balanced decision moment timer)
+pressed: usage_page 0x07 keycode 0xE1 implicit_mods 0x00 explicit_mods 0x00
+mods 0x02
+mods 0x02
+decide: 5 decided hold-timer (tap-preferred decision moment timer)
+pressed: usage_page 0x07 keycode 0xE5 implicit_mods 0x00 explicit_mods 0x00
+mods 0x22
+mods 0x22
+pressed: usage_page 0x07 keycode 0x1B implicit_mods 0x00 explicit_mods 0x00
+mods 0x22
+released: usage_page 0x07 keycode 0x05 implicit_mods 0x00 explicit_mods 0x00
+mods 0x22
+released: usage_page 0x07 keycode 0xE5 implicit_mods 0x00 explicit_mods 0x00
+mods 0x02
+mods 0x02
+released: usage_page 0x07 keycode 0xE1 implicit_mods 0x00 explicit_mods 0x00
+mods 0x00
+mods 0x00
+released: usage_page 0x07 keycode 0x1B implicit_mods 0x00 explicit_mods 0x00
+mods 0x00
+mods 0x04
+decide: 11 decided hold-timer (balanced decision moment timer)
+pressed: usage_page 0x07 keycode 0xE2 implicit_mods 0x00 explicit_mods 0x00
+mods 0x04
+mods 0x04
+mods 0x04
+released: usage_page 0x07 keycode 0xE2 implicit_mods 0x00 explicit_mods 0x00
+mods 0x00
+mods 0x00
+pressed: usage_page 0x07 keycode 0x2C implicit_mods 0x00 explicit_mods 0x00
+mods 0x00
+released: usage_page 0x07 keycode 0x2C implicit_mods 0x00 explicit_mods 0x00
+mods 0x00

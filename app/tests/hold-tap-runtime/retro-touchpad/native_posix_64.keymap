@@ -1,0 +1,71 @@
+#include "../runtime_keymap.dtsi"
+
+#include <zephyr/dt-bindings/input/input-event-codes.h>
+
+/*
+ * Retro Tapping is on, and position 1 is Timeout only with 500 ms. Five mock touchpads each
+ * report one event at a fixed time since the boot. The comments give the time of each key since
+ * the boot, where the mock scanner starts 4 ms late.
+ *
+ * 1. The touchpad moves before the key is pressed. That is no use of the hold, so the release
+ *    gives the retro tap.
+ * 2. The touchpad moves while Shift is held, so the release gives no tap.
+ * 3. An event without movement does not count, so the tap comes.
+ * 4. Position 1 holds back position 0. The touchpad moves after the press of 0 and before it is
+ *    replayed. That counts from the time of the key press, so the release of 0 gives no tap.
+ * 5. Position 1 also holds back the release of 0, and the touchpad moves after that release and
+ *    before the replay. It still cancels the tap, since a tap that is left out does less harm
+ *    than one too many.
+ */
+
+#define MOCK_TOUCHPAD(name, at_ms, value)                                                          \
+    name: name {                                                                                   \
+        compatible = "zmk,input-mock";                                                             \
+        event-startup-delay = <at_ms>;                                                             \
+        event-period = <60000>;                                                                    \
+        events = <INPUT_EV_REL INPUT_REL_X value 1>;                                               \
+    };                                                                                             \
+    name##_listener {                                                                              \
+        compatible = "zmk,input-listener";                                                         \
+        device = <&name>;                                                                          \
+    }
+
+/ {
+    hold_tap_options {
+        compatible = "zmk,hold-tap-options";
+        retro-tapping;
+
+        position_1 {
+            positions = <1>;
+            decision-mode = "timeout-only";
+            hold-time-ms = <500>;
+        };
+    };
+
+    MOCK_TOUCHPAD(touchpad_1, 50, 10);
+    MOCK_TOUCHPAD(touchpad_2, 1250, 10);
+    MOCK_TOUCHPAD(touchpad_3, 2250, 0);
+    MOCK_TOUCHPAD(touchpad_4, 3100, 10);
+    MOCK_TOUCHPAD(touchpad_5, 4300, 10);
+};
+
+&kscan {
+    events = <
+        /* The first event waits its time twice, so start with a release that does nothing */
+        /* 104 ms */ KU(3, 100)
+        /* 1, 204 ms */ KD(0, 300)
+        /* 504 ms */ KU(0, 500)
+        /* 2, 1004 ms */ KD(0, 400)
+        /* 1404 ms */ KU(0, 600)
+        /* 3, 2004 ms */ KD(0, 400)
+        /* 2404 ms */ KU(0, 600)
+        /* 4, 3004 ms */ KD(1, 20)
+        /* 3024 ms */ KD(0, 130)
+        /* 3154 ms */ KU(1, 150)
+        /* 3304 ms */ KU(0, 700)
+        /* 5, 4004 ms */ KD(1, 20)
+        /* 4024 ms */ KD(0, 230)
+        /* 4254 ms */ KU(0, 150)
+        /* 4404 ms */ KU(1, 100)
+    >;
+};

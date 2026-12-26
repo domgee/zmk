@@ -27,6 +27,10 @@ LOG_MODULE_DECLARE(zmk, CONFIG_ZMK_LOG_LEVEL);
 #include <zmk/hid.h>
 #include <zmk/keymap.h>
 
+#if IS_ENABLED(CONFIG_ZMK_HOLD_TAP_RUNTIME)
+#include <zmk/hold_tap_options.h>
+#endif
+
 #define ONE_IF_DEV_OK(n)                                                                           \
     COND_CODE_1(DT_NODE_HAS_STATUS(DT_INST_PHANDLE(n, device), okay), (1 +), (0 +))
 
@@ -265,6 +269,13 @@ static void apply_resolution_scaling(struct input_listener_data *data, struct in
 
 static void input_handler(const struct input_listener_config *config,
                           struct input_listener_data *data, struct input_event *evt) {
+#if IS_ENABLED(CONFIG_ZMK_HOLD_TAP_RUNTIME)
+    // A click or a movement cancels the retro tap of a held key
+    if (evt->type == INPUT_EV_KEY || (evt->type == INPUT_EV_REL && evt->value != 0)) {
+        zmk_hold_tap_note_pointer_use();
+    }
+#endif
+
     // First, process to update the event data as needed.
     int ret = filter_with_input_config(config, data, evt);
 
@@ -353,10 +364,12 @@ static void input_handler(const struct input_listener_config *config,
     }
 
 #define IL_EXTRACT_DATA(n, id, scope)                                                              \
-    {COND_CODE_1(DT_NODE_HAS_PROP(n, input_processors),                                            \
-                 (.remainders_len = PROCESSOR_REM_TRACKERS(n),                                     \
-                  .remainders = _CONCAT(input_processor_remainders_##id, scope), ),                \
-                 ())}
+    {                                                                                              \
+        COND_CODE_1(DT_NODE_HAS_PROP(n, input_processors),                                         \
+                    (.remainders_len = PROCESSOR_REM_TRACKERS(n),                                  \
+                     .remainders = _CONCAT(input_processor_remainders_##id, scope), ),             \
+                    ())                                                                            \
+    }
 
 #define IL_ONE(...) +1
 

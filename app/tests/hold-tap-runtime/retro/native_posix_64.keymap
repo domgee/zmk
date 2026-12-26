@@ -1,0 +1,79 @@
+#include "../runtime_keymap.dtsi"
+
+/*
+ * Retro Tapping is on, with a quick tap time of 150 ms. Position 0 has a hold time of 150 ms,
+ * position 1 is Timeout only with 500 ms, position 5 is Timeout only with 100 ms, and position 11
+ * has Speculative Hold. The lines with mods show the modifiers of the report.
+ *
+ * 1. Shift goes down at the hold time. The release of the key that was held alone releases it
+ *    and taps A.
+ * 2. X is pressed under the hold, so the release gives no tap.
+ * 3. X went down before the key and is only released under the hold. A release is no use of the
+ *    hold, so the tap comes.
+ * 4. A layer as the hold gives the retro tap too.
+ * 5. A hold that is no modifier and no layer gives none.
+ * 6. A press right after a retro tap is no quick tap, so it gives the hold again.
+ * 7. The combo of 9 and 10 is a Mod-Tap. Its own keys do not cancel its retro tap.
+ * 8. Y is pressed before the hold time of position 5, which is Timeout only. The hold comes at
+ *    the hold time, and the release gives no tap.
+ * 9. Position 1 holds back positions 0 and 5 and X. In the replay X decides 0 by its hold time,
+ *    which makes 5 the undecided key, and decides that one too. X counts against 5 as well, so
+ *    the release of 5 gives no tap.
+ * 10. With Speculative Hold Alt goes down in the report at the press and as a key at the hold
+ *     time. The release gives the retro tap.
+ */
+
+/ {
+    hold_tap_options {
+        compatible = "zmk,hold-tap-options";
+        retro-tapping;
+        quick-tap-ms = <150>;
+
+        position_0 {
+            positions = <0>;
+            hold-time-ms = <150>;
+        };
+
+        position_1 {
+            positions = <1>;
+            decision-mode = "timeout-only";
+            hold-time-ms = <500>;
+        };
+
+        position_5 {
+            positions = <5>;
+            decision-mode = "timeout-only";
+            hold-time-ms = <100>;
+        };
+
+        position_11 {
+            positions = <11>;
+            speculative-hold = "on";
+        };
+    };
+
+    combos {
+        compatible = "zmk,combos";
+
+        combo_q {
+            timeout-ms = <40>;
+            key-positions = <9 10>;
+            bindings = <&mt LSHFT Q>;
+        };
+    };
+};
+
+&kscan {
+    events = <
+        /* 1 */ KD(0, 300) KU(0, 500)
+        /* 2 */ KD(0, 250) KD(3, 10) KU(3, 10) KU(0, 500)
+        /* 3 */ KD(3, 10) KD(0, 250) KU(3, 10) KU(0, 500)
+        /* 4 */ KD(6, 300) KU(6, 500)
+        /* 5 */ KD(8, 300) KU(8, 500)
+        /* 6 */ KD(0, 300) KU(0, 50) KD(0, 300) KU(0, 500)
+        /* 7 */ KD(9, 10) KD(10, 300) KU(9, 10) KU(10, 500)
+        /* 8 */ KD(5, 10) KD(4, 250) KU(4, 10) KU(5, 500)
+        /* 9 */ KD(1, 10) KD(0, 10) KD(5, 280) KD(3, 20) KU(1, 20) KU(5, 10) KU(0, 10) KU(3, 500)
+        /* 10 */ KD(11, 300) KU(11, 100)
+    >;
+};

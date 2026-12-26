@@ -114,6 +114,8 @@ struct hold_tap_press {
     bool chordal;
     // Speculative Hold is on and the key can use it
     bool speculative;
+    // Retro Tapping is on and the hold is a modifier or a layer
+    bool retro;
     uint8_t hold_class;
     uint8_t hand;
     uint16_t flow_ms;
@@ -138,6 +140,8 @@ struct active_hold_tap {
 #if IS_ENABLED(CONFIG_ZMK_HOLD_TAP_RUNTIME)
     // Modifiers that are down in the report while the key is undecided, 0 for none
     zmk_mod_flags_t speculative_mods;
+    // No other key was pressed since this key became the undecided one
+    bool retro_eligible;
 #endif
 };
 
@@ -288,6 +292,13 @@ static void runtime_note_press(const struct zmk_position_state_changed *ev) {
 
     if (ev->position != quick_tap.position && ev->timestamp >= quick_tap.press_time) {
         quick_tap.first_other_press = MIN(quick_tap.first_other_press, ev->timestamp);
+    }
+
+    // A held key that another key is pressed under gives no retro tap
+    for (int i = 0; i < ZMK_BHV_HOLD_TAP_MAX_HELD; i++) {
+        if (active_hold_taps[i].position != ev->position) {
+            active_hold_taps[i].retro_eligible = false;
+        }
     }
 }
 
@@ -471,6 +482,7 @@ load_runtime_press(const struct zmk_behavior_binding_event *event, struct hold_t
     press->speculative = options.speculative && press->hold_class == ZMK_HOLD_TAP_HOLD_MOD &&
                          !zmk_hold_tap_is_modifier_key(&press->tap);
     press->flow_ms = options.flow_ms;
+    press->retro = options.retro && press->hold_class != ZMK_HOLD_TAP_HOLD_OTHER;
 }
 
 // Take the modifier of Speculative Hold out of the report again
@@ -492,6 +504,10 @@ static inline void runtime_take_back(struct active_hold_tap *hold_tap, bool send
     if (hold_tap != NULL) {
         take_back_speculation(hold_tap, send_report);
     }
+}
+
+static inline void runtime_cancel_retro(struct active_hold_tap *hold_tap) {
+    hold_tap->retro_eligible = false;
 }
 
 void zmk_hold_tap_take_back_speculation(void) { runtime_take_back(undecided_hold_tap, true); }
@@ -540,6 +556,8 @@ static void grant_speculation(struct active_hold_tap *hold_tap) {
 #else
 
 static inline void runtime_take_back(struct active_hold_tap *hold_tap, bool send_report) {}
+
+static inline void runtime_cancel_retro(struct active_hold_tap *hold_tap) {}
 
 static inline void grant_speculation(struct active_hold_tap *hold_tap) {}
 
@@ -955,6 +973,7 @@ static inline bool is_head(const struct active_hold_tap *hold_tap, uint32_t admi
 static void runtime_admit(struct active_hold_tap *hold_tap) {
     admissions++;
     hold_tap->speculative_mods = 0;
+    hold_tap->retro_eligible = hold_tap->press.runtime && hold_tap->press.retro;
     unresolved_count = 0;
     unresolved_same_hand = false;
     unresolved_typed_at = INT64_MIN;
@@ -1163,6 +1182,40 @@ static void runtime_other_key(struct active_hold_tap *hold_tap,
     }
 }
 
+// Whether the release of a key that was held past its hold time gives its tap after the hold. The
+// hold was pressed at the hold time, so a click with it works.
+static bool is_retro_tap_due(const struct active_hold_tap *hold_tap) {
+    if (!is_runtime(hold_tap) || hold_tap->status != STATUS_HOLD_TIMER ||
+        !hold_tap->retro_eligible) {
+        return false;
+    }
+
+    // A touchpad that was used since the press had the hold, also when the press waited in the
+    // queue. The difference of the wrapping times is right as long as both are younger than
+    // 49 days.
+    uint32_t now = k_uptime_get_32();
+    uint32_t last_use = (uint32_t)atomic_get(&zmk_hold_tap_pointer_use_time);
+
+    return (uint32_t)(now - last_use) > (uint32_t)(now - (uint32_t)hold_tap->timestamp);
+}
+
+// Release the hold and tap the tap, with the time of the key release. No quick tap follows it.
+static void retro_tap(struct active_hold_tap *hold_tap, int64_t timestamp) {
+    LOG_DBG("%d retro tap after the hold", hold_tap->position);
+    release_hold_binding(hold_tap, timestamp);
+
+    struct zmk_behavior_binding_event event = {
+        .position = hold_tap->position,
+        .timestamp = timestamp,
+#if IS_ENABLED(CONFIG_ZMK_SPLIT)
+        .source = hold_tap->source,
+#endif
+    };
+
+    zmk_behavior_invoke_binding(&hold_tap->press.tap, event, true);
+    zmk_behavior_invoke_binding(&hold_tap->press.tap, event, false);
+}
+
 // Run the timer of a key that follows the options. False means that the timer was set again.
 static bool runtime_timer_due(struct active_hold_tap *hold_tap) {
     if (!is_runtime(hold_tap) || hold_tap != undecided_hold_tap) {
@@ -1196,6 +1249,10 @@ static inline void runtime_other_key(struct active_hold_tap *hold_tap,
                                      const struct zmk_position_state_changed *ev) {}
 
 static inline bool runtime_timer_due(struct active_hold_tap *hold_tap) { return true; }
+
+static inline bool is_retro_tap_due(const struct active_hold_tap *hold_tap) { return false; }
+
+static inline void retro_tap(struct active_hold_tap *hold_tap, int64_t timestamp) {}
 
 #endif // IS_ENABLED(CONFIG_ZMK_HOLD_TAP_RUNTIME)
 
@@ -1327,8 +1384,13 @@ static int on_hold_tap_binding_released(struct zmk_behavior_binding *binding,
     }
 
     decide_retro_tap(hold_tap, event.timestamp);
-    release_binding(hold_tap, event.timestamp);
-    note_quick_tap_release(hold_tap, event.timestamp);
+
+    if (is_retro_tap_due(hold_tap)) {
+        retro_tap(hold_tap, event.timestamp);
+    } else {
+        release_binding(hold_tap, event.timestamp);
+        note_quick_tap_release(hold_tap, event.timestamp);
+    }
 
     if (hold_tap->press.hold_while_undecided && hold_tap->press.hold_while_undecided_linger) {
         release_hold_binding(hold_tap, event.timestamp);
@@ -1433,6 +1495,11 @@ static int position_state_changed_listener(const zmk_event_t *eh) {
                         undecided_hold_tap->position);
                 return ZMK_EV_EVENT_BUBBLE;
             }
+        }
+
+        if (ev->state) {
+            // Count this press also against a key that an earlier round made the undecided one
+            runtime_cancel_retro(undecided_hold_tap);
         }
 
         // End a combo window that closed before this event, as its timer would have

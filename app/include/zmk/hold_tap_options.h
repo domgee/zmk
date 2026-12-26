@@ -9,6 +9,8 @@
 #include <stdbool.h>
 #include <stdint.h>
 
+#include <zephyr/kernel.h>
+#include <zephyr/sys/atomic.h>
 #include <zephyr/sys/util.h>
 
 #include <zmk/behavior.h>
@@ -132,6 +134,17 @@ bool zmk_hold_tap_is_modifier_key(const struct zmk_behavior_binding *binding);
  * @brief Get the modifiers that the encoded parameter of a modifier key press sets.
  */
 zmk_mod_flags_t zmk_hold_tap_modifier_flags(uint32_t encoded);
+
+// Uptime in ms of the last use of a touchpad, which wraps like k_uptime_get_32
+extern atomic_t zmk_hold_tap_pointer_use_time;
+
+/**
+ * @brief Note that a touchpad of the keyboard was used, which cancels a retro tap. Safe on any
+ *        thread.
+ */
+static inline void zmk_hold_tap_note_pointer_use(void) {
+    atomic_set(&zmk_hold_tap_pointer_use_time, (atomic_val_t)k_uptime_get_32());
+}
 
 /**
  * @brief Take back the modifier that an undecided key holds down for Speculative Hold, before

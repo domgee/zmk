@@ -121,6 +121,8 @@ static const struct {
     struct position_options options;
 } stock_positions[] = {STOCK_POSITION_LIST};
 
+atomic_t zmk_hold_tap_pointer_use_time;
+
 static struct zmk_hold_tap_options global_options;
 static struct position_options position_options[ZMK_KEYMAP_LEN];
 
