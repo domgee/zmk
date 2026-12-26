@@ -19,3 +19,7 @@ config ZMK_SETTINGS_STORE
 # The boot load runs on the main thread, down to a garbage collection in the flash driver
 config MAIN_STACK_SIZE
     default 2048 if ZMK_SETTINGS_STORE
+
+# Nested replays of held-back keys and of combo keys run on the system work queue
+config SYSTEM_WORKQUEUE_STACK_SIZE
+    default 4096 if ZMK_SETTINGS_STORE
