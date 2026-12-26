@@ -417,6 +417,10 @@ static int capture_pressed_key(const struct zmk_position_state_changed *ev) {
 
 const struct zmk_listener zmk_listener_combo;
 
+// Copies of the pending keys that are being passed on, for two nested rounds
+static struct zmk_position_state_changed_event raised_keys[2 * MAX_COMBO_KEYS];
+static uint8_t raised_keys_count;
+
 // Pass the pending keys on and get the number that started again at the first listener.
 //
 // The first key goes on behind this listener, since nothing in front of it changed after it came
@@ -424,24 +428,40 @@ const struct zmk_listener zmk_listener_combo;
 // that combo can be a hold-tap that has to see every later key, so all of them start again then.
 static int release_pressed_keys(bool combo_pressed) {
     uint8_t count = pressed_keys_count;
+    uint8_t base = raised_keys_count;
     int raised = 0;
     // A key that is raised can make a hold-tap replay several keys, which are then pending in any
-    // place of the list
-    struct zmk_position_state_changed_event keys[MAX_COMBO_KEYS];
+    // place of the list. So raise from copies, kept off the stack since this function nests.
+    bool copied = base + count <= ARRAY_SIZE(raised_keys);
 
-    memcpy(keys, pressed_keys, count * sizeof(keys[0]));
+    if (copied) {
+        memcpy(&raised_keys[base], pressed_keys, count * sizeof(raised_keys[0]));
+        raised_keys_count += count;
+    }
+
     pressed_keys_count = 0;
     for (int i = 0; i < count; i++) {
+        // Without room for the copies only the key that is raised is safe, as it was before
+        struct zmk_position_state_changed_event last_resort;
+        struct zmk_position_state_changed_event *ev = &raised_keys[base + i];
+
+        if (!copied) {
+            last_resort = pressed_keys[i];
+            ev = &last_resort;
+        }
+
         if (i == 0 && !combo_pressed) {
-            LOG_DBG("combo: releasing position event %d", keys[i].data.position);
-            ZMK_EVENT_RELEASE(keys[i]);
+            LOG_DBG("combo: releasing position event %d", ev->data.position);
+            ZMK_EVENT_RELEASE(*ev);
         } else {
             // reprocess events (see tests/combo/fully-overlapping-combos-3 for why this is needed)
-            LOG_DBG("combo: reraising position event %d", keys[i].data.position);
-            ZMK_EVENT_RAISE(keys[i]);
+            LOG_DBG("combo: reraising position event %d", ev->data.position);
+            ZMK_EVENT_RAISE(*ev);
             raised++;
         }
     }
+
+    raised_keys_count = base;
 
     return raised;
 }

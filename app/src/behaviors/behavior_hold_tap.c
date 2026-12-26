@@ -198,6 +198,18 @@ static bool have_captured_keydown_event(uint32_t position) {
 
 const struct zmk_listener zmk_listener_behavior_hold_tap;
 
+// Pass on a modifier release that was held back. Kept out of line, so its copy is not on the stack
+// of every nested replay.
+static __attribute__((noinline)) void
+raise_captured_keycode_release(const struct zmk_keycode_state_changed_event *captured) {
+    // Raise a copy, since a key that the drain makes undecided can capture into the place it has
+    struct zmk_keycode_state_changed_event ev = *captured;
+
+    // Type the replayed keys that wait for a combo while this modifier is still down
+    zmk_combo_drain_pending();
+    ZMK_EVENT_RAISE_AT(ev, behavior_hold_tap);
+}
+
 static void release_captured_events() {
     if (undecided_hold_tap != NULL) {
         return;
@@ -229,32 +241,31 @@ static void release_captured_events() {
     // [k1_down, k1_up, null, null, null, ...]
     // now mt2 will start releasing it's own captured positions.
     for (int i = 0; i < ZMK_BHV_HOLD_TAP_MAX_CAPTURED_EVENTS; i++) {
-        // Raise a copy, since a key that the event makes undecided can capture into this place
-        struct captured_event captured_event = captured_events[i];
+        struct captured_event *captured_event = &captured_events[i];
+        enum captured_event_tag tag = captured_event->tag;
 
-        if (captured_event.tag == ET_NONE) {
+        if (tag == ET_NONE) {
             return;
         }
 
         captured_events[i].tag = ET_NONE;
 
-        switch (captured_event.tag) {
+        switch (tag) {
         case ET_CODE_CHANGED:
-            if (!captured_event.data.keycode.data.state) {
-                // Type the replayed keys that wait for a combo while this modifier is still down
-                zmk_combo_drain_pending();
-            }
-
             LOG_DBG("Releasing mods changed event 0x%02X %s",
-                    captured_event.data.keycode.data.keycode,
-                    (captured_event.data.keycode.data.state ? "pressed" : "released"));
-            ZMK_EVENT_RAISE_AT(captured_event.data.keycode, behavior_hold_tap);
+                    captured_event->data.keycode.data.keycode,
+                    (captured_event->data.keycode.data.state ? "pressed" : "released"));
+            if (captured_event->data.keycode.data.state) {
+                ZMK_EVENT_RAISE_AT(captured_event->data.keycode, behavior_hold_tap);
+            } else {
+                raise_captured_keycode_release(&captured_event->data.keycode);
+            }
             break;
         case ET_POS_CHANGED:
             LOG_DBG("Releasing key position event for position %d %s",
-                    captured_event.data.position.data.position,
-                    (captured_event.data.position.data.state ? "pressed" : "released"));
-            ZMK_EVENT_RAISE_AT(captured_event.data.position, behavior_hold_tap);
+                    captured_event->data.position.data.position,
+                    (captured_event->data.position.data.state ? "pressed" : "released"));
+            ZMK_EVENT_RAISE_AT(captured_event->data.position, behavior_hold_tap);
             break;
         default:
             LOG_ERR("Unhandled captured event type");
@@ -277,20 +288,27 @@ static bool load_press(const struct behavior_hold_tap_config *cfg,
                        const struct zmk_behavior_binding *binding,
                        const struct zmk_behavior_binding_event *event,
                        struct hold_tap_press *press) {
-    *press = (struct hold_tap_press){
-        .hold = {.behavior_dev = cfg->hold_behavior_dev, .param1 = binding->param1},
-        .tap = {.behavior_dev = cfg->tap_behavior_dev, .param1 = binding->param2},
-        .tapping_term_ms = cfg->tapping_term_ms,
-        .quick_tap_ms = cfg->quick_tap_ms,
-        .require_prior_idle_ms = cfg->require_prior_idle_ms,
-        .flavor = cfg->flavor,
-        .hold_while_undecided = cfg->hold_while_undecided,
-        .hold_while_undecided_linger = cfg->hold_while_undecided_linger,
-        .retro_tap = cfg->retro_tap,
-        .hold_trigger_on_release = cfg->hold_trigger_on_release,
-        .hold_trigger_key_positions = cfg->hold_trigger_key_positions,
-        .hold_trigger_key_positions_len = cfg->hold_trigger_key_positions_len,
-    };
+    // Set each field in place, since a whole value would be built on the stack first
+#if IS_ENABLED(CONFIG_ZMK_BEHAVIOR_LOCAL_IDS_IN_BINDINGS)
+    press->hold.local_id = 0;
+    press->tap.local_id = 0;
+#endif
+    press->hold.behavior_dev = cfg->hold_behavior_dev;
+    press->hold.param1 = binding->param1;
+    press->hold.param2 = 0;
+    press->tap.behavior_dev = cfg->tap_behavior_dev;
+    press->tap.param1 = binding->param2;
+    press->tap.param2 = 0;
+    press->tapping_term_ms = cfg->tapping_term_ms;
+    press->quick_tap_ms = cfg->quick_tap_ms;
+    press->require_prior_idle_ms = cfg->require_prior_idle_ms;
+    press->flavor = cfg->flavor;
+    press->hold_while_undecided = cfg->hold_while_undecided;
+    press->hold_while_undecided_linger = cfg->hold_while_undecided_linger;
+    press->retro_tap = cfg->retro_tap;
+    press->hold_trigger_on_release = cfg->hold_trigger_on_release;
+    press->hold_trigger_key_positions = cfg->hold_trigger_key_positions;
+    press->hold_trigger_key_positions_len = cfg->hold_trigger_key_positions_len;
 
     return true;
 }
@@ -803,21 +821,22 @@ static int position_state_changed_listener(const zmk_event_t *eh) {
         return ZMK_EV_EVENT_BUBBLE;
     }
 
-    // Store the position of pressed key for positional hold-tap purposes.
-    if ((undecided_hold_tap->press.hold_trigger_on_release !=
-         ev->state) // key has been pressed and hold_trigger_on_release is not set, or key
-                    // has been released and hold_trigger_on_release is set
-        && (undecided_hold_tap->position_of_first_other_key_pressed ==
-            -1) // no other key has been pressed yet
-    ) {
-        undecided_hold_tap->position_of_first_other_key_pressed = ev->position;
-    }
-
     // Handle the event against each key that a replay leaves undecided. Every round but the last
     // decides a key that is still held, so the list of held keys bounds them.
     for (int attempt = 0; attempt <= ZMK_BHV_HOLD_TAP_MAX_HELD; attempt++) {
         if (undecided_hold_tap == NULL) {
             return ZMK_EV_EVENT_BUBBLE;
+        }
+
+        // Store the position of pressed key for positional hold-tap purposes. A key that a replay
+        // left undecided gets the event as its first other key too.
+        if ((undecided_hold_tap->press.hold_trigger_on_release !=
+             ev->state) // key has been pressed and hold_trigger_on_release is not set, or key
+                        // has been released and hold_trigger_on_release is set
+            && (undecided_hold_tap->position_of_first_other_key_pressed ==
+                -1) // no other key has been pressed yet
+        ) {
+            undecided_hold_tap->position_of_first_other_key_pressed = ev->position;
         }
 
         if (undecided_hold_tap->position == ev->position) {
