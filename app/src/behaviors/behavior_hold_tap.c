@@ -1031,56 +1031,79 @@ static bool is_exempt(int32_t position) {
            (exempt[position / 32] & BIT(position % 32));
 }
 
-// Decide on a press that is a key of its own, not a key of a combo
-static void apply_ordinary_press(struct active_hold_tap *hold_tap, int32_t position,
-                                 int64_t timestamp) {
-    if (!same_hand(hold_tap, position)) {
-        decide_hold_tap(hold_tap, HT_OTHER_KEY_DOWN);
-        return;
+// Results of next_unresolved_moment that are no decision moment
+#define UNRESOLVED_WAIT -1
+#define UNRESOLVED_NEXT -2
+
+// Give the first unresolved presses their role, as the combos will when the presses reach them,
+// and get the decision moment that this is for the undecided key. UNRESOLVED_WAIT means that the
+// rest can still become a combo, and UNRESOLVED_NEXT that the press decides nothing. Kept out of
+// line, so nothing of it is on the stack when the decision replays keys.
+static __attribute__((noinline)) int next_unresolved_moment(struct active_hold_tap *hold_tap,
+                                                            int64_t now, bool flush) {
+    struct zmk_combo_peek_result result;
+    zmk_combo_peek(unresolved, unresolved_count, unresolved_typed_at, &result);
+
+    // A window that ends at the hold time or later stays open, so the hold time decides
+    if (!flush && result.pending &&
+        (now < result.expires_at || result.expires_at >= deadline(hold_tap))) {
+        unresolved_expires_at = result.expires_at;
+        return UNRESOLVED_WAIT;
+    }
+
+    if (result.complete_len > 0) {
+        // A combo fires for these presses, so none of them is a key of a hand
+        for (int i = 0; i < result.complete_len; i++) {
+            set_exempt(unresolved[i].position, true);
+        }
+
+        drop_unresolved(result.complete_len);
+        return HT_OTHER_KEY_DOWN;
+    }
+
+    // The first press is a key of its own
+    struct zmk_combo_peek_key front = unresolved[0];
+    drop_unresolved(1);
+    unresolved_typed_at = MAX(unresolved_typed_at, front.timestamp);
+
+    if (!same_hand(hold_tap, front.position)) {
+        return HT_OTHER_KEY_DOWN;
     }
 
     // A dual-function key of the same hand stacks behind this key
-    if (is_dual_function(zmk_keymap_peek_binding(position))) {
-        return;
+    if (is_dual_function(zmk_keymap_peek_binding(front.position))) {
+        return UNRESOLVED_NEXT;
     }
 
-    note_chordal_tap(hold_tap->press.hand, timestamp);
-    decide_hold_tap(hold_tap, HT_CHORDAL_TAP);
+    note_chordal_tap(hold_tap->press.hand, front.timestamp);
+    return HT_CHORDAL_TAP;
 }
 
-// Give each unresolved press its role, the first one first, as the combos will when the presses
-// reach them. Stop when the rest can still become a combo, unless a release or a full list ends
-// that. True means that the key got decided.
+// The time and the mode of the classifier, kept off the stack. A nested call only comes after a
+// decision, and nothing reads them after that.
+static int64_t classify_now;
+static bool classify_flush;
+
+// Classify the unresolved presses, the first one first, until the rest can still become a combo.
+// A release or a full list ends that wait with flush. True means that the key got decided.
 static bool classify_unresolved(struct active_hold_tap *hold_tap, int64_t now, bool flush) {
-    // Kept off the stack, since a decision replays keys from here
-    static struct zmk_combo_peek_result result;
-    static struct zmk_combo_peek_key front;
     uint32_t admission = admissions;
 
-    while (unresolved_count > 0) {
-        zmk_combo_peek(unresolved, unresolved_count, unresolved_typed_at, &result);
+    classify_now = now;
+    classify_flush = flush;
 
-        // A window that ends at the hold time or later stays open, so the hold time decides
-        if (!flush && result.pending &&
-            (now < result.expires_at || result.expires_at >= deadline(hold_tap))) {
-            unresolved_expires_at = result.expires_at;
+    while (unresolved_count > 0) {
+        int moment = next_unresolved_moment(hold_tap, classify_now, classify_flush);
+
+        if (moment == UNRESOLVED_WAIT) {
             return false;
         }
 
-        if (result.complete_len > 0) {
-            // A combo fires for these presses, so none of them is a key of a hand
-            for (int i = 0; i < result.complete_len; i++) {
-                set_exempt(unresolved[i].position, true);
-            }
-
-            drop_unresolved(result.complete_len);
-            decide_hold_tap(hold_tap, HT_OTHER_KEY_DOWN);
-        } else {
-            front = unresolved[0];
-            drop_unresolved(1);
-            unresolved_typed_at = MAX(unresolved_typed_at, front.timestamp);
-            apply_ordinary_press(hold_tap, front.position, front.timestamp);
+        if (moment == UNRESOLVED_NEXT) {
+            continue;
         }
+
+        decide_hold_tap(hold_tap, moment);
 
         // Touch nothing after a decision, since the replay can have made another key undecided
         if (!is_head(hold_tap, admission)) {
@@ -1092,7 +1115,8 @@ static bool classify_unresolved(struct active_hold_tap *hold_tap, int64_t now, b
 }
 
 // End a combo window that closed at the given time or before. True means that the key got decided.
-static bool settle_window(struct active_hold_tap *hold_tap, int64_t timestamp) {
+static inline __attribute__((always_inline)) bool settle_window(struct active_hold_tap *hold_tap,
+                                                                int64_t timestamp) {
     if (unresolved_count == 0 || unresolved_expires_at > timestamp ||
         unresolved_expires_at >= deadline(hold_tap)) {
         return false;
@@ -1183,8 +1207,9 @@ static void runtime_other_key(struct active_hold_tap *hold_tap,
 }
 
 // Whether the release of a key that was held past its hold time gives its tap after the hold. The
-// hold was pressed at the hold time, so a click with it works.
-static bool is_retro_tap_due(const struct active_hold_tap *hold_tap) {
+// hold was pressed at the hold time, so a click with it works. Kept out of line for the stack of
+// a nested replay.
+static __attribute__((noinline)) bool is_retro_tap_due(const struct active_hold_tap *hold_tap) {
     if (!is_runtime(hold_tap) || hold_tap->status != STATUS_HOLD_TIMER ||
         !hold_tap->retro_eligible) {
         return false;
@@ -1200,7 +1225,9 @@ static bool is_retro_tap_due(const struct active_hold_tap *hold_tap) {
 }
 
 // Release the hold and tap the tap, with the time of the key release. No quick tap follows it.
-static void retro_tap(struct active_hold_tap *hold_tap, int64_t timestamp) {
+// Kept out of line, so its event is not on the stack of a nested replay.
+static __attribute__((noinline)) void retro_tap(struct active_hold_tap *hold_tap,
+                                                int64_t timestamp) {
     LOG_DBG("%d retro tap after the hold", hold_tap->position);
     release_hold_binding(hold_tap, timestamp);
 
