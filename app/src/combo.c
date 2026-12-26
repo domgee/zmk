@@ -790,6 +790,73 @@ int zmk_combo_drain_pending(void) {
     return 0;
 }
 
+void zmk_combo_peek(const struct zmk_combo_peek_key *keys, uint8_t count, int64_t typed_at,
+                    struct zmk_combo_peek_result *result) {
+    *result = (struct zmk_combo_peek_result){0};
+
+    if (count == 0 || count > MAX_COMBO_KEYS || !has_combos(keys[0].position)) {
+        return;
+    }
+
+    // The combos that the first key starts, as setup_candidates_for_first_keypress
+    uint32_t possible[BYTES_FOR_COMBOS_MASK] = {0};
+    int64_t last_typed = MAX(last_tapped_timestamp, typed_at);
+    zmk_keymap_layer_id_t highest_active_layer =
+        zmk_keymap_layer_index_to_id(zmk_keymap_highest_layer_active());
+
+    for (size_t i = 0; i < ARRAY_SIZE(combos); i++) {
+        const struct combo_cfg *combo = &combos[i];
+        bool typed_before = combo->require_prior_idle_ms > 0 &&
+                            last_typed + combo->require_prior_idle_ms > keys[0].timestamp;
+
+        if (sys_bitfield_test_bit((mem_addr_t)&combo_lookup[keys[0].position], i) &&
+            combo_active_on_layer(combo, highest_active_layer) && !typed_before &&
+            !is_combo_active(i)) {
+            sys_bitfield_set_bit((mem_addr_t)&possible, i);
+        }
+    }
+
+    for (uint8_t k = 0; k < count; k++) {
+        bool on_keyboard = keys[k].position >= 0 && keys[k].position < ZMK_KEYMAP_LEN;
+        bool any = false;
+
+        for (size_t i = 0; i < ARRAY_SIZE(combos); i++) {
+            if (!sys_bitfield_test_bit((mem_addr_t)&possible, i)) {
+                continue;
+            }
+
+            // Drop the combos whose window ended before this key and the ones without it
+            if (k > 0 &&
+                (keys[0].timestamp + combos[i].timeout_ms <= keys[k].timestamp || !on_keyboard ||
+                 !sys_bitfield_test_bit((mem_addr_t)&combo_lookup[keys[k].position], i))) {
+                sys_bitfield_clear_bit((mem_addr_t)&possible, i);
+                continue;
+            }
+
+            any = true;
+            if (combos[i].key_position_len == k + 1) {
+                result->complete_len = k + 1;
+            }
+        }
+
+        if (!any) {
+            return;
+        }
+    }
+
+    for (size_t i = 0; i < ARRAY_SIZE(combos); i++) {
+        if (!sys_bitfield_test_bit((mem_addr_t)&possible, i)) {
+            continue;
+        }
+
+        // The keys wait until the window of every combo that is left has ended
+        result->expires_at = MAX(result->expires_at, keys[0].timestamp + combos[i].timeout_ms);
+        if (combos[i].key_position_len > count) {
+            result->pending = true;
+        }
+    }
+}
+
 #if IS_ENABLED(CONFIG_ZMK_COMBO_RUNTIME)
 
 static void empty_slot(uint16_t slot) {

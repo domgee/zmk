@@ -124,6 +124,52 @@ static const struct {
 static struct zmk_hold_tap_options global_options;
 static struct position_options position_options[ZMK_KEYMAP_LEN];
 
+#if DT_HAS_COMPAT_STATUS_OKAY(zmk_key_hands)
+
+#define HANDS_NODE DT_COMPAT_GET_ANY_STATUS_OKAY(zmk_key_hands)
+
+#define HAND_ASSERT_KEY(n, prop, idx)                                                              \
+    BUILD_ASSERT(DT_PROP_BY_IDX(n, prop, idx) < ZMK_KEYMAP_LEN,                                    \
+                 "The key hands name a key position that is not on the keyboard");
+
+DT_FOREACH_PROP_ELEM(HANDS_NODE, left, HAND_ASSERT_KEY)
+DT_FOREACH_PROP_ELEM(HANDS_NODE, right, HAND_ASSERT_KEY)
+
+static const uint16_t left_positions[] = DT_PROP(HANDS_NODE, left);
+static const uint16_t right_positions[] = DT_PROP(HANDS_NODE, right);
+
+// Filled from the two lists at boot, so a position in both is found
+static uint8_t hands[ZMK_KEYMAP_LEN];
+
+static void set_hands(const uint16_t *positions, size_t count, enum zmk_hold_tap_hand hand) {
+    for (size_t i = 0; i < count; i++) {
+        if (hands[positions[i]] != ZMK_HOLD_TAP_HAND_NONE) {
+            LOG_ERR("Key position %d has two hands", positions[i]);
+            __ASSERT(false, "A key position is in both lists of the key hands");
+        }
+
+        hands[positions[i]] = hand;
+    }
+}
+
+static void load_hands(void) {
+    set_hands(left_positions, ARRAY_SIZE(left_positions), ZMK_HOLD_TAP_HAND_LEFT);
+    set_hands(right_positions, ARRAY_SIZE(right_positions), ZMK_HOLD_TAP_HAND_RIGHT);
+}
+
+enum zmk_hold_tap_hand zmk_hold_tap_hand_of(uint32_t position) {
+    return position < ZMK_KEYMAP_LEN ? hands[position] : ZMK_HOLD_TAP_HAND_NONE;
+}
+
+#else
+
+static void load_hands(void) {}
+
+// A board without the node has no hands, so Chordal Hold never applies
+enum zmk_hold_tap_hand zmk_hold_tap_hand_of(uint32_t position) { return ZMK_HOLD_TAP_HAND_NONE; }
+
+#endif // DT_HAS_COMPAT_STATUS_OKAY(zmk_key_hands)
+
 uint32_t zmk_hold_tap_options_check(const struct zmk_hold_tap_options *options, bool is_position) {
     uint32_t invalid = 0;
     // A key position can leave each field to the global value
@@ -337,6 +383,7 @@ enum zmk_hold_tap_hold_class zmk_hold_tap_classify_hold(const struct zmk_behavio
 }
 
 static int hold_tap_options_init(void) {
+    load_hands();
     zmk_hold_tap_options_reset();
 
     return 0;

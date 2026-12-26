@@ -115,6 +115,12 @@ void zmk_keymap_mark_order_stored(void);
 int zmk_keymap_position_state_changed(uint8_t source, uint32_t position, bool pressed,
                                       int64_t timestamp);
 
+/**
+ * @brief Get the binding that a press of the position would reach first on the active layers,
+ *        without pressing it. NULL when no layer has one.
+ */
+const struct zmk_behavior_binding *zmk_keymap_peek_binding(uint32_t position);
+
 #define ZMK_KEYMAP_EXTRACT_BINDING(idx, drv_inst)                                                  \
     {                                                                                              \
         .behavior_dev = DEVICE_DT_NAME(DT_PHANDLE_BY_IDX(drv_inst, bindings, idx)),                \

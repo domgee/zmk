@@ -1,0 +1,40 @@
+#include "../runtime_keymap.dtsi"
+
+/*
+ * Chordal Hold is on, in the Permissive mode.
+ *
+ * 1. An ordinary key of the same hand gives the tap at once.
+ * 2. A key of the other hand that is pressed and released inside gives the hold.
+ * 3. A dual-function key of the same hand stacks. X of the other hand then gives both holds.
+ * 4. C of the same hand gives the tap of position 0 and of position 1 that is stacked behind it.
+ * 5. Two stacked keys both become taps.
+ * 6. The release of the stacked key gives both taps.
+ * 7. Position 1 is released while 6 is still stacked behind it. Both were pressed before that
+ *    release, so both are taps, and Y of the other hand comes after them.
+ * 8. A thumb key has no hand, so C gives its hold.
+ * 9. A thumb key is no key of the same hand, so it gives the hold of position 0.
+ * 10. A hold that is no modifier and no layer does not stack. The dual-function key gives its tap
+ *     at once.
+ */
+
+/ {
+    hold_tap_options {
+        compatible = "zmk,hold-tap-options";
+        chordal-hold;
+    };
+};
+
+&kscan {
+    events = <
+        /* 1 */ KD(0, 10) KD(2, 10) KU(2, 10) KU(0, 500)
+        /* 2 */ KD(0, 10) KD(3, 10) KU(3, 10) KU(0, 500)
+        /* 3 */ KD(0, 10) KD(1, 10) KD(3, 10) KU(3, 10) KU(1, 10) KU(0, 500)
+        /* 4 */ KD(0, 10) KD(1, 10) KD(2, 10) KU(2, 10) KU(1, 10) KU(0, 500)
+        /* 5 */ KD(0, 10) KD(1, 10) KD(6, 10) KD(2, 10) KU(2, 10) KU(6, 10) KU(1, 10) KU(0, 500)
+        /* 6 */ KD(0, 10) KD(1, 10) KU(1, 10) KU(0, 500)
+        /* 7 */ KD(0, 10) KD(1, 10) KD(6, 10) KU(1, 10) KD(4, 10) KU(4, 10) KU(6, 10) KU(0, 500)
+        /* 8 */ KD(11, 10) KD(2, 10) KU(2, 10) KU(11, 500)
+        /* 9 */ KD(0, 10) KD(11, 10) KU(11, 10) KU(0, 500)
+        /* 10 */ KD(8, 10) KD(0, 10) KU(0, 10) KU(8, 100)
+    >;
+};

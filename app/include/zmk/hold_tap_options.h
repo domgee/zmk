@@ -22,6 +22,13 @@ enum zmk_hold_tap_mode {
     ZMK_HOLD_TAP_MODE_TIMEOUT_ONLY = 2,
 };
 
+enum zmk_hold_tap_hand {
+    // A thumb key, or a position that is not on the keyboard
+    ZMK_HOLD_TAP_HAND_NONE,
+    ZMK_HOLD_TAP_HAND_LEFT,
+    ZMK_HOLD_TAP_HAND_RIGHT,
+};
+
 enum zmk_hold_tap_hold_class {
     ZMK_HOLD_TAP_HOLD_MOD,
     ZMK_HOLD_TAP_HOLD_LAYER,
@@ -104,6 +111,11 @@ void zmk_hold_tap_options_reset(void);
  *        combo, gets the global ones.
  */
 void zmk_hold_tap_options_resolve(uint32_t position, struct zmk_hold_tap_options *effective);
+
+/**
+ * @brief Get the hand that presses a key position, from the zmk,key-hands node of the board.
+ */
+enum zmk_hold_tap_hand zmk_hold_tap_hand_of(uint32_t position);
 
 /**
  * @brief Get what kind of hold a binding is. A binding without a behavior is an other hold.

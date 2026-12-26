@@ -1,0 +1,69 @@
+#include "../runtime_keymap.dtsi"
+
+/*
+ * Chordal Hold is on. 3 and 2 and 7 give W within 40 ms, and 2 and 4 give Q within 300 ms. 9 and
+ * 7 and 8 give 1 within 40 ms, and 7 and 10 give 2 within 300 ms when nothing was typed for
+ * 100 ms. Position 1 is Timeout only with 1000 ms and without Chordal Hold.
+ *
+ * 1. X and C wait for the combo of three keys. Y breaks it, so X is an ordinary key of the other
+ *    hand, and C and Y become their combo. C is no key of the same hand then, and its release
+ *    gives the hold. X and Q come out with Shift.
+ * 2. The same with J, E and K. Here J is typed right before E, so the combo of E and K fails its
+ *    idle requirement. E is an ordinary key of the same hand and gives the tap, and the keys come
+ *    out single.
+ * 3. Position 1 holds back everything until 400 ms. In the replay the release of 0 comes long
+ *    after its hold time. The window of X has ended by then, so X is an ordinary key of the other
+ *    hand. The window of C and Y is still open at the hold time of 0, so the hold time decides
+ *    and gives the hold.
+ */
+
+/ {
+    hold_tap_options {
+        compatible = "zmk,hold-tap-options";
+        chordal-hold;
+
+        position_1 {
+            positions = <1>;
+            decision-mode = "timeout-only";
+            hold-time-ms = <1000>;
+            chordal-hold = "off";
+        };
+    };
+
+    combos {
+        compatible = "zmk,combos";
+
+        combo_w {
+            timeout-ms = <40>;
+            key-positions = <3 2 7>;
+            bindings = <&kp W>;
+        };
+
+        combo_q {
+            timeout-ms = <300>;
+            key-positions = <2 4>;
+            bindings = <&kp Q>;
+        };
+
+        combo_1 {
+            timeout-ms = <40>;
+            key-positions = <9 7 8>;
+            bindings = <&kp N1>;
+        };
+
+        combo_2 {
+            timeout-ms = <300>;
+            require-prior-idle-ms = <100>;
+            key-positions = <7 10>;
+            bindings = <&kp N2>;
+        };
+    };
+};
+
+&kscan {
+    events = <
+        /* 1 */ KD(0, 10) KD(3, 10) KD(2, 10) KD(4, 10) KU(2, 10) KU(0, 10) KU(3, 10) KU(4, 500)
+        /* 2 */ KD(0, 10) KD(9, 10) KD(7, 10) KD(10, 10) KU(7, 10) KU(0, 10) KU(9, 10) KU(10, 500)
+        /* 3 */ KD(1, 10) KD(0, 10) KD(3, 10) KD(2, 320) KU(0, 50) KU(1, 10) KU(3, 10) KU(2, 100)
+    >;
+};

@@ -41,9 +41,11 @@ static zmk_keymap_layer_id_t _zmk_keymap_layer_default = 0;
 #endif
 
 #define TRANSFORMED_LAYER(node)                                                                    \
-    {COND_CODE_1(DT_NODE_HAS_PROP(node, bindings),                                                 \
-                 (LISTIFY(DT_PROP_LEN(node, bindings), ZMK_KEYMAP_EXTRACT_BINDING, (, ), node)),   \
-                 ())}
+    {                                                                                              \
+        COND_CODE_1(                                                                               \
+            DT_NODE_HAS_PROP(node, bindings),                                                      \
+            (LISTIFY(DT_PROP_LEN(node, bindings), ZMK_KEYMAP_EXTRACT_BINDING, (, ), node)), ())    \
+    }
 
 #if ZMK_KEYMAP_HAS_SENSORS
 #define _TRANSFORM_SENSOR_ENTRY(idx, layer)                                                        \
@@ -1276,6 +1278,33 @@ static int press_position(uint8_t source, uint32_t position, int64_t timestamp) 
     }
 
     return -ENOTSUP;
+}
+
+const struct zmk_behavior_binding *zmk_keymap_peek_binding(uint32_t position) {
+    if (position >= ZMK_KEYMAP_LEN) {
+        return NULL;
+    }
+
+    for (int layer_idx = ZMK_KEYMAP_LAYERS_LEN - 1;
+         layer_idx >= LAYER_ID_TO_INDEX(_zmk_keymap_layer_default); layer_idx--) {
+        zmk_keymap_layer_id_t layer_id = LAYER_INDEX_TO_ID(layer_idx);
+
+        if (layer_id == ZMK_KEYMAP_LAYER_ID_INVAL || !zmk_keymap_layer_active(layer_id)) {
+            continue;
+        }
+
+        const struct zmk_behavior_binding *binding =
+            zmk_keymap_get_layer_binding_at_idx(layer_id, position);
+
+        // A press goes through these to the next layer
+        if (!binding || !binding->behavior_dev || is_plain_transparent(binding)) {
+            continue;
+        }
+
+        return binding;
+    }
+
+    return NULL;
 }
 
 int zmk_keymap_position_state_changed(uint8_t source, uint32_t position, bool pressed,

@@ -1,0 +1,16 @@
+# Copyright (c) 2026 The ZMK Contributors
+# SPDX-License-Identifier: MIT
+
+description: |
+  The hand that presses each key position, a fact of the board. A position in
+  neither list, such as a thumb key, belongs to no hand.
+
+compatible: "zmk,key-hands"
+
+properties:
+  left:
+    type: array
+    required: true
+  right:
+    type: array
+    required: true

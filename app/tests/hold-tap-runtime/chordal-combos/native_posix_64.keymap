@@ -1,0 +1,98 @@
+#include "../runtime_keymap.dtsi"
+
+/*
+ * Chordal Hold is on, with combos of 50 ms. 2 and 7 give Q, 3 and 4 give R, 3 and 4 and 9 give W,
+ * and 3 and 2 give T. Position 1 is Timeout only with 500 ms and without Chordal Hold, position 5
+ * is Timeout only, and position 6 is Hold on other key press.
+ *
+ * 1. C and E of the same hand become a combo, so they are no keys of a hand. The release of E
+ *    gives the hold, and Q comes out with Shift.
+ * 2. Y breaks the combo that C waits for, so C is an ordinary key of the same hand and gives the
+ *    tap.
+ * 3. C waits for its combo. At the end of the window it is an ordinary key and gives the tap,
+ *    long before the hold time.
+ * 4. The release of C ends its wait and gives the tap.
+ * 5. X and Y become a combo, and their releases give no tap, since position 5 is Timeout only.
+ *    X is then pressed again alone. Its release makes it an ordinary key that gives the tap.
+ * 6. X and Y wait for a third key. K breaks that, so they become the shorter combo and K is an
+ *    ordinary key of the same hand that gives the tap.
+ * 7. X of the other hand and C become a combo, and the release of C gives the hold.
+ * 8. X of the other hand waits for a combo. At the end of the window it is an ordinary key of the
+ *    other hand, which decides nothing, and the hold comes at the hold time.
+ * 9. In the mode Hold on other key press a key of the other hand gives the hold at once, also
+ *    while it waits for a combo.
+ * 10. In that mode a combo of keys of the same hand gives the hold when it is complete.
+ * 11. A hold that is no modifier and no layer does not wait for a combo. C gives the tap at once.
+ * 12. Position 1 holds back position 0, C and the release of 0, which comes after the hold time
+ *     of 0. In the replay the window of C has ended before that release, so C is an ordinary key
+ *     and gives the tap of 0.
+ */
+
+/ {
+    hold_tap_options {
+        compatible = "zmk,hold-tap-options";
+        chordal-hold;
+
+        position_1 {
+            positions = <1>;
+            decision-mode = "timeout-only";
+            hold-time-ms = <500>;
+            chordal-hold = "off";
+        };
+
+        position_5 {
+            positions = <5>;
+            decision-mode = "timeout-only";
+        };
+
+        position_6 {
+            positions = <6>;
+            decision-mode = "hold-on-other-key-press";
+        };
+    };
+
+    combos {
+        compatible = "zmk,combos";
+
+        combo_q {
+            timeout-ms = <50>;
+            key-positions = <2 7>;
+            bindings = <&kp Q>;
+        };
+
+        combo_r {
+            timeout-ms = <50>;
+            key-positions = <3 4>;
+            bindings = <&kp R>;
+        };
+
+        combo_w {
+            timeout-ms = <50>;
+            key-positions = <3 4 9>;
+            bindings = <&kp W>;
+        };
+
+        combo_t {
+            timeout-ms = <50>;
+            key-positions = <3 2>;
+            bindings = <&kp T>;
+        };
+    };
+};
+
+&kscan {
+    events = <
+        /* 1 */ KD(0, 10) KD(2, 10) KD(7, 10) KU(7, 10) KU(2, 10) KU(0, 500)
+        /* 2 */ KD(0, 10) KD(2, 10) KD(4, 10) KU(4, 10) KU(2, 10) KU(0, 500)
+        /* 3 */ KD(0, 10) KD(2, 300) KU(2, 10) KU(0, 500)
+        /* 4 */ KD(0, 10) KD(2, 10) KU(2, 10) KU(0, 500)
+        /* 5 */ KD(5, 10) KD(3, 10) KD(4, 10) KU(3, 10) KU(4, 10) KD(3, 10) KU(3, 10) KU(5, 500)
+        /* 6 */ KD(5, 10) KD(3, 10) KD(4, 10) KD(10, 10) KU(10, 10) KU(4, 10) KU(3, 10) KU(5, 500)
+        /* 7 */ KD(0, 10) KD(3, 10) KD(2, 10) KU(2, 10) KU(3, 10) KU(0, 500)
+        /* 8 */ KD(0, 10) KD(3, 300) KU(3, 10) KU(0, 500)
+        /* 9 */ KD(6, 10) KD(3, 100) KU(3, 10) KU(6, 500)
+        /* 10 */ KD(6, 10) KD(2, 10) KD(7, 10) KU(7, 10) KU(2, 10) KU(6, 500)
+        /* 11 */ KD(8, 10) KD(2, 10) KU(2, 10) KU(8, 500)
+        /* 12 */ KD(1, 10) KD(0, 20) KD(2, 230) KU(0, 40) KU(1, 10) KU(2, 100)
+    >;
+};

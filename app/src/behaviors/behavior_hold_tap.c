@@ -21,7 +21,10 @@
 #include <zmk/combo_pending.h>
 
 #if IS_ENABLED(CONFIG_ZMK_HOLD_TAP_RUNTIME)
+#include <string.h>
+
 #include <zmk/hold_tap_options.h>
+#include <zmk/keymap.h>
 #endif
 
 LOG_MODULE_DECLARE(zmk, CONFIG_ZMK_LOG_LEVEL);
@@ -57,6 +60,8 @@ enum decision_moment {
     HT_QUICK_TAP,
     HT_QUEUE_FULL,
     HT_INTERRUPT_TAP,
+    HT_CHORDAL_TAP,
+    HT_STACKED_TAP,
 };
 
 struct behavior_hold_tap_config {
@@ -103,7 +108,10 @@ struct hold_tap_press {
 #if IS_ENABLED(CONFIG_ZMK_HOLD_TAP_RUNTIME)
     // The press follows the options that change at runtime
     bool runtime;
+    // Chordal Hold is on and the key has a hand
+    bool chordal;
     uint8_t hold_class;
+    uint8_t hand;
 #endif
 };
 
@@ -423,6 +431,9 @@ load_runtime_press(const struct zmk_behavior_binding_event *event, struct hold_t
     press->hold_trigger_on_release = false;
     press->hold_trigger_key_positions_len = 0;
     press->hold_class = zmk_hold_tap_classify_hold(&press->hold);
+    // The result of a combo has no hand
+    press->hand = zmk_hold_tap_hand_of(event->position);
+    press->chordal = options.chordal && press->hand != ZMK_HOLD_TAP_HAND_NONE;
 }
 
 #endif // IS_ENABLED(CONFIG_ZMK_HOLD_TAP_RUNTIME)
@@ -608,6 +619,10 @@ static inline const char *decision_moment_str(enum decision_moment decision_mome
         return "queue-full";
     case HT_INTERRUPT_TAP:
         return "interrupt-tap";
+    case HT_CHORDAL_TAP:
+        return "chordal-tap";
+    case HT_STACKED_TAP:
+        return "stacked-tap";
     default:
         return "UNKNOWN STATUS";
     }
@@ -753,6 +768,8 @@ static void decide_hold_tap(struct active_hold_tap *hold_tap,
     case HT_QUEUE_FULL:
         // Give the tap, so the held back keys go on and the next one has room
     case HT_INTERRUPT_TAP:
+    case HT_CHORDAL_TAP:
+    case HT_STACKED_TAP:
         hold_tap->status = STATUS_TAP;
         break;
     default:
@@ -792,6 +809,227 @@ static void decide_hold_tap(struct active_hold_tap *hold_tap,
 
 #if IS_ENABLED(CONFIG_ZMK_HOLD_TAP_RUNTIME)
 
+static const struct behavior_driver_api behavior_hold_tap_driver_api;
+
+// The state of Chordal Hold belongs to the undecided key. It is static and used on the key thread
+// only, so it is not on the stack of a nested replay.
+
+// Number of keys that became the undecided key, to tell a key from a later one in the same place
+static uint32_t admissions;
+
+// Held back presses of the undecided key that can still become a combo, in press order
+static struct zmk_combo_peek_key unresolved[ZMK_COMBO_PEEK_MAX_KEYS];
+static uint8_t unresolved_count;
+static bool unresolved_same_hand;
+static int64_t unresolved_expires_at;
+// Time of the last of these presses that was passed on as a key of its own
+static int64_t unresolved_typed_at;
+
+// Positions whose press became a combo, until their release
+static uint32_t exempt[DIV_ROUND_UP(ZMK_KEYMAP_LEN, 32)];
+
+// Time of the last chordal tap of each hand, for the keys stacked behind it
+static int64_t chordal_tap_time[ZMK_HOLD_TAP_HAND_RIGHT + 1];
+
+static inline int64_t deadline(const struct active_hold_tap *hold_tap) {
+    return hold_tap->timestamp + hold_tap->press.tapping_term_ms;
+}
+
+// Whether the key is still the undecided one that the caller started with. A decision replays
+// keys, which can release the key and put another one in its place.
+static inline bool is_head(const struct active_hold_tap *hold_tap, uint32_t admission) {
+    return undecided_hold_tap == hold_tap && admissions == admission;
+}
+
+static void runtime_admit(struct active_hold_tap *hold_tap) {
+    admissions++;
+    unresolved_count = 0;
+    unresolved_same_hand = false;
+    unresolved_typed_at = INT64_MIN;
+    memset(exempt, 0, sizeof(exempt));
+}
+
+static bool same_hand(const struct active_hold_tap *hold_tap, uint32_t position) {
+    enum zmk_hold_tap_hand hand = zmk_hold_tap_hand_of(position);
+
+    return hand != ZMK_HOLD_TAP_HAND_NONE && hand == hold_tap->press.hand;
+}
+
+static bool is_dual_function(const struct zmk_behavior_binding *binding) {
+    if (binding == NULL || binding->behavior_dev == NULL) {
+        return false;
+    }
+
+    const struct device *dev = zmk_behavior_get_binding(binding->behavior_dev);
+
+    return dev != NULL && dev->api == &behavior_hold_tap_driver_api;
+}
+
+static void note_chordal_tap(uint8_t hand, int64_t timestamp) {
+    chordal_tap_time[hand] = MAX(chordal_tap_time[hand], timestamp);
+}
+
+// A key that was held back by a key of its hand that became a chordal tap is a tap too, when it
+// was pressed before the key that gave that tap
+static bool is_stacked_chordal_tap(const struct active_hold_tap *hold_tap) {
+    return hold_tap->press.chordal && hold_tap->status == STATUS_UNDECIDED &&
+           hold_tap->timestamp < chordal_tap_time[hold_tap->press.hand] &&
+           chordal_tap_time[hold_tap->press.hand] < deadline(hold_tap);
+}
+
+static void drop_unresolved(uint8_t count) {
+    unresolved_count -= count;
+    memmove(&unresolved[0], &unresolved[count], unresolved_count * sizeof(unresolved[0]));
+
+    unresolved_same_hand = false;
+    for (int i = 0; i < unresolved_count; i++) {
+        if (same_hand(undecided_hold_tap, unresolved[i].position)) {
+            unresolved_same_hand = true;
+        }
+    }
+}
+
+static void set_exempt(int32_t position, bool value) {
+    if (position >= 0 && position < ZMK_KEYMAP_LEN) {
+        WRITE_BIT(exempt[position / 32], position % 32, value);
+    }
+}
+
+static bool is_exempt(int32_t position) {
+    return position >= 0 && position < ZMK_KEYMAP_LEN &&
+           (exempt[position / 32] & BIT(position % 32));
+}
+
+// Decide on a press that is a key of its own, not a key of a combo
+static void apply_ordinary_press(struct active_hold_tap *hold_tap, int32_t position,
+                                 int64_t timestamp) {
+    if (!same_hand(hold_tap, position)) {
+        decide_hold_tap(hold_tap, HT_OTHER_KEY_DOWN);
+        return;
+    }
+
+    // A dual-function key of the same hand stacks behind this key
+    if (is_dual_function(zmk_keymap_peek_binding(position))) {
+        return;
+    }
+
+    note_chordal_tap(hold_tap->press.hand, timestamp);
+    decide_hold_tap(hold_tap, HT_CHORDAL_TAP);
+}
+
+// Give each unresolved press its role, the first one first, as the combos will when the presses
+// reach them. Stop when the rest can still become a combo, unless a release or a full list ends
+// that. True means that the key got decided.
+static bool classify_unresolved(struct active_hold_tap *hold_tap, int64_t now, bool flush) {
+    // Kept off the stack, since a decision replays keys from here
+    static struct zmk_combo_peek_result result;
+    static struct zmk_combo_peek_key front;
+    uint32_t admission = admissions;
+
+    while (unresolved_count > 0) {
+        zmk_combo_peek(unresolved, unresolved_count, unresolved_typed_at, &result);
+
+        // A window that ends at the hold time or later stays open, so the hold time decides
+        if (!flush && result.pending &&
+            (now < result.expires_at || result.expires_at >= deadline(hold_tap))) {
+            unresolved_expires_at = result.expires_at;
+            return false;
+        }
+
+        if (result.complete_len > 0) {
+            // A combo fires for these presses, so none of them is a key of a hand
+            for (int i = 0; i < result.complete_len; i++) {
+                set_exempt(unresolved[i].position, true);
+            }
+
+            drop_unresolved(result.complete_len);
+            decide_hold_tap(hold_tap, HT_OTHER_KEY_DOWN);
+        } else {
+            front = unresolved[0];
+            drop_unresolved(1);
+            unresolved_typed_at = MAX(unresolved_typed_at, front.timestamp);
+            apply_ordinary_press(hold_tap, front.position, front.timestamp);
+        }
+
+        // Touch nothing after a decision, since the replay can have made another key undecided
+        if (!is_head(hold_tap, admission)) {
+            return true;
+        }
+    }
+
+    return false;
+}
+
+// End a combo window that closed at the given time or before. True means that the key got decided.
+static bool settle_window(struct active_hold_tap *hold_tap, int64_t timestamp) {
+    if (unresolved_count == 0 || unresolved_expires_at > timestamp ||
+        unresolved_expires_at >= deadline(hold_tap)) {
+        return false;
+    }
+
+    return classify_unresolved(hold_tap, timestamp, false);
+}
+
+// Wake the undecided key at the end of an open combo window, else at its hold time
+static void arm_timer(struct active_hold_tap *hold_tap) {
+    int64_t wake_at = deadline(hold_tap);
+
+    if (unresolved_count > 0 && unresolved_expires_at < wake_at) {
+        wake_at = unresolved_expires_at;
+    }
+
+    k_work_reschedule(&hold_tap->work, K_MSEC(MAX(wake_at - k_uptime_get(), 0)));
+}
+
+static void chordal_other_key_down(struct active_hold_tap *hold_tap,
+                                   const struct zmk_position_state_changed *ev) {
+    uint32_t admission = admissions;
+
+    if (unresolved_count == ARRAY_SIZE(unresolved) &&
+        classify_unresolved(hold_tap, ev->timestamp, true)) {
+        return;
+    }
+
+    bool is_same_hand = same_hand(hold_tap, ev->position);
+
+    if (!is_same_hand && !unresolved_same_hand) {
+        // Whatever its role turns out to be, the mode treats it the same
+        decide_hold_tap(hold_tap, HT_OTHER_KEY_DOWN);
+        if (!is_head(hold_tap, admission)) {
+            return;
+        }
+    }
+
+    unresolved[unresolved_count].position = ev->position;
+    unresolved[unresolved_count].timestamp = ev->timestamp;
+    unresolved_count++;
+    unresolved_same_hand |= is_same_hand;
+
+    if (!classify_unresolved(hold_tap, ev->timestamp, false)) {
+        arm_timer(hold_tap);
+    }
+}
+
+static void chordal_other_key_up(struct active_hold_tap *hold_tap,
+                                 const struct zmk_position_state_changed *ev) {
+    // A release ends every combo that is still possible, as the combos do
+    if (classify_unresolved(hold_tap, ev->timestamp, true)) {
+        return;
+    }
+
+    // The release of a key that became a combo is no key of a hand, and its next press is one
+    bool was_exempt = is_exempt(ev->position);
+    set_exempt(ev->position, false);
+
+    if (same_hand(hold_tap, ev->position) && !was_exempt) {
+        note_chordal_tap(hold_tap->press.hand, ev->timestamp);
+        decide_hold_tap(hold_tap, HT_CHORDAL_TAP);
+        return;
+    }
+
+    decide_hold_tap(hold_tap, HT_OTHER_KEY_UP);
+}
+
 // Decide on another key whose event was just held back, before the hold time
 static void runtime_other_key(struct active_hold_tap *hold_tap,
                               const struct zmk_position_state_changed *ev) {
@@ -801,13 +1039,51 @@ static void runtime_other_key(struct active_hold_tap *hold_tap,
         return;
     }
 
-    decide_hold_tap(hold_tap, ev->state ? HT_OTHER_KEY_DOWN : HT_OTHER_KEY_UP);
+    if (!hold_tap->press.chordal) {
+        decide_hold_tap(hold_tap, ev->state ? HT_OTHER_KEY_DOWN : HT_OTHER_KEY_UP);
+        return;
+    }
+
+    if (ev->state) {
+        chordal_other_key_down(hold_tap, ev);
+    } else {
+        chordal_other_key_up(hold_tap, ev);
+    }
+}
+
+// Run the timer of a key that follows the options. False means that the timer was set again.
+static bool runtime_timer_due(struct active_hold_tap *hold_tap) {
+    if (!is_runtime(hold_tap) || hold_tap != undecided_hold_tap) {
+        return true;
+    }
+
+    if (settle_window(hold_tap, k_uptime_get())) {
+        return false;
+    }
+
+    if (k_uptime_get() < deadline(hold_tap)) {
+        // The timer ran for the end of a combo window
+        arm_timer(hold_tap);
+        return false;
+    }
+
+    return true;
 }
 
 #else
 
+static inline void runtime_admit(struct active_hold_tap *hold_tap) {}
+
+static inline bool is_stacked_chordal_tap(const struct active_hold_tap *hold_tap) { return false; }
+
+static inline bool settle_window(struct active_hold_tap *hold_tap, int64_t timestamp) {
+    return false;
+}
+
 static inline void runtime_other_key(struct active_hold_tap *hold_tap,
                                      const struct zmk_position_state_changed *ev) {}
+
+static inline bool runtime_timer_due(struct active_hold_tap *hold_tap) { return true; }
 
 #endif // IS_ENABLED(CONFIG_ZMK_HOLD_TAP_RUNTIME)
 
@@ -884,9 +1160,14 @@ static int on_hold_tap_binding_pressed(struct zmk_behavior_binding *binding,
 
     LOG_DBG("%d new undecided hold_tap", event.position);
     undecided_hold_tap = hold_tap;
+    runtime_admit(hold_tap);
 
     if (is_quick_tap(hold_tap)) {
         decide_hold_tap(hold_tap, HT_QUICK_TAP);
+    }
+
+    if (is_runtime(hold_tap) && is_stacked_chordal_tap(hold_tap)) {
+        decide_hold_tap(hold_tap, HT_STACKED_TAP);
     }
 
     decide_hold_tap(hold_tap, HT_KEY_DOWN);
@@ -913,6 +1194,11 @@ static int on_hold_tap_binding_released(struct zmk_behavior_binding *binding,
     // If these events were queued, the timer event may be queued too late or not at all.
     // We insert a timer event before the TH_KEY_UP event to verify.
     int work_cancel_result = k_work_cancel_delayable(&hold_tap->work);
+    if (was_undecided && is_runtime(hold_tap)) {
+        // End a combo window that closed before this release. The timer stays off.
+        settle_window(hold_tap, event.timestamp);
+    }
+
     if (event.timestamp > (hold_tap->timestamp + hold_tap->press.tapping_term_ms)) {
         decide_hold_tap(hold_tap, HT_TIMER_EVENT);
     }
@@ -1033,6 +1319,11 @@ static int position_state_changed_listener(const zmk_event_t *eh) {
             }
         }
 
+        // End a combo window that closed before this event, as its timer would have
+        if (is_runtime(undecided_hold_tap) && settle_window(undecided_hold_tap, ev->timestamp)) {
+            continue;
+        }
+
         // If these events were queued, the timer event may be queued too late or not at all.
         // We make a timer decision before the other key events are handled if the timer would
         // have run out.
@@ -1151,7 +1442,7 @@ void behavior_hold_tap_timer_work_handler(struct k_work *item) {
 
     if (hold_tap->work_is_cancelled) {
         clear_hold_tap(hold_tap);
-    } else {
+    } else if (runtime_timer_due(hold_tap)) {
         decide_hold_tap(hold_tap, HT_TIMER_EVENT);
     }
 }

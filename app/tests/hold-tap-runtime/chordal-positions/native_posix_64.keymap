@@ -1,0 +1,53 @@
+#define KEY_10 &mt RALT K
+
+#include "../runtime_keymap.dtsi"
+
+/*
+ * Chordal Hold is on. Position 1 is Hold on other key press, position 5 is Timeout only, and
+ * position 6 has Chordal Hold off.
+ *
+ * 1. Position 1 is stacked behind 0. Y of the other hand would give its hold, but C then gives
+ *    the tap of 0, and 1 was pressed before C, so it is a tap as well.
+ * 2. Position 5 of the right hand is held back by 0 of the left, and 1 of the left by both. C
+ *    gives the tap of 0 and Y the tap of 5. Each hand keeps its own time, so 1 is a tap too.
+ * 3. Without Chordal Hold a key of the same hand gives the hold of position 6.
+ * 4. Position 6 is stacked behind 0 and does not follow its tap, so C gives its hold.
+ * 5. A key of the same hand gives the tap in the mode Hold on other key press.
+ * 6. And in the mode Timeout only.
+ * 7. The release of a stacked key gives the tap in the mode Timeout only.
+ */
+
+/ {
+    hold_tap_options {
+        compatible = "zmk,hold-tap-options";
+        chordal-hold;
+
+        position_1 {
+            positions = <1>;
+            decision-mode = "hold-on-other-key-press";
+        };
+
+        position_5 {
+            positions = <5>;
+            decision-mode = "timeout-only";
+        };
+
+        position_6 {
+            positions = <6>;
+            chordal-hold = "off";
+        };
+    };
+};
+
+&kscan {
+    events = <
+        /* 1 */ KD(0, 20) KD(1, 70) KD(4, 20) KD(2, 10) KU(2, 10) KU(4, 10) KU(1, 10) KU(0, 500)
+        /* 2 */ KD(0, 20) KD(5, 20) KD(1, 20) KD(4, 20) KD(2, 10)
+                KU(2, 10) KU(4, 10) KU(1, 10) KU(5, 10) KU(0, 500)
+        /* 3 */ KD(6, 10) KD(2, 10) KU(2, 10) KU(6, 500)
+        /* 4 */ KD(0, 10) KD(6, 10) KD(2, 10) KU(2, 10) KU(6, 10) KU(0, 500)
+        /* 5 */ KD(1, 10) KD(2, 10) KU(2, 10) KU(1, 500)
+        /* 6 */ KD(5, 10) KD(4, 10) KU(4, 10) KU(5, 500)
+        /* 7 */ KD(5, 10) KD(10, 10) KU(10, 10) KU(5, 100)
+    >;
+};
