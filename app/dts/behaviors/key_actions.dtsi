@@ -1,0 +1,21 @@
+/*
+ * Copyright (c) 2026 The ZMK Contributors
+ *
+ * SPDX-License-Identifier: MIT
+ */
+
+#include <dt-bindings/zmk/behaviors.h>
+
+/ {
+    behaviors {
+#if ZMK_BEHAVIOR_OMIT(KEY_ACTIONS)
+        /omit-if-no-ref/
+#endif
+        // Never rename the node, since the id of saved keys comes from its name
+        key_actions: key_actions {
+            compatible = "zmk,behavior-key-actions";
+            #binding-cells = <1>;
+            display-name = "Dual-function";
+        };
+    };
+};

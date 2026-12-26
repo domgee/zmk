@@ -1,0 +1,11 @@
+# Copyright (c) 2026 The ZMK Contributors
+# SPDX-License-Identifier: MIT
+
+description: |
+  A key with a tap and a hold action from a slot that changes at runtime. The parameter is the
+  number of the slot. There can be only one such node, and its name must never change, since saved
+  keys refer to it.
+
+compatible: "zmk,behavior-key-actions"
+
+include: one_param.yaml

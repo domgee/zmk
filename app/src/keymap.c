@@ -292,6 +292,19 @@ zmk_keymap_get_layer_binding_at_idx(zmk_keymap_layer_id_t layer_id, uint8_t bind
     return &zmk_keymap[layer_id][mapped_idx];
 }
 
+void zmk_keymap_foreach_binding(void (*fn)(const struct zmk_behavior_binding *binding)) {
+    for (int i = 0; i < ZMK_KEYMAP_LAYERS_LEN; i++) {
+        zmk_keymap_layer_id_t layer_id = LAYER_INDEX_TO_ID(i);
+        if (layer_id == ZMK_KEYMAP_LAYER_ID_INVAL) {
+            continue;
+        }
+
+        for (int k = 0; k < ZMK_KEYMAP_LEN; k++) {
+            fn(&zmk_keymap[layer_id][k]);
+        }
+    }
+}
+
 #if IS_ENABLED(CONFIG_ZMK_KEYMAP_SETTINGS_STORAGE)
 
 #if IS_ENABLED(CONFIG_ZMK_SETTINGS_STORE)

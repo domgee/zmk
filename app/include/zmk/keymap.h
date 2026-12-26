@@ -112,6 +112,12 @@ void zmk_keymap_mark_order_stored(void);
 
 #endif // IS_ENABLED(CONFIG_ZMK_SETTINGS_STORE)
 
+/**
+ * @brief Call a function with every binding of the layers in the order. A binding can lack its
+ *        behavior.
+ */
+void zmk_keymap_foreach_binding(void (*fn)(const struct zmk_behavior_binding *binding));
+
 int zmk_keymap_position_state_changed(uint8_t source, uint32_t position, bool pressed,
                                       int64_t timestamp);
 

@@ -29,6 +29,10 @@
 #include <zmk/keymap.h>
 #endif
 
+#if IS_ENABLED(CONFIG_ZMK_BEHAVIOR_KEY_ACTIONS)
+#include <zmk/key_actions.h>
+#endif
+
 LOG_MODULE_DECLARE(zmk, CONFIG_ZMK_LOG_LEVEL);
 
 #if DT_HAS_COMPAT_STATUS_OKAY(DT_DRV_COMPAT)
@@ -80,6 +84,10 @@ struct behavior_hold_tap_config {
 #if IS_ENABLED(CONFIG_ZMK_HOLD_TAP_RUNTIME)
     // Take the options from the tables that change at runtime
     bool runtime_options;
+#endif
+#if IS_ENABLED(CONFIG_ZMK_BEHAVIOR_KEY_ACTIONS)
+    // Take the tap and the hold from the slot that the first parameter names
+    bool key_actions;
 #endif
     int32_t hold_trigger_key_positions_len;
     int32_t hold_trigger_key_positions[];
@@ -563,6 +571,32 @@ static inline void grant_speculation(struct active_hold_tap *hold_tap) {}
 
 #endif // IS_ENABLED(CONFIG_ZMK_HOLD_TAP_RUNTIME)
 
+#if IS_ENABLED(CONFIG_ZMK_BEHAVIOR_KEY_ACTIONS)
+
+// Take the actions from a slot. Kept out of line, so they are not on the stack of a nested replay.
+static __attribute__((noinline)) bool load_key_actions(uint16_t slot,
+                                                       struct hold_tap_press *press) {
+    struct zmk_key_actions key;
+    if (zmk_key_actions_get(slot, &key) < 0) {
+        return false;
+    }
+
+    press->tap = key.actions[ZMK_KEY_ACTIONS_TAP];
+    press->hold = key.actions[ZMK_KEY_ACTIONS_HOLD];
+
+    return true;
+}
+
+#endif // IS_ENABLED(CONFIG_ZMK_BEHAVIOR_KEY_ACTIONS)
+
+static inline bool is_key_actions(const struct behavior_hold_tap_config *cfg) {
+#if IS_ENABLED(CONFIG_ZMK_BEHAVIOR_KEY_ACTIONS)
+    return cfg->key_actions;
+#else
+    return false;
+#endif
+}
+
 // Copy what the press uses. False means that the key has nothing to do.
 static bool load_press(const struct behavior_hold_tap_config *cfg,
                        const struct zmk_behavior_binding *binding,
@@ -589,6 +623,13 @@ static bool load_press(const struct behavior_hold_tap_config *cfg,
     press->hold_trigger_on_release = cfg->hold_trigger_on_release;
     press->hold_trigger_key_positions = cfg->hold_trigger_key_positions;
     press->hold_trigger_key_positions_len = cfg->hold_trigger_key_positions_len;
+
+#if IS_ENABLED(CONFIG_ZMK_BEHAVIOR_KEY_ACTIONS)
+    if (cfg->key_actions && !load_key_actions(binding->param1, press)) {
+        LOG_DBG("%d has an empty slot %d", event->position, binding->param1);
+        return false;
+    }
+#endif
 
 #if IS_ENABLED(CONFIG_ZMK_HOLD_TAP_RUNTIME)
     press->runtime = cfg->runtime_options;
@@ -939,6 +980,9 @@ static void decide_hold_tap(struct active_hold_tap *hold_tap,
 #if IS_ENABLED(CONFIG_ZMK_HOLD_TAP_RUNTIME)
 
 static const struct behavior_driver_api behavior_hold_tap_driver_api;
+#if IS_ENABLED(CONFIG_ZMK_BEHAVIOR_KEY_ACTIONS)
+static const struct behavior_driver_api behavior_key_actions_driver_api;
+#endif
 
 // The state of Chordal Hold belongs to the undecided key. It is static and used on the key thread
 // only, so it is not on the stack of a nested replay.
@@ -992,8 +1036,17 @@ static bool is_dual_function(const struct zmk_behavior_binding *binding) {
     }
 
     const struct device *dev = zmk_behavior_get_binding(binding->behavior_dev);
+    if (dev == NULL) {
+        return false;
+    }
 
-    return dev != NULL && dev->api == &behavior_hold_tap_driver_api;
+#if IS_ENABLED(CONFIG_ZMK_BEHAVIOR_KEY_ACTIONS)
+    if (dev->api == &behavior_key_actions_driver_api) {
+        return true;
+    }
+#endif
+
+    return dev->api == &behavior_hold_tap_driver_api;
 }
 
 static void note_chordal_tap(uint8_t hand, int64_t timestamp) {
@@ -1385,6 +1438,12 @@ static int on_hold_tap_binding_released(struct zmk_behavior_binding *binding,
                                         struct zmk_behavior_binding_event event) {
     struct active_hold_tap *hold_tap = find_hold_tap(event.position);
     if (hold_tap == NULL) {
+        const struct device *dev = zmk_behavior_get_binding(binding->behavior_dev);
+        if (is_key_actions(dev->config)) {
+            LOG_DBG("%d had an empty slot at its press", event.position);
+            return ZMK_BEHAVIOR_OPAQUE;
+        }
+
         LOG_ERR("ACTIVE_HOLD_TAP_CLEANED_UP_TOO_EARLY");
         return ZMK_BEHAVIOR_OPAQUE;
     }
@@ -1702,5 +1761,54 @@ static int behavior_hold_tap_init(const struct device *dev) {
                             CONFIG_KERNEL_INIT_PRIORITY_DEFAULT, &behavior_hold_tap_driver_api);
 
 DT_INST_FOREACH_STATUS_OKAY(KP_INST)
+
+#if IS_ENABLED(CONFIG_ZMK_BEHAVIOR_KEY_ACTIONS)
+
+#define KEY_ACTIONS_NODE DT_COMPAT_GET_ANY_STATUS_OKAY(zmk_behavior_key_actions)
+
+BUILD_ASSERT(DT_NUM_INST_STATUS_OKAY(zmk_behavior_key_actions) == 1,
+             "All dual-function keys share one behavior");
+
+#if IS_ENABLED(CONFIG_ZMK_BEHAVIOR_METADATA)
+
+static const struct behavior_parameter_value_metadata key_actions_param1_values[] = {
+    {
+        .display_name = "Slot",
+        .type = BEHAVIOR_PARAMETER_VALUE_TYPE_RANGE,
+        .range = {.min = 0, .max = CONFIG_ZMK_KEY_ACTIONS_SLOTS - 1},
+    },
+};
+
+static const struct behavior_parameter_metadata_set key_actions_metadata_set = {
+    .param1_values = key_actions_param1_values,
+    .param1_values_len = ARRAY_SIZE(key_actions_param1_values),
+};
+
+static const struct behavior_parameter_metadata key_actions_metadata = {
+    .sets = &key_actions_metadata_set,
+    .sets_len = 1,
+};
+
+#endif // IS_ENABLED(CONFIG_ZMK_BEHAVIOR_METADATA)
+
+static const struct behavior_driver_api behavior_key_actions_driver_api = {
+    .binding_pressed = on_hold_tap_binding_pressed,
+    .binding_released = on_hold_tap_binding_released,
+#if IS_ENABLED(CONFIG_ZMK_BEHAVIOR_METADATA)
+    .parameter_metadata = &key_actions_metadata,
+#endif // IS_ENABLED(CONFIG_ZMK_BEHAVIOR_METADATA)
+};
+
+// The slot gives the actions and the options that change at runtime give the rest
+static const struct behavior_hold_tap_config behavior_key_actions_config = {
+    .runtime_options = true,
+    .key_actions = true,
+};
+
+BEHAVIOR_DT_DEFINE(KEY_ACTIONS_NODE, behavior_hold_tap_init, NULL, NULL,
+                   &behavior_key_actions_config, POST_KERNEL, CONFIG_KERNEL_INIT_PRIORITY_DEFAULT,
+                   &behavior_key_actions_driver_api);
+
+#endif // IS_ENABLED(CONFIG_ZMK_BEHAVIOR_KEY_ACTIONS)
 
 #endif /* DT_HAS_COMPAT_STATUS_OKAY(DT_DRV_COMPAT) */

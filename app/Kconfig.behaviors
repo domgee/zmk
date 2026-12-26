@@ -68,6 +68,23 @@ config ZMK_HOLD_TAP_RUNTIME
       with a global value and a value per key position. The defaults come
       from the zmk,hold-tap-options node of the keymap file.
 
+# The slots can be filled only through the settings store
+config ZMK_BEHAVIOR_KEY_ACTIONS
+    bool
+    default y
+    depends on DT_HAS_ZMK_BEHAVIOR_KEY_ACTIONS_ENABLED
+    depends on ZMK_HOLD_TAP_RUNTIME && ZMK_SETTINGS_STORE
+
+config ZMK_KEY_ACTIONS_SLOTS
+    int "Number of dual-function key slots"
+    range 1 255
+    default 80
+    depends on ZMK_BEHAVIOR_KEY_ACTIONS
+    help
+      Dual-function keys whose tap and hold do not fit in a Mod-Tap or a
+      Layer-Tap each take a slot. A key saved with a slot above this number
+      does nothing.
+
 endif
 
 config ZMK_BEHAVIOR_KEY_TOGGLE
