@@ -1,0 +1,67 @@
+#define KEY_5 &mt RCTRL RSHFT
+
+#include "../runtime_keymap.dtsi"
+
+/*
+ * The quick tap time is 150 ms and counts from the release of the tap.
+ *
+ * 1. A is held for 180 ms and pressed again 100 ms after its release. That is 280 ms after the
+ *    first press and still a quick tap, so the second press is A at once and stays A.
+ * 2. A press 200 ms after the release is too late and gives Shift.
+ * 3. A tap of X in between breaks the quick tap, so the second press gives Shift.
+ * 4. A key of a combo in between breaks it too.
+ * 5. Position 11 has a quick tap time of 500 ms. The hold time of 200 ms caps it, so a press
+ *    300 ms after the release gives Alt.
+ * 6. Position 1 is Timeout only with 500 ms and holds back a tap of A and a second press of it.
+ *    The replay judges them by the times of the key events, so the second press is a quick tap
+ *    although it comes out much later.
+ * 7. A tap that is a modifier does not repeat, so the second press of position 5 gives Ctrl.
+ * 8. The combo of 9 and 10 is a Mod-Tap. Its own keys do not break its quick tap, so the second
+ *    press is Q at once.
+ * 9. X goes down before the tap of A and up after it. It is no key in between, so the second
+ *    press is a quick tap.
+ * 10. X goes down after the press of A, so the second press gives Shift.
+ */
+
+/ {
+    hold_tap_options {
+        compatible = "zmk,hold-tap-options";
+        quick-tap-ms = <150>;
+
+        position_11 {
+            positions = <11>;
+            quick-tap-ms = <500>;
+        };
+
+        position_1 {
+            positions = <1>;
+            decision-mode = "timeout-only";
+            hold-time-ms = <500>;
+        };
+    };
+
+    combos {
+        compatible = "zmk,combos";
+
+        combo_q {
+            timeout-ms = <40>;
+            key-positions = <9 10>;
+            bindings = <&mt LSHFT Q>;
+        };
+    };
+};
+
+&kscan {
+    events = <
+        /* 1 */ KD(0, 180) KU(0, 100) KD(0, 300) KU(0, 500)
+        /* 2 */ KD(0, 50) KU(0, 200) KD(0, 300) KU(0, 500)
+        /* 3 */ KD(0, 20) KU(0, 20) KD(3, 20) KU(3, 20) KD(0, 300) KU(0, 500)
+        /* 4 */ KD(0, 20) KU(0, 20) KD(9, 60) KD(0, 300) KU(0, 10) KU(9, 500)
+        /* 5 */ KD(11, 50) KU(11, 300) KD(11, 300) KU(11, 500)
+        /* 6 */ KD(1, 10) KD(0, 10) KU(0, 50) KD(0, 80) KU(1, 250) KU(0, 500)
+        /* 7 */ KD(5, 50) KU(5, 50) KD(5, 300) KU(5, 500)
+        /* 8 */ KD(9, 10) KD(10, 30) KU(9, 10) KU(10, 50) KD(9, 10) KD(10, 300) KU(9, 10) KU(10, 500)
+        /* 9 */ KD(3, 10) KD(0, 20) KU(0, 10) KU(3, 50) KD(0, 300) KU(0, 500)
+        /* 10 */ KD(0, 10) KD(3, 10) KU(0, 10) KU(3, 50) KD(0, 300) KU(0, 100)
+    >;
+};

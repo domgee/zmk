@@ -179,10 +179,75 @@ static inline bool is_runtime(const struct active_hold_tap *hold_tap) {
     return hold_tap->press.runtime;
 }
 
+// The last tap that a quick tap can repeat
+static struct {
+    int32_t position;
+    int64_t press_time;
+    int64_t release_time;
+    // Time of the first press of another key since the press of the tap
+    int64_t first_other_press;
+    // The tap is released and was short enough
+    bool armed;
+} quick_tap = {.position = INT32_MIN};
+
 static bool is_runtime_quick_tap(const struct active_hold_tap *hold_tap) {
+    const struct hold_tap_press *press = &hold_tap->press;
+
     // Typing right before the press gives the tap
-    return hold_tap->press.require_prior_idle_ms > 0 &&
-           last_tapped.timestamp + hold_tap->press.require_prior_idle_ms > hold_tap->timestamp;
+    if (press->require_prior_idle_ms > 0 &&
+        last_tapped.timestamp + press->require_prior_idle_ms > hold_tap->timestamp) {
+        return true;
+    }
+
+    // A press soon after the release of the tap of this key repeats the tap, unless another key
+    // was pressed in between. The result of a combo has the time of its first key, so its own
+    // keys are not in between.
+    return press->quick_tap_ms > 0 && quick_tap.armed && quick_tap.position == hold_tap->position &&
+           quick_tap.first_other_press >= hold_tap->timestamp &&
+           hold_tap->timestamp >= quick_tap.release_time &&
+           hold_tap->timestamp - quick_tap.release_time <
+               MIN(press->quick_tap_ms, press->tapping_term_ms);
+}
+
+// Remember the tap that is about to be pressed, for a quick tap after its release
+static void mark_quick_tap(const struct active_hold_tap *hold_tap) {
+    if (zmk_hold_tap_is_modifier_key(&hold_tap->press.tap)) {
+        // A modifier is held on purpose, so it never repeats
+        quick_tap.position = INT32_MIN;
+        quick_tap.armed = false;
+        return;
+    }
+
+    quick_tap.position = hold_tap->position;
+    quick_tap.press_time = hold_tap->timestamp;
+    quick_tap.first_other_press = INT64_MAX;
+    quick_tap.armed = false;
+}
+
+static void note_quick_tap_release(const struct active_hold_tap *hold_tap, int64_t timestamp) {
+    if (!hold_tap->press.runtime || hold_tap->status != STATUS_TAP ||
+        quick_tap.position != hold_tap->position || quick_tap.armed) {
+        return;
+    }
+
+    if (timestamp - quick_tap.press_time <= hold_tap->press.tapping_term_ms) {
+        quick_tap.release_time = timestamp;
+        quick_tap.armed = true;
+    } else {
+        // A key that was held down is no tap to repeat
+        quick_tap.position = INT32_MIN;
+    }
+}
+
+// Take note of a key press, once for every time it passes the listener
+static void runtime_note_press(const struct zmk_position_state_changed *ev) {
+    if (!ev->state) {
+        return;
+    }
+
+    if (ev->position != quick_tap.position && ev->timestamp >= quick_tap.press_time) {
+        quick_tap.first_other_press = MIN(quick_tap.first_other_press, ev->timestamp);
+    }
 }
 
 #else
@@ -190,6 +255,13 @@ static bool is_runtime_quick_tap(const struct active_hold_tap *hold_tap) {
 static inline bool is_runtime(const struct active_hold_tap *hold_tap) { return false; }
 
 static inline bool is_runtime_quick_tap(const struct active_hold_tap *hold_tap) { return false; }
+
+static inline void mark_quick_tap(const struct active_hold_tap *hold_tap) {}
+
+static inline void note_quick_tap_release(const struct active_hold_tap *hold_tap,
+                                          int64_t timestamp) {}
+
+static inline void runtime_note_press(const struct zmk_position_state_changed *ev) {}
 
 #endif // IS_ENABLED(CONFIG_ZMK_HOLD_TAP_RUNTIME)
 
@@ -607,6 +679,9 @@ static int press_binding(struct active_hold_tap *hold_tap) {
             // time to release the hold before pressing the tap
             release_hold_binding(hold_tap, hold_tap->timestamp);
         }
+        if (is_runtime(hold_tap)) {
+            mark_quick_tap(hold_tap);
+        }
         return press_tap_binding(hold_tap);
     }
 }
@@ -851,6 +926,7 @@ static int on_hold_tap_binding_released(struct zmk_behavior_binding *binding,
 
     decide_retro_tap(hold_tap, event.timestamp);
     release_binding(hold_tap, event.timestamp);
+    note_quick_tap_release(hold_tap, event.timestamp);
 
     if (hold_tap->press.hold_while_undecided && hold_tap->press.hold_while_undecided_linger) {
         release_hold_binding(hold_tap, event.timestamp);
@@ -920,6 +996,7 @@ static const struct behavior_driver_api behavior_hold_tap_driver_api = {
 static int position_state_changed_listener(const zmk_event_t *eh) {
     struct zmk_position_state_changed *ev = as_zmk_position_state_changed(eh);
 
+    runtime_note_press(ev);
     update_hold_status_for_retro_tap(ev->position);
 
     if (undecided_hold_tap == NULL) {
