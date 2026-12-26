@@ -36,6 +36,8 @@ mods 0x00
 released: usage_page 0x07 keycode 0x04 implicit_mods 0x00 explicit_mods 0x00
 mods 0x00
 decide: 6 decided hold-timer (balanced decision moment timer)
+mo_pressed: position 6 layer 1
+mo_released: position 6 layer 1
 pressed: usage_page 0x07 keycode 0x07 implicit_mods 0x00 explicit_mods 0x00
 mods 0x00
 released: usage_page 0x07 keycode 0x07 implicit_mods 0x00 explicit_mods 0x00

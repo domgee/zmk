@@ -380,6 +380,21 @@ raise_captured_keycode_release(const struct zmk_keycode_state_changed_event *cap
     ZMK_EVENT_RAISE_AT(ev, behavior_hold_tap);
 }
 
+#if IS_ENABLED(CONFIG_ZMK_HOLD_TAP_RUNTIME)
+// Number of replays that run inside each other
+static uint8_t running_replays;
+
+static void runtime_settle_modifier_release(void);
+
+// Kept out of line for the stack of a nested replay
+static __attribute__((noinline)) void runtime_replay_starts(void) { running_replays++; }
+static __attribute__((noinline)) void runtime_replay_ends(void) { running_replays--; }
+#else
+static inline void runtime_settle_modifier_release(void) {}
+static inline void runtime_replay_starts(void) {}
+static inline void runtime_replay_ends(void) {}
+#endif // IS_ENABLED(CONFIG_ZMK_HOLD_TAP_RUNTIME)
+
 static void release_captured_events() {
     if (undecided_hold_tap != NULL) {
         return;
@@ -410,12 +425,13 @@ static void release_captured_events() {
     // mt2_up event is not captured but causes release of mt2 behavior
     // [k1_down, k1_up, null, null, null, ...]
     // now mt2 will start releasing it's own captured positions.
+    runtime_replay_starts();
     for (int i = 0; i < ZMK_BHV_HOLD_TAP_MAX_CAPTURED_EVENTS; i++) {
         struct captured_event *captured_event = &captured_events[i];
         enum captured_event_tag tag = captured_event->tag;
 
         if (tag == ET_NONE) {
-            return;
+            break;
         }
 
         captured_events[i].tag = ET_NONE;
@@ -441,7 +457,10 @@ static void release_captured_events() {
             LOG_ERR("Unhandled captured event type");
             break;
         }
+
+        runtime_settle_modifier_release();
     }
+    runtime_replay_ends();
 }
 
 static struct active_hold_tap *find_hold_tap(uint32_t position) {
@@ -1049,6 +1068,13 @@ static bool is_dual_function(const struct zmk_behavior_binding *binding) {
     return dev->api == &behavior_hold_tap_driver_api;
 }
 
+// Whether a press of the binding counts as typing for the idle time of a combo. A plain modifier
+// and a layer do not.
+static bool is_typed_key(const struct zmk_behavior_binding *binding) {
+    return binding != NULL && binding->behavior_dev != NULL &&
+           zmk_hold_tap_classify_hold(binding) == ZMK_HOLD_TAP_HOLD_OTHER;
+}
+
 static void note_chordal_tap(uint8_t hand, int64_t timestamp) {
     chordal_tap_time[hand] = MAX(chordal_tap_time[hand], timestamp);
 }
@@ -1117,14 +1143,18 @@ static __attribute__((noinline)) int next_unresolved_moment(struct active_hold_t
     // The first press is a key of its own
     struct zmk_combo_peek_key front = unresolved[0];
     drop_unresolved(1);
-    unresolved_typed_at = MAX(unresolved_typed_at, front.timestamp);
+
+    const struct zmk_behavior_binding *binding = zmk_keymap_peek_binding(front.position);
+    if (is_typed_key(binding)) {
+        unresolved_typed_at = MAX(unresolved_typed_at, front.timestamp);
+    }
 
     if (!same_hand(hold_tap, front.position)) {
         return HT_OTHER_KEY_DOWN;
     }
 
     // A dual-function key of the same hand stacks behind this key
-    if (is_dual_function(zmk_keymap_peek_binding(front.position))) {
+    if (is_dual_function(binding)) {
         return UNRESOLVED_NEXT;
     }
 
@@ -1178,6 +1208,14 @@ static inline __attribute__((always_inline)) bool settle_window(struct active_ho
     return classify_unresolved(hold_tap, timestamp, false);
 }
 
+// End the open combo windows at the release of the undecided key itself, whose timer stays off
+static inline __attribute__((always_inline)) void
+flush_before_release(struct active_hold_tap *hold_tap, int64_t timestamp) {
+    if (unresolved_count > 0) {
+        classify_unresolved(hold_tap, timestamp, true);
+    }
+}
+
 // Wake the undecided key at the end of an open combo window, else at its hold time
 static void arm_timer(struct active_hold_tap *hold_tap) {
     int64_t wake_at = deadline(hold_tap);
@@ -1218,10 +1256,27 @@ static void chordal_other_key_down(struct active_hold_tap *hold_tap,
     }
 }
 
+// Classify every unresolved press at a release, which ends every combo that is still possible, as
+// the combos do. A key that is still undecided waits for its hold time then. True means that the
+// key got decided.
+static inline __attribute__((always_inline)) bool flush_unresolved(struct active_hold_tap *hold_tap,
+                                                                   int64_t timestamp) {
+    if (unresolved_count == 0) {
+        return false;
+    }
+
+    if (classify_unresolved(hold_tap, timestamp, true)) {
+        return true;
+    }
+
+    arm_timer(hold_tap);
+
+    return false;
+}
+
 static void chordal_other_key_up(struct active_hold_tap *hold_tap,
                                  const struct zmk_position_state_changed *ev) {
-    // A release ends every combo that is still possible, as the combos do
-    if (classify_unresolved(hold_tap, ev->timestamp, true)) {
+    if (flush_unresolved(hold_tap, ev->timestamp)) {
         return;
     }
 
@@ -1256,6 +1311,48 @@ static void runtime_other_key(struct active_hold_tap *hold_tap,
         chordal_other_key_down(hold_tap, ev);
     } else {
         chordal_other_key_up(hold_tap, ev);
+    }
+}
+
+// A modifier release that a key held back during a replay, and that still has to end the combos of
+// that key
+static struct {
+    bool waits;
+    uint32_t admission;
+    int64_t timestamp;
+} modifier_release;
+
+// End the open combos at a modifier release that was just held back, since the replay types the
+// keys that wait for a combo before that release. The hold time decides when the release came after
+// it. Kept out of line for the stack of a nested replay.
+static __attribute__((noinline)) void runtime_modifier_released(struct active_hold_tap *hold_tap,
+                                                                int64_t timestamp) {
+    if (unresolved_count == 0 || !is_runtime(hold_tap) || timestamp > deadline(hold_tap)) {
+        return;
+    }
+
+    if (running_replays == 0) {
+        flush_unresolved(hold_tap, timestamp);
+        return;
+    }
+
+    // Leave it to the replay that raised the release, since a decision in here would put the whole
+    // way of the release through the keymap on the stack of the next replay
+    modifier_release.waits = true;
+    modifier_release.admission = admissions;
+    modifier_release.timestamp = timestamp;
+}
+
+// End the open combos for a modifier release that the last replayed event brought
+static __attribute__((noinline)) void runtime_settle_modifier_release(void) {
+    if (!modifier_release.waits) {
+        return;
+    }
+
+    modifier_release.waits = false;
+
+    if (undecided_hold_tap != NULL && admissions == modifier_release.admission) {
+        flush_unresolved(undecided_hold_tap, modifier_release.timestamp);
     }
 }
 
@@ -1307,7 +1404,7 @@ static bool runtime_timer_due(struct active_hold_tap *hold_tap) {
     }
 
     if (k_uptime_get() < deadline(hold_tap)) {
-        // The timer ran for the end of a combo window
+        LOG_DBG("%d waits on after a combo window", hold_tap->position);
         arm_timer(hold_tap);
         return false;
     }
@@ -1324,6 +1421,10 @@ static inline bool is_stacked_chordal_tap(const struct active_hold_tap *hold_tap
 static inline bool settle_window(struct active_hold_tap *hold_tap, int64_t timestamp) {
     return false;
 }
+
+static inline void runtime_modifier_released(struct active_hold_tap *hold_tap, int64_t timestamp) {}
+
+static inline void flush_before_release(struct active_hold_tap *hold_tap, int64_t timestamp) {}
 
 static inline void runtime_other_key(struct active_hold_tap *hold_tap,
                                      const struct zmk_position_state_changed *ev) {}
@@ -1460,6 +1561,9 @@ static int on_hold_tap_binding_released(struct zmk_behavior_binding *binding,
 
     if (event.timestamp > (hold_tap->timestamp + hold_tap->press.tapping_term_ms)) {
         decide_hold_tap(hold_tap, HT_TIMER_EVENT);
+    } else if (hold_tap->status == STATUS_UNDECIDED && is_runtime(hold_tap)) {
+        // This release ends the open combos too, so the keys that wait for them get their role
+        flush_before_release(hold_tap, event.timestamp);
     }
 
     decide_hold_tap(hold_tap, HT_KEY_UP);
@@ -1684,6 +1788,11 @@ static int keycode_state_changed_listener(const zmk_event_t *eh) {
         struct captured_event capture = {
             .tag = ET_CODE_CHANGED, .data = {.keycode = copy_raised_zmk_keycode_state_changed(ev)}};
         if (capture_event(&capture) == 0) {
+            if (!ev->state) {
+                // This can decide the key and pass on the release, so do nothing after it
+                runtime_modifier_released(undecided_hold_tap, ev->timestamp);
+            }
+
             return ZMK_EV_EVENT_CAPTURED;
         }
 

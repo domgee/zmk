@@ -1,0 +1,3 @@
+s/.*hid_listener_keycode_//p
+s/.*decide_hold_tap: /decide: /p
+s/.*runtime_timer_due: /timer: /p
