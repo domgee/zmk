@@ -1,0 +1,28 @@
+{
+  "format": 1,
+  "board": "go60",
+  "name": "Go60",
+  "flash_start": "0x26000",
+  "flash_end": "0xDC000",
+  "flash_order": [1, 0],
+  "halves": [
+    {
+      "id": 0,
+      "name": "left",
+      "build_target": "go60_lh",
+      "family_id": "0x9809B007",
+      "volume": "GO60LHBOOT",
+      "firmware_keys": "Hold Magic and press Tab (default layout).",
+      "bootloader_keys": "Switch the left half off. Hold the inner thumb key (T3) and C3R3 (Ctrl + D on the default layout) and switch it on."
+    },
+    {
+      "id": 1,
+      "name": "right",
+      "build_target": "go60_rh",
+      "family_id": "0x980AB007",
+      "volume": "GO60RHBOOT",
+      "firmware_keys": "With the left half switched on, hold Magic and press \\ (default layout).",
+      "bootloader_keys": "Switch the right half off. Hold the inner thumb key (T3) and C3R3 (Alt + K on the default layout) and switch it on."
+    }
+  ]
+}

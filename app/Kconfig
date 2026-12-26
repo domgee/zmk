@@ -279,6 +279,13 @@ endif # ZMK_KEYMAP_SETTINGS_STORAGE
 
 endmenu # Keymaps
 
+config ZMK_FIRMWARE_IDENTITY
+    bool "Compile a build identity into the image"
+    help
+      Put a marker with the board, the half and the build at the start of the image, so a tool can
+      read it from the firmware file. ZMK Studio reports it too. The CMake variable
+      ZMK_FIRMWARE_IDENTITY_FILE names the header with the values.
+
 rsource "src/settings_store/Kconfig"
 rsource "src/studio/Kconfig"
 

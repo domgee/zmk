@@ -1,0 +1,31 @@
+#include "../behavior_keymap.dtsi"
+
+/*
+ * The info carries the identity of the firmware, also while the keyboard is locked
+ */
+
+&kscan {
+    events = <
+        ZMK_MOCK_PRESS(0,0,50)
+        ZMK_MOCK_RELEASE(0,0,10)
+    >;
+};
+
+&studio_test {
+    /* request_id: 1 core { get_lock_state: true } */
+    request_100 {
+        at-ms = <100>;
+        frame = [ab 08 01 1a 02 10 01 ad];
+    };
+
+    /* request_id: 2 settings { get_info: true } */
+    request_110 {
+        at-ms = <110>;
+        frame = [ab 08 02 aa 06 02 08 01 ad];
+    };
+
+    exit_200 {
+        at-ms = <200>;
+        command = "exit";
+    };
+};

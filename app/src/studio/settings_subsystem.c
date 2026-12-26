@@ -5,6 +5,7 @@
  */
 
 #include <stdio.h>
+#include <string.h>
 
 #include <zephyr/kernel.h>
 #include <zephyr/logging/log.h>
@@ -25,6 +26,10 @@ LOG_MODULE_DECLARE(zmk_studio, CONFIG_ZMK_STUDIO_LOG_LEVEL);
 #if IS_ENABLED(CONFIG_ZMK_COMBO_RUNTIME)
 #include <zmk/combo_runtime.h>
 #endif // IS_ENABLED(CONFIG_ZMK_COMBO_RUNTIME)
+
+#if IS_ENABLED(CONFIG_ZMK_FIRMWARE_IDENTITY)
+#include <zmk/firmware_identity.h>
+#endif // IS_ENABLED(CONFIG_ZMK_FIRMWARE_IDENTITY)
 
 #if IS_ENABLED(CONFIG_ZMK_USB)
 #include <zmk/usb.h>
@@ -181,6 +186,32 @@ static bool encode_halves(pb_ostream_t *stream, const pb_field_t *field, void *c
     return true;
 }
 
+#if IS_ENABLED(CONFIG_ZMK_FIRMWARE_IDENTITY)
+
+#define ASSERT_SAME_SIZE(field)                                                                    \
+    BUILD_ASSERT(sizeof(((zmk_settings_FirmwareIdentity *)0)->field) ==                            \
+                 sizeof(((struct zmk_firmware_identity *)0)->field))
+
+ASSERT_SAME_SIZE(build_id);
+ASSERT_SAME_SIZE(variant);
+ASSERT_SAME_SIZE(board);
+
+static void add_firmware_identity(zmk_settings_Info *info) {
+    const struct zmk_firmware_identity *identity = zmk_firmware_identity_get();
+
+    info->has_firmware = true;
+    info->firmware.built_at = identity->built_at;
+    memcpy(info->firmware.build_id, identity->build_id, sizeof(info->firmware.build_id));
+    memcpy(info->firmware.variant, identity->variant, sizeof(info->firmware.variant));
+    memcpy(info->firmware.board, identity->board, sizeof(info->firmware.board));
+}
+
+#else
+
+static void add_firmware_identity(zmk_settings_Info *info) {}
+
+#endif // IS_ENABLED(CONFIG_ZMK_FIRMWARE_IDENTITY)
+
 zmk_studio_Response get_info(const zmk_studio_Request *req) {
     zmk_settings_Info info = {
         .protocol_version = PROTOCOL_VERSION,
@@ -201,6 +232,7 @@ zmk_studio_Response get_info(const zmk_studio_Request *req) {
     };
 
     add_storage_info(&info);
+    add_firmware_identity(&info);
     read_halves();
 
     return SETTINGS_RESPONSE(get_info, info);

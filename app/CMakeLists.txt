@@ -29,6 +29,11 @@ if(CONFIG_ZMK_BEHAVIOR_LOCAL_IDS)
   zephyr_linker_sources(DATA_SECTIONS include/linker/zmk-behavior-local-id-map.ld)
 endif()
 
+if(CONFIG_ZMK_FIRMWARE_IDENTITY)
+  # Sort behind the vector table, which must stay at the start of the image
+  zephyr_linker_sources(ROM_START SORT_KEY 0x1zmk_identity include/linker/zmk-firmware-identity.ld)
+endif()
+
 zephyr_syscall_header(${APPLICATION_SOURCE_DIR}/include/drivers/behavior.h)
 zephyr_syscall_header(${APPLICATION_SOURCE_DIR}/include/drivers/input_processor.h)
 zephyr_syscall_header(${APPLICATION_SOURCE_DIR}/include/drivers/ext_power.h)
@@ -39,6 +44,11 @@ target_include_directories(app PRIVATE include)
 target_sources(app PRIVATE src/stdlib.c)
 target_sources(app PRIVATE src/activity.c)
 target_sources(app PRIVATE src/behavior.c)
+target_sources_ifdef(CONFIG_ZMK_FIRMWARE_IDENTITY app PRIVATE src/firmware_identity.c)
+if(DEFINED ZMK_FIRMWARE_IDENTITY_FILE)
+  set_source_files_properties(src/firmware_identity.c PROPERTIES
+    COMPILE_DEFINITIONS "ZMK_FIRMWARE_IDENTITY_FILE=\"${ZMK_FIRMWARE_IDENTITY_FILE}\"")
+endif()
 target_sources_ifdef(CONFIG_ZMK_KSCAN_SIDEBAND_BEHAVIORS app PRIVATE src/kscan_sideband_behaviors.c)
 target_sources(app PRIVATE src/matrix_transform.c)
 target_sources(app PRIVATE src/physical_layouts.c)
