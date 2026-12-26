@@ -20,6 +20,7 @@ config ZMK_SETTINGS_STORE
 config MAIN_STACK_SIZE
     default 2048 if ZMK_SETTINGS_STORE
 
-# Nested replays of held-back keys and of combo keys run on the system work queue
+# Nested replays of held-back keys and of combo keys run on the system work queue. The size covers
+# every held hold-tap being decided by its own release inside the replay of the one before it.
 config SYSTEM_WORKQUEUE_STACK_SIZE
-    default 4096 if ZMK_SETTINGS_STORE
+    default 9216 if ZMK_SETTINGS_STORE
