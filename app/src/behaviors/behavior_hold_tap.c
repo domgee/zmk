@@ -18,6 +18,7 @@
 #include <zmk/events/position_state_changed.h>
 #include <zmk/events/keycode_state_changed.h>
 #include <zmk/behavior.h>
+#include <zmk/combo_pending.h>
 
 LOG_MODULE_DECLARE(zmk, CONFIG_ZMK_LOG_LEVEL);
 
@@ -211,30 +212,32 @@ static void release_captured_events() {
     // [k1_down, k1_up, null, null, null, ...]
     // now mt2 will start releasing it's own captured positions.
     for (int i = 0; i < ZMK_BHV_HOLD_TAP_MAX_CAPTURED_EVENTS; i++) {
-        struct captured_event *captured_event = &captured_events[i];
-        enum captured_event_tag tag = captured_event->tag;
+        // Raise a copy, since a key that the event makes undecided can capture into this place
+        struct captured_event captured_event = captured_events[i];
 
-        if (tag == ET_NONE) {
+        if (captured_event.tag == ET_NONE) {
             return;
         }
 
         captured_events[i].tag = ET_NONE;
-        if (undecided_hold_tap != NULL) {
-            k_msleep(10);
-        }
 
-        switch (tag) {
+        switch (captured_event.tag) {
         case ET_CODE_CHANGED:
+            if (!captured_event.data.keycode.data.state) {
+                // Type the replayed keys that wait for a combo while this modifier is still down
+                zmk_combo_drain_pending();
+            }
+
             LOG_DBG("Releasing mods changed event 0x%02X %s",
-                    captured_event->data.keycode.data.keycode,
-                    (captured_event->data.keycode.data.state ? "pressed" : "released"));
-            ZMK_EVENT_RAISE_AT(captured_event->data.keycode, behavior_hold_tap);
+                    captured_event.data.keycode.data.keycode,
+                    (captured_event.data.keycode.data.state ? "pressed" : "released"));
+            ZMK_EVENT_RAISE_AT(captured_event.data.keycode, behavior_hold_tap);
             break;
         case ET_POS_CHANGED:
             LOG_DBG("Releasing key position event for position %d %s",
-                    captured_event->data.position.data.position,
-                    (captured_event->data.position.data.state ? "pressed" : "released"));
-            ZMK_EVENT_RAISE_AT(captured_event->data.position, behavior_hold_tap);
+                    captured_event.data.position.data.position,
+                    (captured_event.data.position.data.state ? "pressed" : "released"));
+            ZMK_EVENT_RAISE_AT(captured_event.data.position, behavior_hold_tap);
             break;
         default:
             LOG_ERR("Unhandled captured event type");
@@ -648,6 +651,8 @@ static int on_hold_tap_binding_released(struct zmk_behavior_binding *binding,
         return ZMK_BEHAVIOR_OPAQUE;
     }
 
+    bool was_undecided = hold_tap->status == STATUS_UNDECIDED;
+
     // If these events were queued, the timer event may be queued too late or not at all.
     // We insert a timer event before the TH_KEY_UP event to verify.
     int work_cancel_result = k_work_cancel_delayable(&hold_tap->work);
@@ -656,6 +661,12 @@ static int on_hold_tap_binding_released(struct zmk_behavior_binding *binding,
     }
 
     decide_hold_tap(hold_tap, HT_KEY_UP);
+
+    if (was_undecided) {
+        // Type the replayed keys that wait for a combo while the output of this key is still down
+        zmk_combo_drain_pending();
+    }
+
     decide_retro_tap(hold_tap);
     release_binding(hold_tap);
 

@@ -23,11 +23,13 @@
 #include <zmk/keymap.h>
 #include <zmk/virtual_key_position.h>
 
+#include <zmk/combo_pending.h>
+#include <zmk/settings_store.h>
+
 #if IS_ENABLED(CONFIG_ZMK_COMBO_RUNTIME)
 #include <zephyr/sys/byteorder.h>
 
 #include <zmk/combo_runtime.h>
-#include <zmk/settings_store.h>
 #endif // IS_ENABLED(CONFIG_ZMK_COMBO_RUNTIME)
 
 LOG_MODULE_DECLARE(zmk, CONFIG_ZMK_LOG_LEVEL);
@@ -423,19 +425,20 @@ const struct zmk_listener zmk_listener_combo;
 static int release_pressed_keys(bool combo_pressed) {
     uint8_t count = pressed_keys_count;
     int raised = 0;
+    // A key that is raised can make a hold-tap replay several keys, which are then pending in any
+    // place of the list
+    struct zmk_position_state_changed_event keys[MAX_COMBO_KEYS];
 
+    memcpy(keys, pressed_keys, count * sizeof(keys[0]));
     pressed_keys_count = 0;
     for (int i = 0; i < count; i++) {
-        // A key that is raised can be captured again, in a place at or before its own
-        struct zmk_position_state_changed_event ev = pressed_keys[i];
-
         if (i == 0 && !combo_pressed) {
-            LOG_DBG("combo: releasing position event %d", ev.data.position);
-            ZMK_EVENT_RELEASE(ev);
+            LOG_DBG("combo: releasing position event %d", keys[i].data.position);
+            ZMK_EVENT_RELEASE(keys[i]);
         } else {
             // reprocess events (see tests/combo/fully-overlapping-combos-3 for why this is needed)
-            LOG_DBG("combo: reraising position event %d", ev.data.position);
-            ZMK_EVENT_RAISE(ev);
+            LOG_DBG("combo: reraising position event %d", keys[i].data.position);
+            ZMK_EVENT_RAISE(keys[i]);
             raised++;
         }
     }
@@ -741,8 +744,6 @@ ZMK_LISTENER(combo, behavior_combo_listener);
 ZMK_SUBSCRIPTION(combo, zmk_position_state_changed);
 ZMK_SUBSCRIPTION(combo, zmk_keycode_state_changed);
 
-#if IS_ENABLED(CONFIG_ZMK_COMBO_RUNTIME)
-
 // Rounds that settle the pending keys. Each round presses a combo for at least two of them or
 // passes the first one on, and the rest can be pending again. A key that a hold-tap captured comes
 // back here once, when that hold-tap is decided. The cap is only a guard against a loop.
@@ -767,6 +768,8 @@ int zmk_combo_drain_pending(void) {
 
     return 0;
 }
+
+#if IS_ENABLED(CONFIG_ZMK_COMBO_RUNTIME)
 
 static void empty_slot(uint16_t slot) {
     combos[slot] = (struct combo_cfg){0};

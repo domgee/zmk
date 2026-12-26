@@ -11,6 +11,7 @@
 
 #include <zephyr/sys/util.h>
 
+#include <zmk/combo_pending.h>
 #include <zmk/keymap.h>
 
 #define ZMK_COMBO_WINDOW_MIN_MS 1
@@ -75,13 +76,6 @@ int zmk_combo_clear(uint16_t slot);
  * @brief Take a layer id out of every combo, for a new layer that gets the id.
  */
 void zmk_combo_clear_layer(zmk_keymap_layer_id_t layer_id);
-
-/**
- * @brief Settle the keys that wait for a combo, as their timeout would.
- *
- * @retval -EBUSY if keys are still pending.
- */
-int zmk_combo_drain_pending(void);
 
 /**
  * @brief Whether this is the output the slot had since the last load, of a behavior that this

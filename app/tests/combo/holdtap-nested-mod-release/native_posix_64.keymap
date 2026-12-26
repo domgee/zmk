@@ -1,0 +1,54 @@
+#include <dt-bindings/zmk/keys.h>
+#include <behaviors.dtsi>
+#include <dt-bindings/zmk/kscan_mock.h>
+
+/*
+ * Two hold-taps are released as taps, Shift and Control, with J pressed after both. The release
+ * of Shift is held back by the second hold-tap. J is replayed when that one is decided and waits
+ * for a combo. It is typed before the held back release of Shift goes on, so J comes out with
+ * Shift and Control.
+ */
+
+/ {
+    behaviors {
+        ht_bal: behavior_hold_tap_balanced {
+            compatible = "zmk,behavior-hold-tap";
+            #binding-cells = <2>;
+            flavor = "balanced";
+            tapping-term-ms = <300>;
+            bindings = <&kp>, <&kp>;
+        };
+    };
+
+    combos {
+        compatible = "zmk,combos";
+
+        combo_jk {
+            timeout-ms = <100>;
+            key-positions = <2 3>;
+            bindings = <&kp Z>;
+        };
+    };
+
+    keymap {
+        compatible = "zmk,keymap";
+
+        default_layer {
+            bindings = <
+                &ht_bal LEFT_CONTROL LEFT_SHIFT &ht_bal LEFT_ALT LEFT_CONTROL
+                &kp J &kp K
+            >;
+        };
+    };
+};
+
+&kscan {
+    events = <
+        ZMK_MOCK_PRESS(0,0,10)
+        ZMK_MOCK_PRESS(0,1,10)
+        ZMK_MOCK_PRESS(0,2,10)
+        ZMK_MOCK_RELEASE(0,0,10)
+        ZMK_MOCK_RELEASE(0,1,10)
+        ZMK_MOCK_RELEASE(0,2,150)
+    >;
+};

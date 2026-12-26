@@ -1,0 +1,56 @@
+#include "../../studio/common.dtsi"
+
+/*
+ * A hold-tap is released as a tap while a later key is still in its queue. That key is replayed
+ * into the combo listener and waits there for the rest of a combo slot. It is typed before the
+ * tap is released, so J comes out with Shift.
+ */
+
+/ {
+    behaviors {
+        ht_bal: behavior_hold_tap_balanced {
+            compatible = "zmk,behavior-hold-tap";
+            #binding-cells = <2>;
+            flavor = "balanced";
+            tapping-term-ms = <300>;
+            bindings = <&kp>, <&kp>;
+        };
+    };
+
+    combos {
+        compatible = "zmk,combos";
+
+        combo_jk {
+            timeout-ms = <100>;
+            key-positions = <1 2>;
+            bindings = <&kp Z>;
+        };
+    };
+
+    keymap {
+        compatible = "zmk,keymap";
+
+        default_layer {
+            bindings = <
+                &ht_bal LEFT_CONTROL LEFT_SHIFT &kp J
+                &kp K &studio_unlock
+            >;
+        };
+    };
+};
+
+&kscan {
+    events = <
+        /* 14 ms */ ZMK_MOCK_PRESS(0,0,10)
+        /* 24 ms */ ZMK_MOCK_PRESS(0,1,10)
+        /* 34 ms */ ZMK_MOCK_RELEASE(0,0,150)
+        /* 184 ms */ ZMK_MOCK_RELEASE(0,1,10)
+    >;
+};
+
+&studio_test {
+    exit_300 {
+        at-ms = <300>;
+        command = "exit";
+    };
+};

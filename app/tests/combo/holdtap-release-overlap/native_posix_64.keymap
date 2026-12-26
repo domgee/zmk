@@ -1,0 +1,59 @@
+#include <dt-bindings/zmk/keys.h>
+#include <behaviors.dtsi>
+#include <dt-bindings/zmk/kscan_mock.h>
+
+/*
+ * The keys of a combo are replayed when a hold-tap is released as a tap. They wait for the third
+ * key of a longer combo. The shorter combo is pressed before the tap is released, so Z comes out
+ * with Shift.
+ */
+
+/ {
+    behaviors {
+        ht_bal: behavior_hold_tap_balanced {
+            compatible = "zmk,behavior-hold-tap";
+            #binding-cells = <2>;
+            flavor = "balanced";
+            tapping-term-ms = <300>;
+            bindings = <&kp>, <&kp>;
+        };
+    };
+
+    combos {
+        compatible = "zmk,combos";
+
+        combo_short {
+            timeout-ms = <100>;
+            key-positions = <1 2>;
+            bindings = <&kp Z>;
+        };
+
+        combo_long {
+            timeout-ms = <100>;
+            key-positions = <1 2 3>;
+            bindings = <&kp W>;
+        };
+    };
+
+    keymap {
+        compatible = "zmk,keymap";
+
+        default_layer {
+            bindings = <
+                &ht_bal LEFT_CONTROL LEFT_SHIFT &kp J
+                &kp K &kp L
+            >;
+        };
+    };
+};
+
+&kscan {
+    events = <
+        ZMK_MOCK_PRESS(0,0,10)
+        ZMK_MOCK_PRESS(0,1,10)
+        ZMK_MOCK_PRESS(0,2,10)
+        ZMK_MOCK_RELEASE(0,0,150)
+        ZMK_MOCK_RELEASE(0,1,10)
+        ZMK_MOCK_RELEASE(0,2,10)
+    >;
+};
