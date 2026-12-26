@@ -1,0 +1,196 @@
+zss: format
+zss: apply took 0 us
+zss: boot state 0, interrupted 0, unreadable 0, saves 0
+pressed: usage_page 0x07 keycode 0x0B implicit_mods 0x00 explicit_mods 0x00
+released: usage_page 0x07 keycode 0x0B implicit_mods 0x00 explicit_mods 0x00
+boot 0 usb reply ab0a070801aa06024000ad
+boot 0 usb reply ab0a070802aa06024800ad
+boot 0 usb reply ab0a070803aa06024800ad
+boot 0 usb reply ab0a070804aa06024800ad
+boot 0 usb reply ab0a070805aa06024800ad
+zss: apply took 0 us
+boot 0 usb reply ab0a070806aa06025200ad
+boot 0 usb reply ab0a070807aa06024000ad
+boot 0 usb reply ab0a070808aa06024800ad
+boot 0 usb reply ab0a070809aa06024800ad
+boot 0 usb reply ab0a07080aaa06024800ad
+pressed: usage_page 0x07 keycode 0x04 implicit_mods 0x00 explicit_mods 0x00
+zss: apply took 0 us
+boot 0 usb reply ab0a07080baa06025200ad
+boot 0 usb reply ab0a06080c2a021800ad
+released: usage_page 0x07 keycode 0x04 implicit_mods 0x00 explicit_mods 0x00
+pressed: usage_page 0x07 keycode 0x11 implicit_mods 0x00 explicit_mods 0x00
+released: usage_page 0x07 keycode 0x11 implicit_mods 0x00 explicit_mods 0x00
+boot 0 usb reply ab0a07080daa06024000ad
+boot 0 usb reply ab0a07080eaa06024800ad
+boot 0 usb reply ab0a07080faa06024800ad
+boot 0 usb reply ab0a070810aa06024800ad
+boot 0 usb reply ab0a070811aa06024800ad
+zss: apply took 0 us
+boot 0 usb reply ab0a070812aa06025200ad
+boot 0 usb reply ab0a070813aa06024000ad
+boot 0 usb reply ab0a070814aa06024800ad
+boot 0 usb reply ab0a070815aa06024800ad
+boot 0 usb reply ab0a070816aa06024800ad
+zss: apply took 0 us
+boot 0 usb reply ab0a070817aa06025200ad
+boot 0 usb reply ab0a0608182a021800ad
+pressed: usage_page 0x07 keycode 0x05 implicit_mods 0x00 explicit_mods 0x00
+released: usage_page 0x07 keycode 0x05 implicit_mods 0x00 explicit_mods 0x00
+pressed: usage_page 0x07 keycode 0x12 implicit_mods 0x00 explicit_mods 0x00
+released: usage_page 0x07 keycode 0x12 implicit_mods 0x00 explicit_mods 0x00
+boot 0 usb reply ab0a070819aa06024000ad
+boot 0 usb reply ab0a07081aaa06024800ad
+boot 0 usb reply ab0a07081baa06024800ad
+boot 0 usb reply ab0a07081caa06024800ad
+boot 0 usb reply ab0a07081daa06024800ad
+zss: apply took 0 us
+boot 0 usb reply ab0a07081eaa06025200ad
+boot 0 usb reply ab0a07081faa06024000ad
+boot 0 usb reply ab0a070820aa06024800ad
+boot 0 usb reply ab0a070821aa06024800ad
+boot 0 usb reply ab0a070822aa06024800ad
+zss: apply took 0 us
+boot 0 usb reply ab0a070823aa06025200ad
+boot 0 usb reply ab0a0608242a021800ad
+pressed: usage_page 0x07 keycode 0xE0 implicit_mods 0x00 explicit_mods 0x00
+pressed: usage_page 0x07 keycode 0x11 implicit_mods 0x00 explicit_mods 0x00
+released: usage_page 0x07 keycode 0x11 implicit_mods 0x00 explicit_mods 0x00
+released: usage_page 0x07 keycode 0xE0 implicit_mods 0x00 explicit_mods 0x00
+pressed: usage_page 0x07 keycode 0x11 implicit_mods 0x00 explicit_mods 0x00
+released: usage_page 0x07 keycode 0x11 implicit_mods 0x00 explicit_mods 0x00
+boot 0 usb reply ab0a070825aa06024000ad
+boot 0 usb reply ab0a070826aa06024800ad
+boot 0 usb reply ab0a070827aa06024800ad
+boot 0 usb reply ab0a070828aa06024800ad
+boot 0 usb reply ab0a070829aa06024800ad
+zss: apply took 0 us
+boot 0 usb reply ab0a07082aaa06025200ad
+boot 0 usb reply ab0a07082baa06024000ad
+boot 0 usb reply ab0a07082caa06024800ad
+boot 0 usb reply ab0a07082daa06024800ad
+boot 0 usb reply ab0a07082eaa06024800ad
+pressed: usage_page 0x07 keycode 0xE1 implicit_mods 0x00 explicit_mods 0x00
+zss: apply took 0 us
+boot 0 usb reply ab0a07082faa06025200ad
+boot 0 usb reply ab0a0608302a021800ad
+pressed: usage_page 0x07 keycode 0x11 implicit_mods 0x00 explicit_mods 0x00
+released: usage_page 0x07 keycode 0x11 implicit_mods 0x00 explicit_mods 0x00
+released: usage_page 0x07 keycode 0xE1 implicit_mods 0x00 explicit_mods 0x00
+pressed: usage_page 0x07 keycode 0x11 implicit_mods 0x00 explicit_mods 0x00
+released: usage_page 0x07 keycode 0x11 implicit_mods 0x00 explicit_mods 0x00
+boot 0 usb reply ab0a070831aa06024000ad
+boot 0 usb reply ab0a070832aa06024800ad
+boot 0 usb reply ab0a070833aa06024800ad
+boot 0 usb reply ab0a070834aa06024800ad
+boot 0 usb reply ab0a070835aa06024800ad
+zss: apply took 0 us
+boot 0 usb reply ab0a070836aa06025200ad
+boot 0 usb reply ab0a070837aa06024000ad
+boot 0 usb reply ab0a070838aa06024800ad
+boot 0 usb reply ab0a070839aa06024800ad
+boot 0 usb reply ab0a07083aaa06024800ad
+pressed: usage_page 0x07 keycode 0xE1 implicit_mods 0x00 explicit_mods 0x00
+zss: apply took 0 us
+boot 0 usb reply ab0a07083baa06025200ad
+boot 0 usb reply ab0a06083c2a021800ad
+pressed: usage_page 0x07 keycode 0x11 implicit_mods 0x00 explicit_mods 0x00
+released: usage_page 0x07 keycode 0x11 implicit_mods 0x00 explicit_mods 0x00
+released: usage_page 0x07 keycode 0xE1 implicit_mods 0x00 explicit_mods 0x00
+pressed: usage_page 0x07 keycode 0x11 implicit_mods 0x00 explicit_mods 0x00
+released: usage_page 0x07 keycode 0x11 implicit_mods 0x00 explicit_mods 0x00
+boot 0 usb reply ab0a07083daa06024000ad
+boot 0 usb reply ab0a07083eaa06024800ad
+boot 0 usb reply ab0a07083faa06024800ad
+boot 0 usb reply ab0a070840aa06024800ad
+boot 0 usb reply ab0a070841aa06024800ad
+zss: apply took 0 us
+boot 0 usb reply ab0a070842aa06025200ad
+boot 0 usb reply ab0a070843aa06024000ad
+boot 0 usb reply ab0a070844aa06024800ad
+boot 0 usb reply ab0a070845aa06024800ad
+boot 0 usb reply ab0a070846aa06024800ad
+pressed: usage_page 0x07 keycode 0x0D implicit_mods 0x00 explicit_mods 0x00
+released: usage_page 0x07 keycode 0x0D implicit_mods 0x00 explicit_mods 0x00
+zss: apply took 0 us
+boot 0 usb reply ab0a070847aa06025200ad
+boot 0 usb reply ab0a0608482a021800ad
+pressed: usage_page 0x07 keycode 0x11 implicit_mods 0x00 explicit_mods 0x00
+released: usage_page 0x07 keycode 0x11 implicit_mods 0x00 explicit_mods 0x00
+pressed: usage_page 0x07 keycode 0x11 implicit_mods 0x00 explicit_mods 0x00
+released: usage_page 0x07 keycode 0x11 implicit_mods 0x00 explicit_mods 0x00
+boot 0 usb reply ab0a070849aa06024000ad
+boot 0 usb reply ab0a07084aaa06024800ad
+boot 0 usb reply ab0a07084baa06024800ad
+boot 0 usb reply ab0a07084caa06024800ad
+boot 0 usb reply ab0a07084daa06024800ad
+zss: apply took 0 us
+boot 0 usb reply ab0a07084eaa06025200ad
+boot 0 usb reply ab0a07084faa06024000ad
+boot 0 usb reply ab0a070850aa06024800ad
+boot 0 usb reply ab0a070851aa06024800ad
+boot 0 usb reply ab0a070852aa06024800ad
+pressed: usage_page 0x07 keycode 0x0D implicit_mods 0x00 explicit_mods 0x00
+zss: apply took 0 us
+boot 0 usb reply ab0a070853aa06025200ad
+boot 0 usb reply ab0a0608542a021800ad
+released: usage_page 0x07 keycode 0x0D implicit_mods 0x00 explicit_mods 0x00
+pressed: usage_page 0x07 keycode 0x11 implicit_mods 0x00 explicit_mods 0x00
+released: usage_page 0x07 keycode 0x11 implicit_mods 0x00 explicit_mods 0x00
+boot 0 usb reply ab0a070855aa06024000ad
+boot 0 usb reply ab0a070856aa06024800ad
+boot 0 usb reply ab0a070857aa06024800ad
+boot 0 usb reply ab0a070858aa06024800ad
+boot 0 usb reply ab0a070859aa06024800ad
+zss: apply took 0 us
+boot 0 usb reply ab0a07085aaa06025200ad
+boot 0 usb reply ab0a07085baa06024000ad
+boot 0 usb reply ab0a07085caa06024800ad
+boot 0 usb reply ab0a07085daa06024800ad
+boot 0 usb reply ab0a07085eaa06024800ad
+pressed: usage_page 0x07 keycode 0x0C implicit_mods 0x00 explicit_mods 0x00
+released: usage_page 0x07 keycode 0x0C implicit_mods 0x00 explicit_mods 0x00
+zss: apply took 0 us
+boot 0 usb reply ab0a07085faa06025200ad
+boot 0 usb reply ab0a0608602a021800ad
+pressed: usage_page 0x07 keycode 0x19 implicit_mods 0x00 explicit_mods 0x00
+released: usage_page 0x07 keycode 0x19 implicit_mods 0x00 explicit_mods 0x00
+pressed: usage_page 0x07 keycode 0x11 implicit_mods 0x00 explicit_mods 0x00
+released: usage_page 0x07 keycode 0x11 implicit_mods 0x00 explicit_mods 0x00
+boot 0 usb reply ab0a070861aa06024000ad
+boot 0 usb reply ab0a070862aa06024800ad
+boot 0 usb reply ab0a070863aa06024800ad
+boot 0 usb reply ab0a070864aa06024800ad
+boot 0 usb reply ab0a070865aa06024800ad
+zss: apply took 0 us
+boot 0 usb reply ab0a070866aa06025200ad
+boot 0 usb reply ab0a070867aa06024000ad
+boot 0 usb reply ab0a070868aa06024800ad
+boot 0 usb reply ab0a070869aa06024800ad
+boot 0 usb reply ab0a07086aaa06024800ad
+pressed: usage_page 0x07 keycode 0x1B implicit_mods 0x00 explicit_mods 0x00
+zss: apply took 0 us
+boot 0 usb reply ab0a07086baa06025200ad
+boot 0 usb reply ab0a06086c2a021800ad
+released: usage_page 0x07 keycode 0x1B implicit_mods 0x00 explicit_mods 0x00
+pressed: usage_page 0x07 keycode 0x1D implicit_mods 0x00 explicit_mods 0x00
+released: usage_page 0x07 keycode 0x1D implicit_mods 0x00 explicit_mods 0x00
+boot 0 usb reply ab0a07086daa06024000ad
+boot 0 usb reply ab0a07086eaa06024800ad
+boot 0 usb reply ab0a07086faa06024800ad
+boot 0 usb reply ab0a070870aa06024800ad
+boot 0 usb reply ab0a070871aa06024800ad
+zss: apply took 0 us
+boot 0 usb reply ab0a070872aa06025200ad
+boot 0 usb reply ab0a070873aa06024000ad
+boot 0 usb reply ab0a070874aa06024800ad
+boot 0 usb reply ab0a070875aa06024800ad
+boot 0 usb reply ab0a070876aa06024800ad
+pressed: usage_page 0x07 keycode 0x08 implicit_mods 0x00 explicit_mods 0x00
+zss: apply took 0 us
+boot 0 usb reply ab0a070877aa06025200ad
+boot 0 usb reply ab0a0608782a021800ad
+released: usage_page 0x07 keycode 0x08 implicit_mods 0x00 explicit_mods 0x00
+pressed: usage_page 0x07 keycode 0x1D implicit_mods 0x00 explicit_mods 0x00
+released: usage_page 0x07 keycode 0x1D implicit_mods 0x00 explicit_mods 0x00
+boot 0 exit

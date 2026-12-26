@@ -90,8 +90,11 @@ static bool intent_left;
 static uint32_t unreadable_records;
 static uint32_t last_apply_us;
 static bool notified_unsaved;
-// Whether storage lost its records while the live settings stayed
+// Whether storage lacks the live settings, so a save has to write every slot
 static bool all_changed;
+// Whether the staging area collects the records of a restore. staged_len holds the bytes received
+// so far then, with the CRC.
+static bool restore_active;
 
 struct commit {
     uint8_t data[COMMIT_MAX_SIZE];
@@ -618,7 +621,7 @@ static enum zmk_settings_store_state format_storage(void) {
 
 #define FOREACH_FEATURE(_feature) STRUCT_SECTION_FOREACH(zmk_settings_feature, _feature)
 
-static const struct zmk_settings_feature *find_feature(uint8_t id) {
+static const struct zmk_settings_feature *find_feature(uint32_t id) {
     FOREACH_FEATURE(feature) {
         if (feature->id == id) {
             return feature;
@@ -957,12 +960,17 @@ static bool is_record_readable(const struct zmk_settings_feature *feature, uint1
            buf[0] == feature->format_version && feature->verify(slot, buf, len - CRC_SIZE);
 }
 
-static void stage_defaults(void) {
-    unreadable_records = 0;
+static void clear_staged(void) {
+    restore_active = false;
 
     FOREACH_FEATURE(feature) {
         memset(feature->staged_len, 0, feature->slot_count * sizeof(feature->staged_len[0]));
     }
+}
+
+static void stage_defaults(void) {
+    unreadable_records = 0;
+    clear_staged();
 }
 
 static int stage_records(void) {
@@ -1044,20 +1052,29 @@ static int apply_staged_cb(void *order) {
     return 0;
 }
 
-static int apply_staged(void) {
-    // The defaults go with the order of the keymap file, also while a commit is still in RAM
-    const uint8_t *order = state == ZMK_SETTINGS_STORE_READY ? get_saved_order(&live_commit) : NULL;
+static int apply_staged_order(const uint8_t *order) {
     return zmk_settings_apply(apply_staged_cb, (void *)order);
 }
 
-static int apply_staged_with_retry(void) {
-    int err = apply_staged();
+static int apply_staged_order_with_retry(const uint8_t *order) {
+    int err = apply_staged_order(order);
     for (int i = 0; i < APPLY_RETRY_COUNT && err == -EBUSY; i++) {
         k_sleep(K_MSEC(APPLY_RETRY_MS));
-        err = apply_staged();
+        err = apply_staged_order(order);
     }
 
     return err;
+}
+
+static const uint8_t *get_order_to_load(void) {
+    // The defaults go with the order of the keymap file, also while a commit is still in RAM
+    return state == ZMK_SETTINGS_STORE_READY ? get_saved_order(&live_commit) : NULL;
+}
+
+static int apply_staged(void) { return apply_staged_order(get_order_to_load()); }
+
+static int apply_staged_with_retry(void) {
+    return apply_staged_order_with_retry(get_order_to_load());
 }
 
 static void load_at_boot(void) {
@@ -1106,6 +1123,8 @@ int zmk_settings_store_discard(void) {
 }
 
 int zmk_settings_store_reset(void) {
+    restore_active = false;
+
     // More writes could cost the bonds then. A restart repairs the stock settings.
     if (!is_stock_sector_kept()) {
         LOG_ERR("A write of the stock settings failed, so a reset has to wait for a restart");
@@ -1306,12 +1325,20 @@ static int write_intent(void) {
     return store_write(STORE_ID_INTENT, intent, sizeof(intent));
 }
 
+/**
+ * @brief Encode a live slot with its CRC at the start of the staging area. Nothing else uses that
+ *        while the store is locked.
+ */
+static size_t encode_record(const struct zmk_settings_feature *feature, uint16_t slot) {
+    size_t len = feature->encode(slot, feature->staged);
+    put_crc(feature->staged, len);
+
+    return len + CRC_SIZE;
+}
+
 static int write_record(const struct zmk_settings_feature *feature, uint16_t slot, int copy) {
-    // Nothing else uses the staging area while the store is locked
     uint8_t *buf = feature->staged;
-    size_t len = feature->encode(slot, buf);
-    put_crc(buf, len);
-    len += CRC_SIZE;
+    size_t len = encode_record(feature, slot);
     uint32_t crc = sys_get_le32(&buf[len - CRC_SIZE]);
 
     uint16_t id = STORE_ID_RECORD(feature->id, copy, slot);
@@ -1457,6 +1484,9 @@ static int save_records(void) {
 }
 
 int zmk_settings_store_save(void) {
+    // Writing a record uses the staging area
+    restore_active = false;
+
     if (state != ZMK_SETTINGS_STORE_READY) {
         return -ENOTSUP;
     }
@@ -1474,6 +1504,217 @@ int zmk_settings_store_save(void) {
     }
 
     return MIN(err, 0);
+}
+
+// Backup and restore
+
+int zmk_settings_store_backup_read(uint32_t feature_id, uint32_t slot, const uint8_t **record) {
+    restore_active = false;
+
+    const struct zmk_settings_feature *feature = find_feature(feature_id);
+    if (!feature) {
+        return -ENOENT;
+    }
+
+    if (slot >= feature->slot_count) {
+        return -EINVAL;
+    }
+
+    *record = feature->staged;
+
+    return feature->slot_in_use(slot) ? encode_record(feature, slot) : 0;
+}
+
+// A record that cannot be read would be lost, since a restore replaces every slot
+static bool is_restore_possible(void) {
+    return state == ZMK_SETTINGS_STORE_READY && unreadable_records == 0;
+}
+
+enum zmk_settings_restore_status zmk_settings_store_restore_begin(void) {
+    clear_staged();
+
+    if (!is_restore_possible()) {
+        return ZMK_SETTINGS_RESTORE_STORAGE;
+    }
+
+    restore_active = true;
+
+    return ZMK_SETTINGS_RESTORE_OK;
+}
+
+static enum zmk_settings_restore_status
+stage_part(uint32_t feature_id, uint32_t slot, uint32_t offset, const uint8_t *data, size_t len) {
+    const struct zmk_settings_feature *feature = find_feature(feature_id);
+    if (!feature) {
+        return ZMK_SETTINGS_RESTORE_INVALID_FEATURE;
+    }
+
+    if (slot >= feature->slot_count) {
+        return ZMK_SETTINGS_RESTORE_INVALID_SLOT;
+    }
+
+    if (len == 0 || offset != feature->staged_len[slot] ||
+        len > feature->max_record_size - offset) {
+        return ZMK_SETTINGS_RESTORE_INVALID_OFFSET;
+    }
+
+    memcpy(&feature->staged[slot * feature->max_record_size + offset], data, len);
+    feature->staged_len[slot] += len;
+
+    return ZMK_SETTINGS_RESTORE_OK;
+}
+
+enum zmk_settings_restore_status zmk_settings_store_restore_write(uint32_t feature_id,
+                                                                  uint32_t slot, uint32_t offset,
+                                                                  const uint8_t *data, size_t len) {
+    if (!restore_active) {
+        return ZMK_SETTINGS_RESTORE_NO_SESSION;
+    }
+
+    enum zmk_settings_restore_status status = stage_part(feature_id, slot, offset, data, len);
+    restore_active = status == ZMK_SETTINGS_RESTORE_OK;
+
+    return status;
+}
+
+/**
+ * @brief Check every received record, and leave the lengths as a load needs them.
+ */
+static struct zmk_settings_restore_result check_received_records(void) {
+    FOREACH_FEATURE(feature) {
+        for (int slot = 0; slot < feature->slot_count; slot++) {
+            const uint8_t *buf = &feature->staged[slot * feature->max_record_size];
+            uint16_t *len = &feature->staged_len[slot];
+
+            if (*len == 0) {
+                continue;
+            }
+
+            if (!is_record_readable(feature, slot, buf, *len)) {
+                return (struct zmk_settings_restore_result){
+                    .status = ZMK_SETTINGS_RESTORE_INVALID_RECORD,
+                    .feature = feature->id,
+                    .slot = slot,
+                };
+            }
+
+            *len -= CRC_SIZE;
+        }
+    }
+
+    return (struct zmk_settings_restore_result){.status = ZMK_SETTINGS_RESTORE_OK};
+}
+
+/**
+ * @brief Whether an order is valid and names only layers that this firmware has. A save keeps the
+ *        layers of a larger firmware on its own.
+ */
+static bool is_order_restorable(const uint8_t *order, size_t len) {
+    if (len != ZMK_KEYMAP_STORED_ORDER_LEN || !zmk_keymap_is_stored_order_valid(order)) {
+        return false;
+    }
+
+    for (int i = 0; i < len; i++) {
+        if (order[i] != ZMK_KEYMAP_LAYER_ID_INVAL && order[i] >= ZMK_KEYMAP_LAYERS_LEN) {
+            return false;
+        }
+    }
+
+    return true;
+}
+
+static bool is_behavior_staged(uint16_t behavior_id, uint32_t layers) {
+    FOREACH_FEATURE(feature) {
+        for (int slot = 0; feature->uses_behavior && slot < feature->slot_count; slot++) {
+            const uint8_t *buf = &feature->staged[slot * feature->max_record_size];
+            size_t len = feature->staged_len[slot];
+
+            if (len > 0 && feature->uses_behavior(slot, buf, len, behavior_id, layers)) {
+                return true;
+            }
+        }
+    }
+
+    return false;
+}
+
+/**
+ * @brief Save the restored settings, which are live already. Return to the saved ones if that
+ *        fails.
+ */
+static enum zmk_settings_restore_status save_restored(void) {
+    all_changed = true;
+
+    int err = save_records();
+    if (err == 0) {
+        return ZMK_SETTINGS_RESTORE_OK;
+    }
+
+    LOG_ERR("Failed to save the restored settings (%d)", err);
+
+    // Either commit can be the stored one, and a discard would load the defaults
+    if (state != ZMK_SETTINGS_STORE_READY) {
+        return ZMK_SETTINGS_RESTORE_SAVE_UNKNOWN;
+    }
+
+    int discard_err = stage_records();
+    if (discard_err == 0) {
+        discard_err = apply_staged_with_retry();
+    }
+
+    if (discard_err < 0) {
+        LOG_ERR("Failed to return to the saved settings (%d)", discard_err);
+        return ZMK_SETTINGS_RESTORE_NOT_SAVED;
+    }
+
+    return err == -ENOSPC ? ZMK_SETTINGS_RESTORE_NO_SPACE : ZMK_SETTINGS_RESTORE_SAVE_FAILED;
+}
+
+struct zmk_settings_restore_result zmk_settings_store_restore_commit(const uint8_t *order,
+                                                                     size_t order_len,
+                                                                     int32_t required_behavior_id) {
+    struct zmk_settings_restore_result result = {.status = ZMK_SETTINGS_RESTORE_OK};
+
+    if (!restore_active) {
+        result.status = ZMK_SETTINGS_RESTORE_NO_SESSION;
+        return result;
+    }
+
+    restore_active = false;
+
+    if (!is_restore_possible()) {
+        result.status = ZMK_SETTINGS_RESTORE_STORAGE;
+        return result;
+    }
+
+    result = check_received_records();
+    if (result.status != ZMK_SETTINGS_RESTORE_OK) {
+        return result;
+    }
+
+    if (!is_order_restorable(order, order_len)) {
+        result.status = ZMK_SETTINGS_RESTORE_INVALID_ORDER;
+        return result;
+    }
+
+    if (required_behavior_id >= 0 &&
+        !is_behavior_staged(required_behavior_id, zmk_keymap_get_reachable_layers(order))) {
+        result.status = ZMK_SETTINGS_RESTORE_NO_UNLOCK_KEY;
+        return result;
+    }
+
+    // Stop at an error, since it comes before the first change
+    int err = apply_staged_order_with_retry(order);
+    if (err < 0) {
+        LOG_ERR("Failed to apply the restored settings (%d)", err);
+        result.status = ZMK_SETTINGS_RESTORE_BUSY;
+        return result;
+    }
+
+    // Leave out the physical layout, since it lives outside the commit
+    result.status = save_restored();
+
+    return result;
 }
 
 #if IS_ENABLED(CONFIG_ZMK_STUDIO_TRANSPORT_TEST)

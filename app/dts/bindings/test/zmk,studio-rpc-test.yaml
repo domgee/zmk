@@ -88,7 +88,7 @@ child-binding:
         clear-flash-cut: the power is back.
         fail-store-op <op n count>: count calls fail from the n-th one on. The ops are 0 read,
           1 write, 2 delete, 3 to 5 the same for the markers, 6 the blank check and 7 the change of
-          the live settings, which reports that it is busy.
+          the live settings, which reports that it is busy. Each op has its own count.
         change-record <id offset value 0|1>: set one byte, and whether to correct the CRC.
         change-marker <offset value 0|1 size 0|1|2>: the same for both markers, the first or the
           second, with a new size.
@@ -105,14 +105,17 @@ child-binding:
         erase-stock-settings: clear the stock settings, as a factory reset does.
         erase-store: erase the partition.
         garble-store: make the partition impossible to mount.
-        cut-matrix <0|1 n 0|1|2>: cut a save, or a reset, at each write, at each erase, or at each
-          change of a marker, and check what loads after it.
+        cut-matrix <0|1|2 n 0|1|2>: cut a save, a reset or a restore at each write, at each erase,
+          or at each change of a marker, and check what loads after it.
           With n the sector has at most n bytes left first, so the save starts a garbage collection.
-        fail-matrix <op>: fail each call of an op in a save and check what loads after it.
-        fail-flash-matrix <0|1 n op mode step>: fail calls of the flash driver in a save, or a reset,
-          and check that it reports what loads after it. The ops are 0 read, 1 write and 2 erase. The
-          modes are 0 one failure, 1 one call that is lost without an error, 2 one failure in the
-          middle and 3 every call from then on. It takes the first 16 calls and then every step-th.
+        fail-matrix <op 0|2 count op2 n>: fail each call of an op in a save, or in a restore, and
+          check what loads after it. For a restore, count calls fail in a row, one if it is 0, and a
+          second op can fail from its n-th call on. It checks that the status tells what is live.
+        fail-flash-matrix <0|1|2 n op mode step>: fail calls of the flash driver in a save, a reset
+          or a restore, and check that it reports what loads after it. The ops are 0 read, 1 write
+          and 2 erase. The modes are 0 one failure, 1 one call that is lost without an error, 2 one
+          failure in the middle and 3 every call from then on. It takes the first 16 calls and then
+          every step-th.
         fail-flash <0|1 op n mode>: fail calls of the flash driver after n more of them, for the
           partition or for the stock settings, with the ops and modes of fail-flash-matrix.
         fill-stock <n>: write entries to the stock settings until none fits anymore, then delete n of

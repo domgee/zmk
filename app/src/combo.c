@@ -1075,6 +1075,15 @@ static bool verify_combo(uint16_t slot, const uint8_t *buf, size_t len) {
     return zmk_combo_check(&config) == 0;
 }
 
+static bool combo_record_uses_behavior(uint16_t slot, const uint8_t *buf, size_t len,
+                                       uint16_t behavior_id, uint32_t layers) {
+    struct zmk_combo_config config;
+    decode_combo(buf, len, &config);
+
+    return config.key_count > 0 && config.enabled && (config.layer_mask & layers) != 0 &&
+           sys_get_le16(&buf[STORED_COMBO_BEHAVIOR]) == behavior_id;
+}
+
 static void load_combo(uint16_t slot, const uint8_t *buf, size_t len) {
     ZMK_SETTINGS_ASSERT_KEY_THREAD();
 
@@ -1119,7 +1128,8 @@ ZMK_SETTINGS_FEATURE(combo_feature, ZMK_SETTINGS_FEATURE_COMBOS, STORED_COMBO_VE
                      .slot_in_use = is_combo_stored, .encode = encode_combo, .verify = verify_combo,
                      .load = load_combo, .apply_default = load_default_combo,
                      .mark_clean = mark_combos_clean, .before_apply = zmk_combo_drain_pending,
-                     .after_apply = finish_combos_load);
+                     .after_apply = finish_combos_load,
+                     .uses_behavior = combo_record_uses_behavior);
 
 #endif // IS_ENABLED(CONFIG_ZMK_SETTINGS_STORE)
 

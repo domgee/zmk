@@ -1,0 +1,14 @@
+pressed: usage_page 0x07 keycode 0x04 implicit_mods 0x00 explicit_mods 0x00
+released: usage_page 0x07 keycode 0x04 implicit_mods 0x00 explicit_mods 0x00
+zss: write fails in a restore with room 0: 15 faults, 3 reported as done, 3 new after a restart, 15 done at the next try, 0 failures
+zss: write is lost in a restore with room 0: 15 faults, 3 reported as done, 3 new after a restart, 15 done at the next try, 0 failures
+zss: write fails in its middle in a restore with room 0: 15 faults, 3 reported as done, 3 new after a restart, 15 done at the next try, 0 failures
+zss: write fails for good in a restore with room 0: 15 faults, 3 reported as done, 3 new after a restart, 15 done at the next try, 0 failures
+zss: read fails in a restore with room 0: 70 faults, 1 reported as done, 51 new after a restart, 20 done at the next try, 0 failures
+zss: read fails for good in a restore with room 0: 42 faults, 0 reported as done, 24 new after a restart, 17 done at the next try, 0 failures
+zss: write fails in a restore with room 100: 25 faults, 1 reported as done, 1 new after a restart, 25 done at the next try, 0 failures
+zss: write is lost in a restore with room 100: 21 faults, 0 reported as done, 0 new after a restart, 21 done at the next try, 0 failures
+zss: erase fails in a restore with room 100: 3 faults, 0 reported as done, 0 new after a restart, 3 done at the next try, 0 failures
+zss: erase is lost in a restore with room 100: 3 faults, 0 reported as done, 0 new after a restart, 3 done at the next try, 0 failures
+zss: read fails in a restore with room 100: 281 faults, 0 reported as done, 1 new after a restart, 280 done at the next try, 0 failures
+boot 0 exit

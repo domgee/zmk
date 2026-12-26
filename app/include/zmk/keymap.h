@@ -84,6 +84,12 @@ int zmk_keymap_reset_settings(void);
 bool zmk_keymap_is_stored_order_valid(const uint8_t *order);
 
 /**
+ * @brief Get a mask of the layer ids that a key press can reach with a stored order. A press never
+ *        looks below the default layer.
+ */
+uint32_t zmk_keymap_get_reachable_layers(const uint8_t *order);
+
+/**
  * @brief Replace the layer order with a valid stored one. Call this on the key thread.
  *
  * @param order The stored order, or NULL for the order of the keymap file.

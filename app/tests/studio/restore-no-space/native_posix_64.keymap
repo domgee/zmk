@@ -1,0 +1,112 @@
+#include "../behavior_keymap.dtsi"
+
+/*
+ * The partition has no room for the restored settings. The saved V is in use again, and the unsaved W and
+ * the restored X are gone, also after a restart.
+ */
+
+&kscan {
+    events = <
+        /* 14 ms */ ZMK_MOCK_PRESS(0,0,9)
+        /* 24 ms */ ZMK_MOCK_RELEASE(0,0,175)
+        /* 200 ms */ ZMK_MOCK_PRESS(0,0,9)
+        /* 210 ms */ ZMK_MOCK_RELEASE(0,0,10)
+    >;
+};
+
+&studio_test {
+    /* request_id: 1 keymap { set_layer_binding { layer_id: 0 key_position: 0 binding { behavior_id: 50397 param1: 458777 param2: 0 } } } */
+    request_60_boot_0 {
+        at-ms = <60>;
+        frame = [ab 08 01 2a 0c 12 0a 1a 08 08 ba 93 06 10 99 80 1c ad];
+    };
+
+    /* request_id: 2 keymap { save_changes: true } */
+    request_62_boot_0 {
+        at-ms = <62>;
+        frame = [ab 08 02 2a 02 20 01 ad];
+    };
+
+    fill_store_64_boot_0 {
+        at-ms = <64>;
+        command = "fill-store";
+        args = <4200>;
+    };
+
+    /* request_id: 3 keymap { set_layer_binding { layer_id: 0 key_position: 0 binding { behavior_id: 50397 param1: 458778 param2: 0 } } } */
+    request_66_boot_0 {
+        at-ms = <66>;
+        frame = [ab 08 03 2a 0c 12 0a 1a 08 08 ba 93 06 10 9a 80 1c ad];
+    };
+
+    /* request_id: 4 settings { restore_begin: true } */
+    request_68_boot_0 {
+        at-ms = <68>;
+        frame = [ab 08 04 aa 06 02 40 01 ad];
+    };
+
+    /* request_id: 5 settings { restore_write { feature: FEATURE_KEYMAP data: "\001\000\000\n\004\000\000\000\335\304\033\000\007\000\000\000\000\000\335\304\005\000\007\000\000\000\000\000\'\325\001\000\000\000\000\000\000\000}\017\000\000\000\000\000\000\000\000N(#N" } } */
+    request_70_boot_0 {
+        at-ms = <70>;
+        frame = [ab 08 05 aa 06 3a 4a 38 08 01 22 34 01 00 00 0a 04 00 00 00 dd c4 1b 00 07 00 00 00 00 00 dd c4 05 00 07 00 00 00 00 00 27 d5 01 00 00 00 00 00 00 00 7d 0f 00 00 00 00 00 00 00 00 4e 28 23 4e ad];
+    };
+
+    /* request_id: 6 settings { restore_write { feature: FEATURE_KEYMAP slot: 1 data: "\001\000\000\n\004\000\000\000\335\304\006\000\007\000\000\000\000\000\335\304\007\000\007\000\000\000\000\000\353\335\000\000\000\000\000\000\000\000\353\335\000\000\000\000\000\000\000\000\202<+\004" } } */
+    request_72_boot_0 {
+        at-ms = <72>;
+        frame = [ab 08 06 aa 06 3c 4a 3a 08 01 10 01 22 34 01 00 00 0a 04 00 00 00 dd c4 06 00 07 00 00 00 00 00 dd c4 07 00 07 00 00 00 00 00 eb dd 00 00 00 00 00 00 00 00 eb dd 00 00 00 00 00 00 00 00 82 3c 2b 04 ad];
+    };
+
+    /* request_id: 7 settings { restore_write { feature: FEATURE_KEYMAP slot: 2 data: "\001\000\000\n\004\000\000\000\335\304\010\000\007\000\000\000\000\000\335\304\t\000\007\000\000\000\000\000\300\232\000\000\000\000\000\000\000\000\300\232\000\000\000\000\000\000\000\000\205\032\177\002" } } */
+    request_74_boot_0 {
+        at-ms = <74>;
+        frame = [ab 08 07 aa 06 3c 4a 3a 08 01 10 02 22 34 01 00 00 0a 04 00 00 00 dd c4 08 00 07 00 00 00 00 00 dd c4 09 00 07 00 00 00 00 00 c0 9a 00 00 00 00 00 00 00 00 c0 9a 00 00 00 00 00 00 00 00 85 1a 7f 02 ad];
+    };
+
+    /* request_id: 8 settings { restore_commit { layer_order: "\000\001\002\377\377\377\377\377\377\377\377\377\377\377\377\377\377\377\377\377\377\377\377\377\377\377\377\377\377\377\377\377" } } */
+    request_76_boot_0 {
+        at-ms = <76>;
+        frame = [ab 08 08 aa 06 24 52 22 0a 20 00 01 02 ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ad];
+    };
+
+    /* request_id: 9 keymap { check_unsaved_changes: true } */
+    request_78_boot_0 {
+        at-ms = <78>;
+        frame = [ab 08 09 2a 02 18 01 ad];
+    };
+
+    /* request_id: 10 keymap { get_keymap: true } */
+    request_80_boot_0 {
+        at-ms = <80>;
+        frame = [ab 08 0a 2a 02 08 01 ad];
+    };
+
+    log_store_82_boot_0 {
+        at-ms = <82>;
+        command = "log-store";
+    };
+
+    exit_300_boot_0 {
+        at-ms = <300>;
+        command = "exit";
+    };
+
+    log_store_60_boot_1 {
+        at-ms = <60>;
+        boot = <1>;
+        command = "log-store";
+    };
+
+    /* request_id: 11 keymap { get_keymap: true } */
+    request_62_boot_1 {
+        at-ms = <62>;
+        boot = <1>;
+        frame = [ab 08 0b 2a 02 08 01 ad];
+    };
+
+    exit_300_boot_1 {
+        at-ms = <300>;
+        boot = <1>;
+        command = "exit";
+    };
+};

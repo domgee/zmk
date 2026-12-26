@@ -36,18 +36,22 @@ LOG_MODULE_DECLARE(zmk, CONFIG_ZMK_LOG_LEVEL);
 // Injected errors
 
 static struct {
-    enum store_op op;
     uint32_t calls_before;
     uint32_t count;
-} fault;
-
-static bool fault_reached;
+    bool reached;
+} op_faults[STORE_OP_COUNT];
 
 static void set_fault(enum store_op op, uint32_t call, uint32_t count) {
-    fault.op = op;
-    fault.calls_before = call - 1;
-    fault.count = count;
-    fault_reached = false;
+    CHECK(op < STORE_OP_COUNT && call > 0);
+    op_faults[op].calls_before = call - 1;
+    op_faults[op].count = count;
+    op_faults[op].reached = false;
+}
+
+static void clear_faults(void) {
+    for (int op = 0; op < STORE_OP_COUNT; op++) {
+        op_faults[op].count = 0;
+    }
 }
 
 static void set_boot_fault(void) {
@@ -80,17 +84,17 @@ int zmk_settings_store_test_fault(enum store_op op) {
         return -EIO;
     }
 
-    if (op != fault.op || fault.count == 0) {
+    if (op_faults[op].count == 0) {
         return 0;
     }
 
-    if (fault.calls_before > 0) {
-        fault.calls_before--;
+    if (op_faults[op].calls_before > 0) {
+        op_faults[op].calls_before--;
         return 0;
     }
 
-    fault.count--;
-    fault_reached = true;
+    op_faults[op].count--;
+    op_faults[op].reached = true;
 
     return op == STORE_OP_APPLY ? -EBUSY : -EIO;
 }
@@ -429,11 +433,81 @@ static void reload(void) {
     CHECK(zmk_settings_store_state() != ZMK_SETTINGS_STORE_MARKER_UNREADABLE);
 }
 
+// What a matrix breaks off, numbered as in the arguments of the commands
+enum operation {
+    OPERATION_SAVE,
+    OPERATION_RESET,
+    OPERATION_RESTORE,
+};
+
+static const char *const operation_names[] = {"save", "reset", "restore"};
+
+// The records of state E, one after the other
+static struct {
+    uint8_t records[2048];
+    uint16_t lens[STORE_MAX_SLOTS];
+    uint8_t order[ZMK_KEYMAP_STORED_ORDER_LEN];
+} backup;
+
+static void read_backup(void) {
+    size_t offset = 0;
+    int count = 0;
+
+    STRUCT_SECTION_FOREACH(zmk_settings_feature, feature) {
+        for (int slot = 0; slot < feature->slot_count; slot++) {
+            const uint8_t *data;
+            int len = zmk_settings_store_backup_read(feature->id, slot, &data);
+            CHECK(len >= 0 && offset + len <= sizeof(backup.records) &&
+                  count < ARRAY_SIZE(backup.lens));
+
+            memcpy(&backup.records[offset], data, len);
+            backup.lens[count++] = len;
+            offset += len;
+        }
+    }
+
+    zmk_keymap_get_stored_order(backup.order, NULL);
+}
+
 /**
- * @brief Start from an empty partition with state B saved and state E waiting.
+ * @brief Start a restore and write the backup in parts.
  */
-static void set_up_save(uint32_t room) {
+static bool stage_backup(void) {
+    size_t offset = 0;
+    int count = 0;
+
+    if (zmk_settings_store_restore_begin() != ZMK_SETTINGS_RESTORE_OK) {
+        return false;
+    }
+
+    STRUCT_SECTION_FOREACH(zmk_settings_feature, feature) {
+        for (int slot = 0; slot < feature->slot_count; slot++) {
+            size_t len = backup.lens[count++];
+            for (size_t done = 0; done < len; done += 24) {
+                CHECK(zmk_settings_store_restore_write(
+                          feature->id, slot, done, &backup.records[offset + done],
+                          MIN(len - done, 24)) == ZMK_SETTINGS_RESTORE_OK);
+            }
+
+            offset += len;
+        }
+    }
+
+    return true;
+}
+
+/**
+ * @brief Start from an empty partition with state B saved and state E waiting. For a restore E is
+ *        staged and state C is live.
+ */
+static void set_up(enum operation operation, uint32_t room) {
     CHECK(zmk_settings_store_reset() == 0);
+
+    if (operation == OPERATION_RESTORE) {
+        set_state('E');
+        read_backup();
+    }
+
     set_state('B');
     CHECK(zmk_settings_store_save() == 0);
 
@@ -441,7 +515,68 @@ static void set_up_save(uint32_t room) {
         age_store(room);
     }
 
-    set_state('E');
+    if (operation == OPERATION_RESTORE) {
+        set_state('C');
+        CHECK(stage_backup());
+    } else {
+        set_state('E');
+    }
+}
+
+/**
+ * @retval 0 if it is done.
+ */
+static int run_operation(enum operation operation) {
+    switch (operation) {
+    case OPERATION_SAVE:
+        return zmk_settings_store_save();
+    case OPERATION_RESET:
+        return zmk_settings_store_reset();
+    case OPERATION_RESTORE:
+        return zmk_settings_store_restore_commit(backup.order, sizeof(backup.order), -1).status;
+    }
+
+    return -EINVAL;
+}
+
+/**
+ * @brief Get the state that is live and stored after the operation.
+ */
+static char get_new_state(enum operation operation) {
+    return operation == OPERATION_RESET ? '-' : 'E';
+}
+
+struct restore_outcome {
+    enum zmk_settings_restore_status status;
+    char live;
+    bool unsaved;
+    enum zmk_settings_store_state state;
+    // Live after a restart
+    char loaded;
+};
+
+/**
+ * @brief Whether a restore of E over the saved B and the unsaved C ended as its status says.
+ */
+static bool is_restore_outcome_right(const struct restore_outcome *outcome) {
+    bool is_ready = outcome->state == ZMK_SETTINGS_STORE_READY;
+
+    switch (outcome->status) {
+    case ZMK_SETTINGS_RESTORE_OK:
+        return outcome->live == 'E' && !outcome->unsaved && is_ready && outcome->loaded == 'E';
+    case ZMK_SETTINGS_RESTORE_BUSY:
+        return outcome->live == 'C' && outcome->unsaved && is_ready && outcome->loaded == 'B';
+    case ZMK_SETTINGS_RESTORE_SAVE_FAILED:
+    case ZMK_SETTINGS_RESTORE_NO_SPACE:
+        return outcome->live == 'B' && !outcome->unsaved && is_ready && outcome->loaded == 'B';
+    case ZMK_SETTINGS_RESTORE_NOT_SAVED:
+        return outcome->live == 'E' && outcome->unsaved && is_ready && outcome->loaded == 'B';
+    case ZMK_SETTINGS_RESTORE_SAVE_UNKNOWN:
+        return outcome->live == 'E' && outcome->unsaved && !is_ready &&
+               (outcome->loaded == 'B' || outcome->loaded == 'E');
+    default:
+        return false;
+    }
 }
 
 static bool can_save_again(void) {
@@ -455,21 +590,21 @@ static bool can_save_again(void) {
     return zmk_settings_store_state() == ZMK_SETTINGS_STORE_READY && get_state() == 'G';
 }
 
-static void run_cut_matrix(bool cut_reset, uint32_t room, enum store_cut kind) {
+static void run_cut_matrix(enum operation operation, uint32_t room, enum store_cut kind) {
     int cuts = 0, old_count = 0, new_count = 0, interrupted_count = 0, failures = 0;
     bool was_cut = true;
 
     for (int calls = 0; was_cut; calls++) {
         for (int half = 0; half < 2; half++) {
-            set_up_save(room);
+            set_up(operation, room);
 
             zmk_settings_store_test_cut_flash(kind, calls, half != 0);
-            int result = cut_reset ? zmk_settings_store_reset() : zmk_settings_store_save();
+            int result = run_operation(operation);
             was_cut = zmk_settings_store_test_clear_cut();
             reload();
 
             char state = get_state();
-            char old_state = 'B', new_state = cut_reset ? '-' : 'E';
+            char old_state = 'B', new_state = get_new_state(operation);
             bool is_expected = was_cut ? state == old_state || state == new_state
                                        : result == 0 && state == new_state;
 
@@ -498,17 +633,17 @@ static void run_cut_matrix(bool cut_reset, uint32_t room, enum store_cut kind) {
             kind == STORE_CUT_ERASE    ? "erase"
             : kind == STORE_CUT_MARKER ? "marker change"
                                        : "write",
-            cut_reset ? "reset" : "save", room, cuts, old_count, new_count, interrupted_count,
+            operation_names[operation], room, cuts, old_count, new_count, interrupted_count,
             failures);
 }
 
 static void run_fail_matrix(enum store_op op) {
     for (int call = 1;; call++) {
-        set_up_save(0);
+        set_up(OPERATION_SAVE, 0);
 
         set_fault(op, call, 1);
         int result = zmk_settings_store_save();
-        fault.count = 0;
+        clear_faults();
 
         bool unsaved = zmk_settings_store_unsaved();
         char live = get_state();
@@ -519,10 +654,10 @@ static void run_fail_matrix(enum store_op op) {
         CHECK(can_save_again());
 
         // Once more, with another save before the restart
-        set_up_save(0);
+        set_up(OPERATION_SAVE, 0);
         set_fault(op, call, 1);
         zmk_settings_store_save();
-        fault.count = 0;
+        clear_faults();
         int next_result = zmk_settings_store_save();
         reload();
 
@@ -534,9 +669,73 @@ static void run_fail_matrix(enum store_op op) {
 
         CHECK(can_save_again());
 
-        if (!fault_reached) {
+        if (!op_faults[op].reached) {
             return;
         }
+    }
+}
+
+struct restore_faults {
+    enum store_op op;
+    uint32_t count;
+    // Another op that fails from this call on, or 0
+    enum store_op other_op;
+    uint32_t other_call;
+};
+
+/**
+ * @retval true if a call of the op failed.
+ */
+static bool run_faulty_restore(const struct restore_faults *config, uint32_t call,
+                               struct restore_outcome *outcome) {
+    set_up(OPERATION_RESTORE, 0);
+
+    set_fault(config->op, call, config->count);
+    if (config->other_call > 0) {
+        set_fault(config->other_op, config->other_call, UINT32_MAX);
+    }
+
+    outcome->status = run_operation(OPERATION_RESTORE);
+    clear_faults();
+
+    outcome->live = get_state();
+    outcome->unsaved = zmk_settings_store_unsaved();
+    outcome->state = zmk_settings_store_state();
+
+    return op_faults[config->op].reached;
+}
+
+/**
+ * @brief Fail calls of an op in a restore. The status must tell what is live and what is stored.
+ */
+static void run_restore_fail_matrix(const struct restore_faults *config) {
+    bool reached = true;
+
+    for (int call = 1; reached; call++) {
+        struct restore_outcome outcome;
+        reached = run_faulty_restore(config, call, &outcome);
+        reload();
+        outcome.loaded = get_state();
+        CHECK(can_save_again());
+
+        // Once more, with a save before the restart
+        struct restore_outcome saved;
+        run_faulty_restore(config, call, &saved);
+        bool is_saved = zmk_settings_store_save() == 0;
+        reload();
+        saved.loaded = get_state();
+        CHECK(can_save_again());
+
+        bool is_next_right =
+            saved.status == outcome.status &&
+            (is_saved ? saved.loaded == saved.live
+                      : saved.state != ZMK_SETTINGS_STORE_READY && saved.loaded == outcome.loaded);
+
+        LOG_INF("zss: fail op %d call %d of a restore: status %d, live %c, unsaved %d, state %d, "
+                "after restart %c, or after a save (%d) and restart %c, %s",
+                config->op, call, outcome.status, outcome.live, outcome.unsaved, outcome.state,
+                outcome.loaded, is_saved, saved.loaded,
+                is_restore_outcome_right(&outcome) && is_next_right ? "right" : "WRONG");
     }
 }
 
@@ -547,11 +746,11 @@ static void set_flash_fault(bool stock, enum store_flash_op op, uint32_t skip, u
                                             is_permanent ? STORE_FLASH_FAULT_FAIL : mode);
 }
 
-static int run_faulty(bool reset, uint32_t room, enum store_flash_op op, uint32_t mode,
-                      uint32_t skip, bool *reached) {
-    set_up_save(room);
+static int run_faulty(enum operation operation, uint32_t room, enum store_flash_op op,
+                      uint32_t mode, uint32_t skip, bool *reached) {
+    set_up(operation, room);
     set_flash_fault(false, op, skip, mode);
-    int result = reset ? zmk_settings_store_reset() : zmk_settings_store_save();
+    int result = run_operation(operation);
     *reached = zmk_settings_store_test_clear_flash_fault();
 
     return result;
@@ -565,21 +764,29 @@ static const char *const fault_modes[] = {"fails", "is lost", "fails in its midd
  * @brief Fail single calls of the flash driver. Whatever a save reports must be what a restart
  *        finds, and no fault may leave a mix.
  */
-static void run_flash_matrix(bool reset, uint32_t room, enum store_flash_op op, uint32_t mode,
-                             uint32_t step) {
+static void run_flash_matrix(enum operation operation, uint32_t room, enum store_flash_op op,
+                             uint32_t mode, uint32_t step) {
     int faults = 0, good_count = 0, new_count = 0, next_count = 0, failures = 0;
-    char new_state = reset ? '-' : 'E';
+    char new_state = get_new_state(operation);
     bool reached = true;
 
     // The first calls close a sector when little room is left, so take each of them
     for (uint32_t skip = 0; reached; skip += skip < 16 ? 1 : step) {
-        int result = run_faulty(reset, room, op, mode, skip, &reached);
+        int result = run_faulty(operation, room, op, mode, skip, &reached);
         bool unsaved = zmk_settings_store_unsaved();
+        struct restore_outcome outcome = {
+            .status = result,
+            .live = get_state(),
+            .unsaved = unsaved,
+            .state = zmk_settings_store_state(),
+        };
         reload();
 
         char loaded = get_state();
-        bool is_good =
-            result == 0 ? loaded == new_state && !unsaved : loaded == new_state || loaded == 'B';
+        outcome.loaded = loaded;
+        bool is_good = operation == OPERATION_RESTORE ? is_restore_outcome_right(&outcome)
+                       : result == 0                  ? loaded == new_state && !unsaved
+                                                      : loaded == new_state || loaded == 'B';
         if (!is_good || zmk_settings_store_state() != ZMK_SETTINGS_STORE_READY) {
             LOG_ERR("zss: fault after %d calls: result %d, then %c in state %d", skip, result,
                     loaded, zmk_settings_store_state());
@@ -589,8 +796,13 @@ static void run_flash_matrix(bool reset, uint32_t room, enum store_flash_op op, 
         CHECK(can_save_again());
 
         // Once more, with another try before the restart
-        run_faulty(reset, room, op, mode, skip, &reached);
-        int next_result = reset ? zmk_settings_store_reset() : zmk_settings_store_save();
+        run_faulty(operation, room, op, mode, skip, &reached);
+        if (operation == OPERATION_RESTORE) {
+            // Refused when the storage is not ready, and the commit too then
+            stage_backup();
+        }
+
+        int next_result = run_operation(operation);
         reload();
 
         char next_loaded = get_state();
@@ -611,7 +823,7 @@ static void run_flash_matrix(bool reset, uint32_t room, enum store_flash_op op, 
 
     LOG_INF("zss: %s %s in a %s with room %d: %d faults, %d reported as done, %d new after a "
             "restart, %d done at the next try, %d failures",
-            flash_ops[op], fault_modes[mode], reset ? "reset" : "save", room, faults, good_count,
+            flash_ops[op], fault_modes[mode], operation_names[operation], room, faults, good_count,
             new_count, next_count, failures);
 }
 
@@ -634,7 +846,7 @@ static void run_stock_matrix(uint32_t room, enum store_flash_op op, uint32_t mod
     for (uint32_t skip = 0; reached; skip += skip < 32 ? 1 : step) {
         // Once with a save right after the reset, and once with another reset first
         for (int resets = 1; resets <= 2; resets++) {
-            set_up_save(0);
+            set_up(OPERATION_RESET, 0);
             age_stock(room);
 
             set_flash_fault(true, op, skip, mode);
@@ -754,13 +966,23 @@ static void run_command(enum test_command command, const uint32_t *args) {
         garble_store();
         break;
     case COMMAND_cut_matrix:
-        run_cut_matrix(args[0] != 0, args[1], STORE_CUT_WRITE + args[2]);
+        run_cut_matrix(args[0], args[1], STORE_CUT_WRITE + args[2]);
         break;
     case COMMAND_fail_matrix:
-        run_fail_matrix(args[0]);
+        if (args[1] == OPERATION_RESTORE) {
+            const struct restore_faults config = {
+                .op = args[0],
+                .count = MAX(args[2], 1),
+                .other_op = args[3],
+                .other_call = args[4],
+            };
+            run_restore_fail_matrix(&config);
+        } else {
+            run_fail_matrix(args[0]);
+        }
         break;
     case COMMAND_fail_flash_matrix:
-        run_flash_matrix(args[0] != 0, args[1], args[2], args[3], args[4]);
+        run_flash_matrix(args[0], args[1], args[2], args[3], args[4]);
         break;
     case COMMAND_age_store:
         age_store_exactly(args[0]);

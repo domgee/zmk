@@ -724,6 +724,24 @@ static bool verify_layer(uint16_t layer_id, const uint8_t *buf, size_t len) {
            len >= STORED_LAYER_NAME + name_len + key_count * STORED_BINDING_SIZE;
 }
 
+static bool layer_record_uses_behavior(uint16_t layer_id, const uint8_t *buf, size_t len,
+                                       uint16_t behavior_id, uint32_t layers) {
+    if (!(layers & BIT(layer_id))) {
+        return false;
+    }
+
+    const uint8_t *bindings = &buf[STORED_LAYER_NAME + buf[STORED_LAYER_NAME_LEN]];
+    size_t key_count = MIN(sys_get_le16(&buf[STORED_LAYER_KEY_COUNT]), ZMK_KEYMAP_LEN);
+
+    for (int k = 0; k < key_count; k++) {
+        if (sys_get_le16(&bindings[k * STORED_BINDING_SIZE]) == behavior_id) {
+            return true;
+        }
+    }
+
+    return false;
+}
+
 // Remember the last behaviors, since a keymap uses few of them and each lookup walks the full list
 static const char *find_behavior_name(zmk_behavior_local_id_t id) {
     static struct {
@@ -793,7 +811,8 @@ ZMK_SETTINGS_FEATURE(keymap_feature, ZMK_SETTINGS_FEATURE_KEYMAP, STORED_LAYER_V
                      .slot_in_use = is_layer_in_order, .encode = encode_layer,
                      .verify = verify_layer, .load = load_layer, .apply_default = load_stock_layer,
                      .mark_clean = mark_layers_clean, .before_apply = prepare_layers_load,
-                     .after_apply = finish_layers_load);
+                     .after_apply = finish_layers_load,
+                     .uses_behavior = layer_record_uses_behavior);
 
 bool zmk_keymap_is_stored_order_valid(const uint8_t *order) {
     uint32_t seen = 0;
@@ -814,6 +833,20 @@ bool zmk_keymap_is_stored_order_valid(const uint8_t *order) {
     }
 
     return (seen & BIT(_zmk_keymap_layer_default)) != 0;
+}
+
+uint32_t zmk_keymap_get_reachable_layers(const uint8_t *order) {
+    uint32_t layers = 0;
+    bool is_reachable = false;
+
+    for (int i = 0; i < ZMK_KEYMAP_STORED_ORDER_LEN; i++) {
+        is_reachable = is_reachable || order[i] == _zmk_keymap_layer_default;
+        if (is_reachable && order[i] < ZMK_KEYMAP_LAYERS_LEN) {
+            layers |= BIT(order[i]);
+        }
+    }
+
+    return layers;
 }
 
 void zmk_keymap_load_stored_order(const uint8_t *order) {

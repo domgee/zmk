@@ -79,6 +79,30 @@ BUILD_ASSERT((int)ZMK_SETTINGS_STORE_CORRUPT == (int)zmk_settings_StorageState_S
 BUILD_ASSERT((int)ZMK_SETTINGS_STORE_MARKER_UNREADABLE ==
              (int)zmk_settings_StorageState_STORAGE_MARKER_UNREADABLE);
 
+#define ASSERT_RESTORE_STATUS(store_status, message_status)                                        \
+    BUILD_ASSERT((int)ZMK_SETTINGS_RESTORE_##store_status ==                                       \
+                 (int)zmk_settings_RestoreStatus_RESTORE_##message_status)
+
+ASSERT_RESTORE_STATUS(OK, OK);
+ASSERT_RESTORE_STATUS(NO_SESSION, ERR_NO_SESSION);
+ASSERT_RESTORE_STATUS(STORAGE, ERR_STORAGE);
+ASSERT_RESTORE_STATUS(INVALID_FEATURE, ERR_INVALID_FEATURE);
+ASSERT_RESTORE_STATUS(INVALID_SLOT, ERR_INVALID_SLOT);
+ASSERT_RESTORE_STATUS(INVALID_OFFSET, ERR_INVALID_OFFSET);
+ASSERT_RESTORE_STATUS(INVALID_RECORD, ERR_INVALID_RECORD);
+ASSERT_RESTORE_STATUS(INVALID_ORDER, ERR_INVALID_ORDER);
+ASSERT_RESTORE_STATUS(NO_UNLOCK_KEY, ERR_NO_UNLOCK_KEY);
+ASSERT_RESTORE_STATUS(BUSY, ERR_BUSY);
+ASSERT_RESTORE_STATUS(SAVE_FAILED, ERR_SAVE_FAILED);
+ASSERT_RESTORE_STATUS(NO_SPACE, ERR_NO_SPACE);
+ASSERT_RESTORE_STATUS(NOT_SAVED, ERR_NOT_SAVED);
+ASSERT_RESTORE_STATUS(SAVE_UNKNOWN, ERR_SAVE_UNKNOWN);
+
+#define RECORD_CHUNK_SIZE sizeof(((zmk_settings_RestoreWriteRequest *)0)->data.bytes)
+
+BUILD_ASSERT(sizeof(((zmk_settings_BackupReadResponse *)0)->data.bytes) == RECORD_CHUNK_SIZE,
+             "The app takes one chunk size for a backup and a restore");
+
 static bool encode_features(pb_ostream_t *stream, const pb_field_t *field, void *const *arg) {
     STRUCT_SECTION_FOREACH(zmk_settings_feature, feature) {
         zmk_settings_Feature message = {
@@ -221,6 +245,9 @@ zmk_studio_Response get_info(const zmk_studio_Request *req) {
             {
                 .max_request_bytes = zmk_studio_Request_size,
                 .layer_count = ZMK_KEYMAP_LAYERS_LEN,
+#if IS_ENABLED(CONFIG_ZMK_SETTINGS_STORE)
+                .record_chunk_bytes = RECORD_CHUNK_SIZE,
+#endif // IS_ENABLED(CONFIG_ZMK_SETTINGS_STORE)
 #if IS_ENABLED(CONFIG_ZMK_COMBO_RUNTIME)
                 .combo_max_keys = CONFIG_ZMK_COMBO_RUNTIME_MAX_KEYS,
                 .combo_window_min_ms = ZMK_COMBO_WINDOW_MIN_MS,
@@ -531,3 +558,91 @@ ZMK_RPC_SUBSYSTEM_HANDLER(settings, write_slot, ZMK_STUDIO_RPC_HANDLER_SECURED);
 ZMK_RPC_SUBSYSTEM_HANDLER(settings, clear_slot, ZMK_STUDIO_RPC_HANDLER_SECURED);
 
 #endif // IS_ENABLED(CONFIG_ZMK_SETTINGS_STORE) && IS_ENABLED(CONFIG_ZMK_COMBO_RUNTIME)
+
+#if IS_ENABLED(CONFIG_ZMK_SETTINGS_STORE)
+
+zmk_studio_Response backup_read(const zmk_studio_Request *req) {
+    const zmk_settings_BackupReadRequest *read_req =
+        &req->subsystem.settings.request_type.backup_read;
+
+    zmk_settings_BackupReadResponse resp = zmk_settings_BackupReadResponse_init_zero;
+    const uint8_t *record;
+    int len = zmk_settings_store_backup_read(read_req->feature, read_req->slot, &record);
+
+    if (len < 0) {
+        resp.status = len == -ENOENT ? zmk_settings_BackupReadStatus_BACKUP_READ_ERR_INVALID_FEATURE
+                                     : zmk_settings_BackupReadStatus_BACKUP_READ_ERR_INVALID_SLOT;
+    } else if (read_req->offset > len) {
+        resp.status = zmk_settings_BackupReadStatus_BACKUP_READ_ERR_INVALID_OFFSET;
+    } else {
+        resp.total_size = len;
+        resp.data.size = MIN(len - read_req->offset, sizeof(resp.data.bytes));
+        memcpy(resp.data.bytes, &record[read_req->offset], resp.data.size);
+    }
+
+    return SETTINGS_RESPONSE(backup_read, resp);
+}
+
+zmk_studio_Response backup_read_order(const zmk_studio_Request *req) {
+    zmk_settings_LayerOrder resp = zmk_settings_LayerOrder_init_zero;
+    BUILD_ASSERT(sizeof(resp.layer_order.bytes) == ZMK_KEYMAP_STORED_ORDER_LEN);
+
+    // Leave out the layers that only a larger firmware has
+    zmk_keymap_get_stored_order(resp.layer_order.bytes, NULL);
+    resp.layer_order.size = ZMK_KEYMAP_STORED_ORDER_LEN;
+
+    return SETTINGS_RESPONSE(backup_read_order, resp);
+}
+
+zmk_studio_Response restore_begin(const zmk_studio_Request *req) {
+    return SETTINGS_RESPONSE(restore_begin,
+                             (zmk_settings_RestoreStatus)zmk_settings_store_restore_begin());
+}
+
+zmk_studio_Response restore_write(const zmk_studio_Request *req) {
+    const zmk_settings_RestoreWriteRequest *write_req =
+        &req->subsystem.settings.request_type.restore_write;
+
+    enum zmk_settings_restore_status status =
+        zmk_settings_store_restore_write(write_req->feature, write_req->slot, write_req->offset,
+                                         write_req->data.bytes, write_req->data.size);
+
+    return SETTINGS_RESPONSE(restore_write, (zmk_settings_RestoreStatus)status);
+}
+
+/**
+ * @brief Get the behavior that a restore must leave on a key, or -1. Without it the app could never
+ *        change or restore anything again.
+ */
+static int32_t get_unlock_behavior_id(void) {
+#if IS_ENABLED(CONFIG_ZMK_STUDIO_LOCKING) && DT_HAS_COMPAT_STATUS_OKAY(zmk_behavior_studio_unlock)
+    return zmk_behavior_get_local_id(DEVICE_DT_NAME(DT_INST(0, zmk_behavior_studio_unlock)));
+#else
+    return -1;
+#endif
+}
+
+zmk_studio_Response restore_commit(const zmk_studio_Request *req) {
+    const zmk_settings_RestoreCommitRequest *commit_req =
+        &req->subsystem.settings.request_type.restore_commit;
+
+    struct zmk_settings_restore_result result = zmk_settings_store_restore_commit(
+        commit_req->layer_order.bytes, commit_req->layer_order.size, get_unlock_behavior_id());
+    zmk_settings_store_notify_unsaved();
+
+    zmk_settings_RestoreCommitResponse resp = {
+        .status = (zmk_settings_RestoreStatus)result.status,
+        .feature = result.feature,
+        .slot = result.slot,
+    };
+
+    return SETTINGS_RESPONSE(restore_commit, resp);
+}
+
+ZMK_RPC_SUBSYSTEM_HANDLER(settings, backup_read, ZMK_STUDIO_RPC_HANDLER_SECURED);
+ZMK_RPC_SUBSYSTEM_HANDLER(settings, backup_read_order, ZMK_STUDIO_RPC_HANDLER_SECURED);
+ZMK_RPC_SUBSYSTEM_HANDLER(settings, restore_begin, ZMK_STUDIO_RPC_HANDLER_SECURED);
+ZMK_RPC_SUBSYSTEM_HANDLER(settings, restore_write, ZMK_STUDIO_RPC_HANDLER_SECURED);
+ZMK_RPC_SUBSYSTEM_HANDLER(settings, restore_commit, ZMK_STUDIO_RPC_HANDLER_SECURED);
+
+#endif // IS_ENABLED(CONFIG_ZMK_SETTINGS_STORE)

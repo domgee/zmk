@@ -1,0 +1,6 @@
+s/.*hid_listener_keycode_//p
+s/.*studio_test: //p
+/zss: apply/d
+/zss: boot/d
+/zss: format/d
+s/.*zss: /zss: /p

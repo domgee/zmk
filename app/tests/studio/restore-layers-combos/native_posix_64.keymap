@@ -1,0 +1,176 @@
+#include "../behavior_keymap.dtsi"
+
+/*
+ * The keymap file has two combos. The backup has the first one cleared and no record for the second, which
+ * was changed since, so that one gets its default. Layer 2 is on and not in the new order, so it is turned
+ * off and loses its record.
+ */
+
+/ {
+    combos {
+        compatible = "zmk,combos";
+
+        combo_x {
+            timeout-ms = <30>;
+            key-positions = <0 1>;
+            bindings = <&kp X>;
+        };
+
+        combo_y {
+            timeout-ms = <30>;
+            key-positions = <1 2>;
+            bindings = <&kp Y>;
+        };
+    };
+
+    keymap {
+        default_layer {
+            bindings = <
+                &kp A &kp B
+                &kp G &tog 2
+            >;
+        };
+    };
+};
+
+&kscan {
+    events = <
+        /* 14 ms */ ZMK_MOCK_PRESS(1,1,9)
+        /* 24 ms */ ZMK_MOCK_RELEASE(1,1,75)
+        /* 100 ms */ ZMK_MOCK_PRESS(0,0,4)
+        /* 105 ms */ ZMK_MOCK_PRESS(0,1,14)
+        /* 120 ms */ ZMK_MOCK_RELEASE(0,0,4)
+        /* 125 ms */ ZMK_MOCK_RELEASE(0,1,54)
+        /* 180 ms */ ZMK_MOCK_PRESS(0,1,4)
+        /* 185 ms */ ZMK_MOCK_PRESS(1,0,14)
+        /* 200 ms */ ZMK_MOCK_RELEASE(0,1,4)
+        /* 205 ms */ ZMK_MOCK_RELEASE(1,0,54)
+        /* 260 ms */ ZMK_MOCK_PRESS(0,0,9)
+        /* 270 ms */ ZMK_MOCK_RELEASE(0,0,129)
+        /* 400 ms */ ZMK_MOCK_PRESS(0,0,4)
+        /* 405 ms */ ZMK_MOCK_PRESS(0,1,14)
+        /* 420 ms */ ZMK_MOCK_RELEASE(0,0,4)
+        /* 425 ms */ ZMK_MOCK_RELEASE(0,1,54)
+        /* 480 ms */ ZMK_MOCK_PRESS(0,1,4)
+        /* 485 ms */ ZMK_MOCK_PRESS(1,0,14)
+        /* 500 ms */ ZMK_MOCK_RELEASE(0,1,4)
+        /* 505 ms */ ZMK_MOCK_RELEASE(1,0,54)
+        /* 560 ms */ ZMK_MOCK_PRESS(0,0,9)
+        /* 570 ms */ ZMK_MOCK_RELEASE(0,0,10)
+    >;
+};
+
+&studio_test {
+    /* request_id: 1 keymap { set_layer_binding { layer_id: 2 key_position: 0 binding { behavior_id: 50397 param1: 458778 param2: 0 } } } */
+    request_60_boot_0 {
+        at-ms = <60>;
+        frame = [ab 08 01 2a 0e 12 0c 08 02 1a 08 08 ba 93 06 10 9a 80 1c ad];
+    };
+
+    /* request_id: 2 settings { write_slot { feature: FEATURE_COMBOS slot: 1 combo { key_positions: [1, 2] binding { behavior_id: 50397 param1: 458781 } layer_mask: 7 window_ms: 30 enabled: true } } } */
+    request_62_boot_0 {
+        at-ms = <62>;
+        frame = [ab 08 02 aa 06 1c 1a 1a 08 02 10 01 1a 14 0a 02 01 02 12 08 08 ba 93 06 10 9d 80 1c 18 07 20 1e 38 01 ad];
+    };
+
+    /* request_id: 3 keymap { save_changes: true } */
+    request_64_boot_0 {
+        at-ms = <64>;
+        frame = [ab 08 03 2a 02 20 01 ad];
+    };
+
+    log_store_66_boot_0 {
+        at-ms = <66>;
+        command = "log-store";
+    };
+
+    /* request_id: 4 settings { restore_begin: true } */
+    request_300_boot_0 {
+        at-ms = <300>;
+        frame = [ab 08 04 aa 06 02 40 01 ad];
+    };
+
+    /* request_id: 5 settings { restore_write { feature: FEATURE_KEYMAP data: "\001\000\000\n\004\000\000\000\335\304\004\000\007\000\000\000\000\000\335\304\005\000\007\000\000\000\000\000\335\304\n\000\007\000\000\000\000\000\354|\002\000\000\000\000\000\000\000@Lb\310" } } */
+    request_302_boot_0 {
+        at-ms = <302>;
+        frame = [ab 08 05 aa 06 3a 4a 38 08 01 22 34 01 00 00 0a 04 00 00 00 dd c4 04 00 07 00 00 00 00 00 dd c4 05 00 07 00 00 00 00 00 dd c4 0a 00 07 00 00 00 00 00 ec 7c 02 00 00 00 00 00 00 00 40 4c 62 c8 ad];
+    };
+
+    /* request_id: 6 settings { restore_write { feature: FEATURE_KEYMAP slot: 1 data: "\001\000\000\n\004\000\000\000\335\304\006\000\007\000\000\000\000\000\335\304\007\000\007\000\000\000\000\000\353\335\000\000\000\000\000\000\000\000\353\335\000\000\000\000\000\000\000\000\202<+\004" } } */
+    request_304_boot_0 {
+        at-ms = <304>;
+        frame = [ab 08 06 aa 06 3c 4a 3a 08 01 10 01 22 34 01 00 00 0a 04 00 00 00 dd c4 06 00 07 00 00 00 00 00 dd c4 07 00 07 00 00 00 00 00 eb dd 00 00 00 00 00 00 00 00 eb dd 00 00 00 00 00 00 00 00 82 3c 2b 04 ad];
+    };
+
+    /* request_id: 7 settings { restore_write { feature: FEATURE_COMBOS data: "\001\000\000\000\000\000\000\000\000\000\000\000\000\000\000\000\000\000\000\000\000\000 \325\001\277" } } */
+    request_306_boot_0 {
+        at-ms = <306>;
+        frame = [ab 08 07 aa 06 20 4a 1e 08 02 22 1a 01 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 20 d5 01 bf ad];
+    };
+
+    /* request_id: 8 settings { restore_commit { layer_order: "\000\001\377\377\377\377\377\377\377\377\377\377\377\377\377\377\377\377\377\377\377\377\377\377\377\377\377\377\377\377\377\377" } } */
+    request_308_boot_0 {
+        at-ms = <308>;
+        frame = [ab 08 08 aa 06 24 52 22 0a 20 00 01 ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ad];
+    };
+
+    /* request_id: 9 keymap { check_unsaved_changes: true } */
+    request_310_boot_0 {
+        at-ms = <310>;
+        frame = [ab 08 09 2a 02 18 01 ad];
+    };
+
+    /* request_id: 10 keymap { get_keymap: true } */
+    request_312_boot_0 {
+        at-ms = <312>;
+        frame = [ab 08 0a 2a 02 08 01 ad];
+    };
+
+    /* request_id: 11 settings { read_slots { feature: FEATURE_COMBOS count: 32 } } */
+    request_314_boot_0 {
+        at-ms = <314>;
+        frame = [ab 08 0b aa 06 06 12 04 08 02 18 20 ad];
+    };
+
+    /* request_id: 12 settings { backup_read { feature: FEATURE_COMBOS slot: 0 } } */
+    request_316_boot_0 {
+        at-ms = <316>;
+        frame = [ab 08 0c aa 06 04 32 02 08 02 ad];
+    };
+
+    log_store_318_boot_0 {
+        at-ms = <318>;
+        command = "log-store";
+    };
+
+    exit_700_boot_0 {
+        at-ms = <700>;
+        command = "exit";
+    };
+
+    log_store_60_boot_1 {
+        at-ms = <60>;
+        boot = <1>;
+        command = "log-store";
+    };
+
+    /* request_id: 13 keymap { get_keymap: true } */
+    request_62_boot_1 {
+        at-ms = <62>;
+        boot = <1>;
+        frame = [ab 08 0d 2a 02 08 01 ad];
+    };
+
+    /* request_id: 14 settings { read_slots { feature: FEATURE_COMBOS count: 32 } } */
+    request_64_boot_1 {
+        at-ms = <64>;
+        boot = <1>;
+        frame = [ab 08 0e aa 06 06 12 04 08 02 18 20 ad];
+    };
+
+    exit_700_boot_1 {
+        at-ms = <700>;
+        boot = <1>;
+        command = "exit";
+    };
+};

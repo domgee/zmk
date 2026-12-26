@@ -1,0 +1,445 @@
+#include "../behavior_keymap.dtsi"
+
+/*
+ * A Save, a Discard, a read for a backup, a reset and another start end a restore that is not committed.
+ * An edit does not, and the commit replaces it. The last reset fails before it clears anything.
+ */
+
+&kscan {
+    events = <
+        /* 14 ms */ ZMK_MOCK_PRESS(0,0,9)
+        /* 24 ms */ ZMK_MOCK_RELEASE(0,0,10)
+    >;
+};
+
+&studio_test {
+    /* request_id: 1 keymap { set_layer_binding { layer_id: 0 key_position: 0 binding { behavior_id: 50397 param1: 458772 param2: 0 } } } */
+    request_60 {
+        at-ms = <60>;
+        frame = [ab 08 01 2a 0c 12 0a 1a 08 08 ba 93 06 10 94 80 1c ad];
+    };
+
+    /* request_id: 2 settings { restore_begin: true } */
+    request_62 {
+        at-ms = <62>;
+        frame = [ab 08 02 aa 06 02 40 01 ad];
+    };
+
+    /* request_id: 3 settings { restore_write { feature: FEATURE_KEYMAP data: "\001\000\000\n\004\000\000\000\335\304\031\000\007\000\000\000\000\000\335\304\005\000\007\000\000\000\000\000\'\325\001\000\000\000\000\000\000\000}\017\000\000\000\000\000\000\000\000\313\325C\216" } } */
+    request_64 {
+        at-ms = <64>;
+        frame = [ab 08 03 aa 06 3a 4a 38 08 01 22 34 01 00 00 0a 04 00 00 00 dd c4 19 00 07 00 00 00 00 00 dd c4 05 00 07 00 00 00 00 00 27 d5 01 00 00 00 00 00 00 00 7d 0f 00 00 00 00 00 00 00 00 cb d5 43 8e ad];
+    };
+
+    /* request_id: 4 settings { restore_write { feature: FEATURE_KEYMAP slot: 1 data: "\001\000\000\n\004\000\000\000\335\304\006\000\007\000\000\000\000\000\335\304\007\000\007\000\000\000\000\000\353\335\000\000\000\000\000\000\000\000\353\335\000\000\000\000\000\000\000\000\202<+\004" } } */
+    request_66 {
+        at-ms = <66>;
+        frame = [ab 08 04 aa 06 3c 4a 3a 08 01 10 01 22 34 01 00 00 0a 04 00 00 00 dd c4 06 00 07 00 00 00 00 00 dd c4 07 00 07 00 00 00 00 00 eb dd 00 00 00 00 00 00 00 00 eb dd 00 00 00 00 00 00 00 00 82 3c 2b 04 ad];
+    };
+
+    /* request_id: 5 settings { restore_write { feature: FEATURE_KEYMAP slot: 2 data: "\001\000\000\n\004\000\000\000\335\304\010\000\007\000\000\000\000\000\335\304\t\000\007\000\000\000\000\000\300\232\000\000\000\000\000\000\000\000\300\232\000\000\000\000\000\000\000\000\205\032\177\002" } } */
+    request_68 {
+        at-ms = <68>;
+        frame = [ab 08 05 aa 06 3c 4a 3a 08 01 10 02 22 34 01 00 00 0a 04 00 00 00 dd c4 08 00 07 00 00 00 00 00 dd c4 09 00 07 00 00 00 00 00 c0 9a 00 00 00 00 00 00 00 00 c0 9a 00 00 00 00 00 00 00 00 85 1a 7f 02 ad];
+    };
+
+    /* request_id: 6 keymap { save_changes: true } */
+    request_70 {
+        at-ms = <70>;
+        frame = [ab 08 06 2a 02 20 01 ad];
+    };
+
+    /* request_id: 7 settings { restore_commit { layer_order: "\000\001\002\377\377\377\377\377\377\377\377\377\377\377\377\377\377\377\377\377\377\377\377\377\377\377\377\377\377\377\377\377" } } */
+    request_72 {
+        at-ms = <72>;
+        frame = [ab 08 07 aa 06 24 52 22 0a 20 00 01 02 ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ad];
+    };
+
+    /* request_id: 8 settings { backup_read { feature: FEATURE_KEYMAP slot: 0 } } */
+    request_74 {
+        at-ms = <74>;
+        frame = [ab 08 08 aa 06 04 32 02 08 01 ad];
+    };
+
+    /* request_id: 9 keymap { check_unsaved_changes: true } */
+    request_76 {
+        at-ms = <76>;
+        frame = [ab 08 09 2a 02 18 01 ad];
+    };
+
+    /* request_id: 10 settings { restore_begin: true } */
+    request_78 {
+        at-ms = <78>;
+        frame = [ab 08 0a aa 06 02 40 01 ad];
+    };
+
+    /* request_id: 11 settings { restore_write { feature: FEATURE_KEYMAP data: "\001\000\000\n\004\000\000\000\335\304\031\000\007\000\000\000\000\000\335\304\005\000\007\000\000\000\000\000\'\325\001\000\000\000\000\000\000\000}\017\000\000\000\000\000\000\000\000\313\325C\216" } } */
+    request_80 {
+        at-ms = <80>;
+        frame = [ab 08 0b aa 06 3a 4a 38 08 01 22 34 01 00 00 0a 04 00 00 00 dd c4 19 00 07 00 00 00 00 00 dd c4 05 00 07 00 00 00 00 00 27 d5 01 00 00 00 00 00 00 00 7d 0f 00 00 00 00 00 00 00 00 cb d5 43 8e ad];
+    };
+
+    /* request_id: 12 settings { restore_write { feature: FEATURE_KEYMAP slot: 1 data: "\001\000\000\n\004\000\000\000\335\304\006\000\007\000\000\000\000\000\335\304\007\000\007\000\000\000\000\000\353\335\000\000\000\000\000\000\000\000\353\335\000\000\000\000\000\000\000\000\202<+\004" } } */
+    request_82 {
+        at-ms = <82>;
+        frame = [ab 08 0c aa 06 3c 4a 3a 08 01 10 01 22 34 01 00 00 0a 04 00 00 00 dd c4 06 00 07 00 00 00 00 00 dd c4 07 00 07 00 00 00 00 00 eb dd 00 00 00 00 00 00 00 00 eb dd 00 00 00 00 00 00 00 00 82 3c 2b 04 ad];
+    };
+
+    /* request_id: 13 settings { restore_write { feature: FEATURE_KEYMAP slot: 2 data: "\001\000\000\n\004\000\000\000\335\304\010\000\007\000\000\000\000\000\335\304\t\000\007\000\000\000\000\000\300\232\000\000\000\000\000\000\000\000\300\232\000\000\000\000\000\000\000\000\205\032\177\002" } } */
+    request_84 {
+        at-ms = <84>;
+        frame = [ab 08 0d aa 06 3c 4a 3a 08 01 10 02 22 34 01 00 00 0a 04 00 00 00 dd c4 08 00 07 00 00 00 00 00 dd c4 09 00 07 00 00 00 00 00 c0 9a 00 00 00 00 00 00 00 00 c0 9a 00 00 00 00 00 00 00 00 85 1a 7f 02 ad];
+    };
+
+    /* request_id: 14 keymap { save_changes: true } */
+    request_86 {
+        at-ms = <86>;
+        frame = [ab 08 0e 2a 02 20 01 ad];
+    };
+
+    /* request_id: 15 settings { restore_commit { layer_order: "\000\001\002\377\377\377\377\377\377\377\377\377\377\377\377\377\377\377\377\377\377\377\377\377\377\377\377\377\377\377\377\377" } } */
+    request_88 {
+        at-ms = <88>;
+        frame = [ab 08 0f aa 06 24 52 22 0a 20 00 01 02 ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ad];
+    };
+
+    /* request_id: 16 settings { backup_read { feature: FEATURE_KEYMAP slot: 0 } } */
+    request_90 {
+        at-ms = <90>;
+        frame = [ab 08 10 aa 06 04 32 02 08 01 ad];
+    };
+
+    /* request_id: 17 keymap { check_unsaved_changes: true } */
+    request_92 {
+        at-ms = <92>;
+        frame = [ab 08 11 2a 02 18 01 ad];
+    };
+
+    /* request_id: 18 keymap { set_layer_binding { layer_id: 0 key_position: 0 binding { behavior_id: 50397 param1: 458773 param2: 0 } } } */
+    request_94 {
+        at-ms = <94>;
+        frame = [ab 08 12 2a 0c 12 0a 1a 08 08 ba 93 06 10 95 80 1c ad];
+    };
+
+    /* request_id: 19 settings { restore_begin: true } */
+    request_96 {
+        at-ms = <96>;
+        frame = [ab 08 13 aa 06 02 40 01 ad];
+    };
+
+    /* request_id: 20 settings { restore_write { feature: FEATURE_KEYMAP data: "\001\000\000\n\004\000\000\000\335\304\031\000\007\000\000\000\000\000\335\304\005\000\007\000\000\000\000\000\'\325\001\000\000\000\000\000\000\000}\017\000\000\000\000\000\000\000\000\313\325C\216" } } */
+    request_98 {
+        at-ms = <98>;
+        frame = [ab 08 14 aa 06 3a 4a 38 08 01 22 34 01 00 00 0a 04 00 00 00 dd c4 19 00 07 00 00 00 00 00 dd c4 05 00 07 00 00 00 00 00 27 d5 01 00 00 00 00 00 00 00 7d 0f 00 00 00 00 00 00 00 00 cb d5 43 8e ad];
+    };
+
+    /* request_id: 21 settings { restore_write { feature: FEATURE_KEYMAP slot: 1 data: "\001\000\000\n\004\000\000\000\335\304\006\000\007\000\000\000\000\000\335\304\007\000\007\000\000\000\000\000\353\335\000\000\000\000\000\000\000\000\353\335\000\000\000\000\000\000\000\000\202<+\004" } } */
+    request_100 {
+        at-ms = <100>;
+        frame = [ab 08 15 aa 06 3c 4a 3a 08 01 10 01 22 34 01 00 00 0a 04 00 00 00 dd c4 06 00 07 00 00 00 00 00 dd c4 07 00 07 00 00 00 00 00 eb dd 00 00 00 00 00 00 00 00 eb dd 00 00 00 00 00 00 00 00 82 3c 2b 04 ad];
+    };
+
+    /* request_id: 22 settings { restore_write { feature: FEATURE_KEYMAP slot: 2 data: "\001\000\000\n\004\000\000\000\335\304\010\000\007\000\000\000\000\000\335\304\t\000\007\000\000\000\000\000\300\232\000\000\000\000\000\000\000\000\300\232\000\000\000\000\000\000\000\000\205\032\177\002" } } */
+    request_102 {
+        at-ms = <102>;
+        frame = [ab 08 16 aa 06 3c 4a 3a 08 01 10 02 22 34 01 00 00 0a 04 00 00 00 dd c4 08 00 07 00 00 00 00 00 dd c4 09 00 07 00 00 00 00 00 c0 9a 00 00 00 00 00 00 00 00 c0 9a 00 00 00 00 00 00 00 00 85 1a 7f 02 ad];
+    };
+
+    /* request_id: 23 keymap { discard_changes: true } */
+    request_104 {
+        at-ms = <104>;
+        frame = [ab 08 17 2a 02 28 01 ad];
+    };
+
+    /* request_id: 24 settings { restore_commit { layer_order: "\000\001\002\377\377\377\377\377\377\377\377\377\377\377\377\377\377\377\377\377\377\377\377\377\377\377\377\377\377\377\377\377" } } */
+    request_106 {
+        at-ms = <106>;
+        frame = [ab 08 18 aa 06 24 52 22 0a 20 00 01 02 ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ad];
+    };
+
+    /* request_id: 25 settings { backup_read { feature: FEATURE_KEYMAP slot: 0 } } */
+    request_108 {
+        at-ms = <108>;
+        frame = [ab 08 19 aa 06 04 32 02 08 01 ad];
+    };
+
+    /* request_id: 26 keymap { check_unsaved_changes: true } */
+    request_110 {
+        at-ms = <110>;
+        frame = [ab 08 1a 2a 02 18 01 ad];
+    };
+
+    /* request_id: 27 keymap { set_layer_binding { layer_id: 0 key_position: 0 binding { behavior_id: 50397 param1: 458773 param2: 0 } } } */
+    request_112 {
+        at-ms = <112>;
+        frame = [ab 08 1b 2a 0c 12 0a 1a 08 08 ba 93 06 10 95 80 1c ad];
+    };
+
+    /* request_id: 28 settings { restore_begin: true } */
+    request_114 {
+        at-ms = <114>;
+        frame = [ab 08 1c aa 06 02 40 01 ad];
+    };
+
+    /* request_id: 29 settings { restore_write { feature: FEATURE_KEYMAP data: "\001\000\000\n\004\000\000\000\335\304\031\000\007\000\000\000\000\000\335\304\005\000\007\000\000\000\000\000\'\325\001\000\000\000\000\000\000\000}\017\000\000\000\000\000\000\000\000\313\325C\216" } } */
+    request_116 {
+        at-ms = <116>;
+        frame = [ab 08 1d aa 06 3a 4a 38 08 01 22 34 01 00 00 0a 04 00 00 00 dd c4 19 00 07 00 00 00 00 00 dd c4 05 00 07 00 00 00 00 00 27 d5 01 00 00 00 00 00 00 00 7d 0f 00 00 00 00 00 00 00 00 cb d5 43 8e ad];
+    };
+
+    /* request_id: 30 settings { restore_write { feature: FEATURE_KEYMAP slot: 1 data: "\001\000\000\n\004\000\000\000\335\304\006\000\007\000\000\000\000\000\335\304\007\000\007\000\000\000\000\000\353\335\000\000\000\000\000\000\000\000\353\335\000\000\000\000\000\000\000\000\202<+\004" } } */
+    request_118 {
+        at-ms = <118>;
+        frame = [ab 08 1e aa 06 3c 4a 3a 08 01 10 01 22 34 01 00 00 0a 04 00 00 00 dd c4 06 00 07 00 00 00 00 00 dd c4 07 00 07 00 00 00 00 00 eb dd 00 00 00 00 00 00 00 00 eb dd 00 00 00 00 00 00 00 00 82 3c 2b 04 ad];
+    };
+
+    /* request_id: 31 settings { restore_write { feature: FEATURE_KEYMAP slot: 2 data: "\001\000\000\n\004\000\000\000\335\304\010\000\007\000\000\000\000\000\335\304\t\000\007\000\000\000\000\000\300\232\000\000\000\000\000\000\000\000\300\232\000\000\000\000\000\000\000\000\205\032\177\002" } } */
+    request_120 {
+        at-ms = <120>;
+        frame = [ab 08 1f aa 06 3c 4a 3a 08 01 10 02 22 34 01 00 00 0a 04 00 00 00 dd c4 08 00 07 00 00 00 00 00 dd c4 09 00 07 00 00 00 00 00 c0 9a 00 00 00 00 00 00 00 00 c0 9a 00 00 00 00 00 00 00 00 85 1a 7f 02 ad];
+    };
+
+    /* request_id: 32 settings { backup_read { feature: FEATURE_KEYMAP slot: 1 } } */
+    request_122 {
+        at-ms = <122>;
+        frame = [ab 08 20 aa 06 06 32 04 08 01 10 01 ad];
+    };
+
+    /* request_id: 33 settings { restore_write { feature: FEATURE_KEYMAP slot: 3 data: "\001" } } */
+    request_124 {
+        at-ms = <124>;
+        frame = [ab 08 21 aa 06 09 4a 07 08 01 10 03 22 01 01 ad];
+    };
+
+    /* request_id: 34 settings { restore_commit { layer_order: "\000\001\002\377\377\377\377\377\377\377\377\377\377\377\377\377\377\377\377\377\377\377\377\377\377\377\377\377\377\377\377\377" } } */
+    request_126 {
+        at-ms = <126>;
+        frame = [ab 08 22 aa 06 24 52 22 0a 20 00 01 02 ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ad];
+    };
+
+    /* request_id: 35 settings { backup_read { feature: FEATURE_KEYMAP slot: 0 } } */
+    request_128 {
+        at-ms = <128>;
+        frame = [ab 08 23 aa 06 04 32 02 08 01 ad];
+    };
+
+    /* request_id: 36 keymap { check_unsaved_changes: true } */
+    request_130 {
+        at-ms = <130>;
+        frame = [ab 08 24 2a 02 18 01 ad];
+    };
+
+    /* request_id: 37 settings { restore_begin: true } */
+    request_132 {
+        at-ms = <132>;
+        frame = [ab 08 25 aa 06 02 40 01 ad];
+    };
+
+    /* request_id: 38 settings { restore_write { feature: FEATURE_KEYMAP data: "\001\000\000\n\004\000\000\000\335\304\031\000\007\000\000\000\000\000\335\304\005\000\007\000\000\000\000\000\'\325\001\000\000\000\000\000\000\000}\017\000\000\000\000\000\000\000\000\313\325C\216" } } */
+    request_134 {
+        at-ms = <134>;
+        frame = [ab 08 26 aa 06 3a 4a 38 08 01 22 34 01 00 00 0a 04 00 00 00 dd c4 19 00 07 00 00 00 00 00 dd c4 05 00 07 00 00 00 00 00 27 d5 01 00 00 00 00 00 00 00 7d 0f 00 00 00 00 00 00 00 00 cb d5 43 8e ad];
+    };
+
+    /* request_id: 39 settings { restore_write { feature: FEATURE_KEYMAP slot: 1 data: "\001\000\000\n\004\000\000\000\335\304\006\000\007\000\000\000\000\000\335\304\007\000\007\000\000\000\000\000\353\335\000\000\000\000\000\000\000\000\353\335\000\000\000\000\000\000\000\000\202<+\004" } } */
+    request_136 {
+        at-ms = <136>;
+        frame = [ab 08 27 aa 06 3c 4a 3a 08 01 10 01 22 34 01 00 00 0a 04 00 00 00 dd c4 06 00 07 00 00 00 00 00 dd c4 07 00 07 00 00 00 00 00 eb dd 00 00 00 00 00 00 00 00 eb dd 00 00 00 00 00 00 00 00 82 3c 2b 04 ad];
+    };
+
+    /* request_id: 40 settings { restore_write { feature: FEATURE_KEYMAP slot: 2 data: "\001\000\000\n\004\000\000\000\335\304\010\000\007\000\000\000\000\000\335\304\t\000\007\000\000\000\000\000\300\232\000\000\000\000\000\000\000\000\300\232\000\000\000\000\000\000\000\000\205\032\177\002" } } */
+    request_138 {
+        at-ms = <138>;
+        frame = [ab 08 28 aa 06 3c 4a 3a 08 01 10 02 22 34 01 00 00 0a 04 00 00 00 dd c4 08 00 07 00 00 00 00 00 dd c4 09 00 07 00 00 00 00 00 c0 9a 00 00 00 00 00 00 00 00 c0 9a 00 00 00 00 00 00 00 00 85 1a 7f 02 ad];
+    };
+
+    /* request_id: 41 core { reset_settings: true } */
+    request_140 {
+        at-ms = <140>;
+        frame = [ab 08 29 1a 02 20 01 ad];
+    };
+
+    /* request_id: 42 settings { restore_commit { layer_order: "\000\001\002\377\377\377\377\377\377\377\377\377\377\377\377\377\377\377\377\377\377\377\377\377\377\377\377\377\377\377\377\377" } } */
+    request_142 {
+        at-ms = <142>;
+        frame = [ab 08 2a aa 06 24 52 22 0a 20 00 01 02 ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ad];
+    };
+
+    /* request_id: 43 settings { backup_read { feature: FEATURE_KEYMAP slot: 0 } } */
+    request_144 {
+        at-ms = <144>;
+        frame = [ab 08 2b aa 06 04 32 02 08 01 ad];
+    };
+
+    /* request_id: 44 keymap { check_unsaved_changes: true } */
+    request_146 {
+        at-ms = <146>;
+        frame = [ab 08 2c 2a 02 18 01 ad];
+    };
+
+    /* request_id: 45 settings { restore_begin: true } */
+    request_148 {
+        at-ms = <148>;
+        frame = [ab 08 2d aa 06 02 40 01 ad];
+    };
+
+    /* request_id: 46 settings { restore_write { feature: FEATURE_KEYMAP data: "\001\000\000\n\004\000\000\000\335\304\033\000\007\000\000\000\000\000\335\304\005\000\007\000\000\000\000\000\'\325\001\000\000\000\000\000\000\000}\017\000\000\000\000\000\000\000\000N(#N" } } */
+    request_150 {
+        at-ms = <150>;
+        frame = [ab 08 2e aa 06 3a 4a 38 08 01 22 34 01 00 00 0a 04 00 00 00 dd c4 1b 00 07 00 00 00 00 00 dd c4 05 00 07 00 00 00 00 00 27 d5 01 00 00 00 00 00 00 00 7d 0f 00 00 00 00 00 00 00 00 4e 28 23 4e ad];
+    };
+
+    /* request_id: 47 settings { restore_write { feature: FEATURE_COMBOS data: "\001\001\002\000\036\000\000\000\001\000\000\000\335\304\035\000\007\000\000\000\000\000\000\000\001\000\240\210\372\036" } } */
+    request_152 {
+        at-ms = <152>;
+        frame = [ab 08 2f aa 06 24 4a 22 08 02 22 1e 01 01 02 00 1e 00 00 00 01 00 00 00 dd c4 1d 00 07 00 00 00 00 00 00 00 01 00 a0 88 fa 1e ad];
+    };
+
+    /* request_id: 48 settings { restore_begin: true } */
+    request_154 {
+        at-ms = <154>;
+        frame = [ab 08 30 aa 06 02 40 01 ad];
+    };
+
+    /* request_id: 49 settings { restore_write { feature: FEATURE_KEYMAP data: "\001\000\000\n\004\000\000\000\335\304\031\000\007\000\000\000\000\000\335\304\005\000\007\000\000\000\000\000\'\325\001\000\000\000\000\000\000\000}\017\000\000\000\000\000\000\000\000\313\325C\216" } } */
+    request_156 {
+        at-ms = <156>;
+        frame = [ab 08 31 aa 06 3a 4a 38 08 01 22 34 01 00 00 0a 04 00 00 00 dd c4 19 00 07 00 00 00 00 00 dd c4 05 00 07 00 00 00 00 00 27 d5 01 00 00 00 00 00 00 00 7d 0f 00 00 00 00 00 00 00 00 cb d5 43 8e ad];
+    };
+
+    /* request_id: 50 settings { restore_write { feature: FEATURE_KEYMAP slot: 1 data: "\001\000\000\n\004\000\000\000\335\304\006\000\007\000\000\000\000\000\335\304\007\000\007\000\000\000\000\000\353\335\000\000\000\000\000\000\000\000\353\335\000\000\000\000\000\000\000\000\202<+\004" } } */
+    request_158 {
+        at-ms = <158>;
+        frame = [ab 08 32 aa 06 3c 4a 3a 08 01 10 01 22 34 01 00 00 0a 04 00 00 00 dd c4 06 00 07 00 00 00 00 00 dd c4 07 00 07 00 00 00 00 00 eb dd 00 00 00 00 00 00 00 00 eb dd 00 00 00 00 00 00 00 00 82 3c 2b 04 ad];
+    };
+
+    /* request_id: 51 settings { restore_write { feature: FEATURE_KEYMAP slot: 2 data: "\001\000\000\n\004\000\000\000\335\304\010\000\007\000\000\000\000\000\335\304\t\000\007\000\000\000\000\000\300\232\000\000\000\000\000\000\000\000\300\232\000\000\000\000\000\000\000\000\205\032\177\002" } } */
+    request_160 {
+        at-ms = <160>;
+        frame = [ab 08 33 aa 06 3c 4a 3a 08 01 10 02 22 34 01 00 00 0a 04 00 00 00 dd c4 08 00 07 00 00 00 00 00 dd c4 09 00 07 00 00 00 00 00 c0 9a 00 00 00 00 00 00 00 00 c0 9a 00 00 00 00 00 00 00 00 85 1a 7f 02 ad];
+    };
+
+    /* request_id: 52 keymap { set_layer_binding { layer_id: 0 key_position: 0 binding { behavior_id: 50397 param1: 458774 param2: 0 } } } */
+    request_162 {
+        at-ms = <162>;
+        frame = [ab 08 34 2a 0c 12 0a 1a 08 08 ba 93 06 10 96 80 1c ad];
+    };
+
+    /* request_id: 53 keymap { set_layer_binding { layer_id: 0 key_position: 1 binding { behavior_id: 50397 param1: 458774 param2: 0 } } } */
+    request_164 {
+        at-ms = <164>;
+        frame = [ab 08 35 2a 0e 12 0c 10 01 1a 08 08 ba 93 06 10 96 80 1c ad];
+    };
+
+    /* request_id: 54 settings { restore_commit { layer_order: "\000\001\002\377\377\377\377\377\377\377\377\377\377\377\377\377\377\377\377\377\377\377\377\377\377\377\377\377\377\377\377\377" } } */
+    request_166 {
+        at-ms = <166>;
+        frame = [ab 08 36 aa 06 24 52 22 0a 20 00 01 02 ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ad];
+    };
+
+    /* request_id: 55 settings { backup_read { feature: FEATURE_KEYMAP slot: 0 } } */
+    request_168 {
+        at-ms = <168>;
+        frame = [ab 08 37 aa 06 04 32 02 08 01 ad];
+    };
+
+    /* request_id: 56 keymap { check_unsaved_changes: true } */
+    request_170 {
+        at-ms = <170>;
+        frame = [ab 08 38 2a 02 18 01 ad];
+    };
+
+    /* request_id: 57 settings { read_slots { feature: FEATURE_COMBOS count: 32 } } */
+    request_172 {
+        at-ms = <172>;
+        frame = [ab 08 39 aa 06 06 12 04 08 02 18 20 ad];
+    };
+
+    /* request_id: 58 settings { restore_begin: true } */
+    request_174 {
+        at-ms = <174>;
+        frame = [ab 08 3a aa 06 02 40 01 ad];
+    };
+
+    /* request_id: 59 settings { restore_write { feature: FEATURE_KEYMAP data: "\001\000\000\n\004\000\000\000\335\304\004\000\007\000\000\000\000\000\335\304\005\000\007\000\000\000\000\000\'\325\001\000\000\000\000\000\000\000}\017\000\000\000\000\000\000\000\000\231\334\250Z" } } */
+    request_176 {
+        at-ms = <176>;
+        frame = [ab 08 3b aa 06 3a 4a 38 08 01 22 34 01 00 00 0a 04 00 00 00 dd c4 04 00 07 00 00 00 00 00 dd c4 05 00 07 00 00 00 00 00 27 d5 01 00 00 00 00 00 00 00 7d 0f 00 00 00 00 00 00 00 00 99 dc a8 5a ad];
+    };
+
+    /* request_id: 60 settings { restore_write { feature: FEATURE_KEYMAP slot: 1 data: "\001\000\000\n\004\000\000\000\335\304\006\000\007\000\000\000\000\000\335\304\007\000\007\000\000\000\000\000\353\335\000\000\000\000\000\000\000\000\353\335\000\000\000\000\000\000\000\000\202<+\004" } } */
+    request_178 {
+        at-ms = <178>;
+        frame = [ab 08 3c aa 06 3c 4a 3a 08 01 10 01 22 34 01 00 00 0a 04 00 00 00 dd c4 06 00 07 00 00 00 00 00 dd c4 07 00 07 00 00 00 00 00 eb dd 00 00 00 00 00 00 00 00 eb dd 00 00 00 00 00 00 00 00 82 3c 2b 04 ad];
+    };
+
+    /* request_id: 61 settings { restore_write { feature: FEATURE_KEYMAP slot: 2 data: "\001\000\000\n\004\000\000\000\335\304\010\000\007\000\000\000\000\000\335\304\t\000\007\000\000\000\000\000\300\232\000\000\000\000\000\000\000\000\300\232\000\000\000\000\000\000\000\000\205\032\177\002" } } */
+    request_180 {
+        at-ms = <180>;
+        frame = [ab 08 3d aa 06 3c 4a 3a 08 01 10 02 22 34 01 00 00 0a 04 00 00 00 dd c4 08 00 07 00 00 00 00 00 dd c4 09 00 07 00 00 00 00 00 c0 9a 00 00 00 00 00 00 00 00 c0 9a 00 00 00 00 00 00 00 00 85 1a 7f 02 ad];
+    };
+
+    fail_store_op_182 {
+        at-ms = <182>;
+        command = "fail-store-op";
+        args = <5 1 1>;
+    };
+
+    /* request_id: 62 core { reset_settings: true } */
+    request_184 {
+        at-ms = <184>;
+        frame = [ab 08 3e 1a 02 20 01 ad];
+    };
+
+    /* request_id: 63 settings { restore_commit { layer_order: "\000\001\002\377\377\377\377\377\377\377\377\377\377\377\377\377\377\377\377\377\377\377\377\377\377\377\377\377\377\377\377\377" } } */
+    request_186 {
+        at-ms = <186>;
+        frame = [ab 08 3f aa 06 24 52 22 0a 20 00 01 02 ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ad];
+    };
+
+    /* request_id: 64 settings { backup_read { feature: FEATURE_KEYMAP slot: 0 } } */
+    request_188 {
+        at-ms = <188>;
+        frame = [ab 08 40 aa 06 04 32 02 08 01 ad];
+    };
+
+    /* request_id: 65 keymap { check_unsaved_changes: true } */
+    request_190 {
+        at-ms = <190>;
+        frame = [ab 08 41 2a 02 18 01 ad];
+    };
+
+    /* request_id: 66 settings { restore_begin: true } */
+    request_192 {
+        at-ms = <192>;
+        frame = [ab 08 42 aa 06 02 40 01 ad];
+    };
+
+    /* request_id: 67 settings { restore_commit { layer_order: "\000\001\002\377\377\377\377\377\377\377\377\377\377\377\377\377\377\377\377\377\377\377\377\377\377\377\377\377\377\377\377\377" } } */
+    request_194 {
+        at-ms = <194>;
+        frame = [ab 08 43 aa 06 24 52 22 0a 20 00 01 02 ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ad];
+    };
+
+    /* request_id: 68 settings { backup_read { feature: FEATURE_KEYMAP slot: 0 } } */
+    request_196 {
+        at-ms = <196>;
+        frame = [ab 08 44 aa 06 04 32 02 08 01 ad];
+    };
+
+    /* request_id: 69 keymap { check_unsaved_changes: true } */
+    request_198 {
+        at-ms = <198>;
+        frame = [ab 08 45 2a 02 18 01 ad];
+    };
+
+    log_store_200 {
+        at-ms = <200>;
+        command = "log-store";
+    };
+
+    exit_222 {
+        at-ms = <222>;
+        command = "exit";
+    };
+};

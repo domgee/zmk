@@ -1,0 +1,38 @@
+#include "../behavior_keymap.dtsi"
+
+/*
+ * A power cut at each write and erase of a commit leaves the saved state or the restored one as a whole.
+ * The later runs start near the end of a sector, so the save collects garbage in its middle.
+ */
+
+&kscan {
+    events = <
+        /* 14 ms */ ZMK_MOCK_PRESS(0,0,9)
+        /* 24 ms */ ZMK_MOCK_RELEASE(0,0,10)
+    >;
+};
+
+&studio_test {
+    cut_matrix_200 {
+        at-ms = <200>;
+        command = "cut-matrix";
+        args = <2 0>;
+    };
+
+    cut_matrix_300 {
+        at-ms = <300>;
+        command = "cut-matrix";
+        args = <2 100>;
+    };
+
+    cut_matrix_400 {
+        at-ms = <400>;
+        command = "cut-matrix";
+        args = <2 100 1>;
+    };
+
+    exit_300500 {
+        at-ms = <300500>;
+        command = "exit";
+    };
+};

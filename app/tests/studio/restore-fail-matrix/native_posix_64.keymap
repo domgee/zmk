@@ -1,0 +1,69 @@
+#include "../behavior_keymap.dtsi"
+
+/*
+ * Each read, write, delete and change of the live settings of a commit fails once, then several in a row.
+ * B is saved, C is live and not saved, and E is restored. The last two also fail the way back to B, first
+ * at the change of the live settings and then at a read.
+ */
+
+&kscan {
+    events = <
+        /* 14 ms */ ZMK_MOCK_PRESS(0,0,9)
+        /* 24 ms */ ZMK_MOCK_RELEASE(0,0,10)
+    >;
+};
+
+&studio_test {
+    fail_matrix_200 {
+        at-ms = <200>;
+        command = "fail-matrix";
+        args = <0 2>;
+    };
+
+    fail_matrix_300 {
+        at-ms = <300>;
+        command = "fail-matrix";
+        args = <1 2>;
+    };
+
+    fail_matrix_400 {
+        at-ms = <400>;
+        command = "fail-matrix";
+        args = <2 2>;
+    };
+
+    fail_matrix_500 {
+        at-ms = <500>;
+        command = "fail-matrix";
+        args = <7 2>;
+    };
+
+    fail_matrix_600 {
+        at-ms = <600>;
+        command = "fail-matrix";
+        args = <7 2 101>;
+    };
+
+    fail_matrix_700 {
+        at-ms = <700>;
+        command = "fail-matrix";
+        args = <0 2 1000>;
+    };
+
+    fail_matrix_800 {
+        at-ms = <800>;
+        command = "fail-matrix";
+        args = <1 2 0 7 2>;
+    };
+
+    fail_matrix_900 {
+        at-ms = <900>;
+        command = "fail-matrix";
+        args = <1 2 0 0 4>;
+    };
+
+    exit_301000 {
+        at-ms = <301000>;
+        command = "exit";
+    };
+};

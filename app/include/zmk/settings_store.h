@@ -74,6 +74,47 @@ struct zmk_settings_feature {
     int (*before_apply)(void);
     /** Key thread, optional. Finish a change of all slots. */
     void (*after_apply)(void);
+
+    /**
+     * Optional. Whether a verified record lets a key press reach a behavior. The layers are a mask
+     * of the layer ids that a press can reach.
+     */
+    bool (*uses_behavior)(uint16_t slot, const uint8_t *buf, size_t len, uint16_t behavior_id,
+                          uint32_t layers);
+};
+
+/**
+ * @brief Result of a step of a restore. The values match RestoreStatus in the Studio messages.
+ */
+enum zmk_settings_restore_status {
+    ZMK_SETTINGS_RESTORE_OK = 0,
+
+    // Nothing changed
+    ZMK_SETTINGS_RESTORE_NO_SESSION = 1,
+    ZMK_SETTINGS_RESTORE_STORAGE = 2,
+    ZMK_SETTINGS_RESTORE_INVALID_FEATURE = 3,
+    ZMK_SETTINGS_RESTORE_INVALID_SLOT = 4,
+    ZMK_SETTINGS_RESTORE_INVALID_OFFSET = 5,
+    ZMK_SETTINGS_RESTORE_INVALID_RECORD = 6,
+    ZMK_SETTINGS_RESTORE_INVALID_ORDER = 7,
+    ZMK_SETTINGS_RESTORE_NO_UNLOCK_KEY = 8,
+    ZMK_SETTINGS_RESTORE_BUSY = 9,
+
+    // The settings saved before the restore are live again, and unsaved changes are gone
+    ZMK_SETTINGS_RESTORE_SAVE_FAILED = 10,
+    ZMK_SETTINGS_RESTORE_NO_SPACE = 11,
+
+    // The restored settings are live, but storage holds the ones saved before
+    ZMK_SETTINGS_RESTORE_NOT_SAVED = 12,
+    // The restored settings are live, and it is not known which ones storage holds
+    ZMK_SETTINGS_RESTORE_SAVE_UNKNOWN = 13,
+};
+
+struct zmk_settings_restore_result {
+    enum zmk_settings_restore_status status;
+    // The record that is not valid
+    uint8_t feature;
+    uint16_t slot;
 };
 
 #define ZMK_SETTINGS_FEATURE(name, _id, _format_version, _slot_count, _max_record_size, ...)       \
@@ -126,6 +167,47 @@ int zmk_settings_store_discard(void);
  *        lock.
  */
 int zmk_settings_store_reset(void);
+
+/**
+ * @brief Encode a slot as a save would write it now, with its CRC. Needs the store lock.
+ *
+ * This uses the staging area, so it ends a restore that is not committed.
+ *
+ * @param record The record, valid until the store lock is released.
+ * @return The length, or 0 for a slot that needs no record.
+ * @retval -ENOENT if there is no such feature.
+ * @retval -EINVAL if the feature has no such slot.
+ */
+int zmk_settings_store_backup_read(uint32_t feature_id, uint32_t slot, const uint8_t **record);
+
+/**
+ * @brief Start to collect the records of a backup, and forget those of an earlier start. Needs the
+ *        store lock.
+ *
+ * Nothing changes before the commit. A save, a discard, a reset or a read for a backup ends the
+ * restore, and so does any error of a write.
+ */
+enum zmk_settings_restore_status zmk_settings_store_restore_begin(void);
+
+/**
+ * @brief Add bytes to the record of a slot. Needs the store lock.
+ *
+ * @param offset Number of bytes the slot has so far.
+ */
+enum zmk_settings_restore_status zmk_settings_store_restore_write(uint32_t feature_id,
+                                                                  uint32_t slot, uint32_t offset,
+                                                                  const uint8_t *data, size_t len);
+
+/**
+ * @brief Replace all live settings with the collected records and save them. A slot without a
+ *        record gets its default. Needs the store lock.
+ *
+ * @param order Layer order with its unused entries.
+ * @param required_behavior_id Behavior that a key press must be able to reach, or -1.
+ */
+struct zmk_settings_restore_result zmk_settings_store_restore_commit(const uint8_t *order,
+                                                                     size_t order_len,
+                                                                     int32_t required_behavior_id);
 
 /**
  * @brief Whether a live setting differs from storage.

@@ -1,0 +1,45 @@
+/*
+ * Copyright (c) 2026 The ZMK Contributors
+ *
+ * SPDX-License-Identifier: MIT
+ */
+
+/*
+ * Two rows of eight keys, so the record of a layer needs two chunks. The first 14 keys type A to N,
+ * and the last one unlocks Studio. Studio can add a fourth layer.
+ */
+
+#define STUDIO_TEST_KEYS 16
+
+#include "common.dtsi"
+
+/ {
+    keymap {
+        compatible = "zmk,keymap";
+
+        default_layer {
+            bindings = <
+                &kp A &kp B &kp C &kp D &kp E &kp F &kp G &kp H
+                &kp I &kp J &kp K &kp L &kp M &kp N &mo 1 &studio_unlock
+            >;
+        };
+
+        second_layer {
+            bindings = <
+                &kp N1 &kp N2 &trans &trans &trans &trans &trans &trans
+                &trans &trans &trans &trans &trans &trans &trans &trans
+            >;
+        };
+
+        third_layer {
+            bindings = <
+                &kp N3 &kp N4 &none &none &none &none &none &none
+                &none  &none  &none &none &none &none &none &none
+            >;
+        };
+
+        fourth_layer {
+            status = "reserved";
+        };
+    };
+};
