@@ -962,9 +962,11 @@ static int position_state_changed_listener(const zmk_event_t *eh) {
         if (ev->timestamp >
             (undecided_hold_tap->timestamp + undecided_hold_tap->press.tapping_term_ms)) {
             decide_hold_tap(undecided_hold_tap, HT_TIMER_EVENT);
-            // Start the hold of a retro-tap key that was just decided, since this event is its
-            // other key
-            update_hold_status_for_retro_tap(ev->position);
+            if (ev->state) {
+                // Start the hold of a retro-tap key that was just decided, since this press is
+                // its other key
+                update_hold_status_for_retro_tap(ev->position);
+            }
             continue;
         }
 
@@ -1019,6 +1021,12 @@ static int keycode_state_changed_listener(const zmk_event_t *eh) {
     }
 
     for (int attempt = 0; attempt <= ZMK_BHV_HOLD_TAP_MAX_HELD; attempt++) {
+        if (attempt > 0 && !ev->state) {
+            // Type the keys that the full queue replayed and that wait for a combo, while this
+            // modifier is still down. One of them can be a hold-tap that holds the release back.
+            zmk_combo_drain_pending();
+        }
+
         if (undecided_hold_tap == NULL) {
             return ZMK_EV_EVENT_BUBBLE;
         }

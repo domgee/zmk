@@ -443,11 +443,12 @@ static int release_pressed_keys(bool combo_pressed) {
     for (int i = 0; i < count; i++) {
         // Without room for the copies only the key that is raised is safe, as it was before
         struct zmk_position_state_changed_event last_resort;
-        struct zmk_position_state_changed_event *ev = &raised_keys[base + i];
+        struct zmk_position_state_changed_event *ev = &last_resort;
 
-        if (!copied) {
+        if (copied) {
+            ev = &raised_keys[base + i];
+        } else {
             last_resort = pressed_keys[i];
-            ev = &last_resort;
         }
 
         if (i == 0 && !combo_pressed) {

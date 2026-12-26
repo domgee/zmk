@@ -1,0 +1,53 @@
+#include <dt-bindings/zmk/keys.h>
+#include <behaviors.dtsi>
+#include <dt-bindings/zmk/kscan_mock.h>
+
+/*
+ * A hold-tap with retro-tap is held past its hold time while an earlier hold-tap holds back all
+ * keys. D went down before it and is released after its hold time. In the replay that release
+ * decides it by its timeout, and a release is no other key, so its own release gives the retro
+ * tap.
+ */
+
+/ {
+    behaviors {
+        tp_long: behavior_tap_preferred_long {
+            compatible = "zmk,behavior-hold-tap";
+            #binding-cells = <2>;
+            flavor = "tap-preferred";
+            tapping-term-ms = <1000>;
+            bindings = <&kp>, <&kp>;
+        };
+
+        ht_retro: behavior_hold_tap_retro {
+            compatible = "zmk,behavior-hold-tap";
+            #binding-cells = <2>;
+            flavor = "balanced";
+            tapping-term-ms = <200>;
+            bindings = <&kp>, <&kp>;
+            retro-tap;
+        };
+    };
+
+    keymap {
+        compatible = "zmk,keymap";
+
+        default_layer {
+            bindings = <
+                &tp_long LEFT_SHIFT F &ht_retro LEFT_CONTROL J
+                &none &kp D
+            >;
+        };
+    };
+};
+
+&kscan {
+    events = <
+        ZMK_MOCK_PRESS(0,0,10)
+        ZMK_MOCK_PRESS(1,1,10)
+        ZMK_MOCK_PRESS(0,1,280)
+        ZMK_MOCK_RELEASE(1,1,20)
+        ZMK_MOCK_RELEASE(0,1,30)
+        ZMK_MOCK_RELEASE(0,0,10)
+    >;
+};
