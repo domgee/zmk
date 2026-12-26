@@ -32,6 +32,9 @@ enum zmk_settings_store_state {
 enum zmk_settings_feature_id {
     ZMK_SETTINGS_FEATURE_KEYMAP = 1,
     ZMK_SETTINGS_FEATURE_COMBOS = 2,
+    ZMK_SETTINGS_FEATURE_KEY_ACTIONS = 3,
+    ZMK_SETTINGS_FEATURE_HOLD_TAP_GLOBAL = 4,
+    ZMK_SETTINGS_FEATURE_HOLD_TAP_POSITIONS = 5,
 };
 
 // Every stored record starts with the format version of its feature and ends with a CRC32
@@ -55,6 +58,8 @@ struct zmk_settings_feature {
     // Length without the CRC, 0 for a slot that gets its default
     uint16_t *staged_len;
 
+    /** Optional. Prepare for a pass that asks the slots for their state, once for all of them. */
+    void (*refresh)(void);
     /** Whether the slot differs from storage. */
     bool (*slot_dirty)(uint16_t slot);
     /** Whether the slot needs a record. A dirty slot that is not in use loses its record. */
@@ -230,6 +235,12 @@ bool zmk_settings_store_save_interrupted(void);
  * @brief Number of saved records that the last load could not use. They stay in storage.
  */
 uint32_t zmk_settings_store_unreadable_records(void);
+
+/**
+ * @brief Whether storage holds a record of the slot, readable or not. Needs the store lock, or runs
+ *        on the key thread inside zmk_settings_apply.
+ */
+bool zmk_settings_store_has_record(uint8_t feature_id, uint16_t slot);
 
 /**
  * @brief Time the last load took on the key thread, in microseconds.

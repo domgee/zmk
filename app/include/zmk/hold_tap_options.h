@@ -80,9 +80,18 @@ uint32_t zmk_hold_tap_options_check(const struct zmk_hold_tap_options *options, 
 void zmk_hold_tap_options_get_global(struct zmk_hold_tap_options *options);
 
 /**
+ * @brief Replace the global values. Pending combo keys are settled with the old values first, and a
+ *        held key keeps the ones it was pressed with. The other changes do the same.
+ *
  * @retval -EINVAL if a field is out of range.
+ * @retval -EBUSY if the pending keys could not be settled. Nothing changed.
  */
 int zmk_hold_tap_options_set_global(const struct zmk_hold_tap_options *options);
+
+/**
+ * @brief Return the global values to those of the keymap file.
+ */
+int zmk_hold_tap_options_reset_global(void);
 
 /**
  * @retval -ENOENT if every field of the position uses the global value.
@@ -103,11 +112,6 @@ int zmk_hold_tap_options_set_position(uint16_t position,
  * @retval -EINVAL if the position is not on the keyboard.
  */
 int zmk_hold_tap_options_clear_position(uint16_t position);
-
-/**
- * @brief Load the values of the keymap file, for the global values and every key position.
- */
-void zmk_hold_tap_options_reset(void);
 
 /**
  * @brief Get the values that a press uses. A position outside the keymap, such as the result of a

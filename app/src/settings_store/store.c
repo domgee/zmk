@@ -679,6 +679,10 @@ static int get_live_copy(struct commit *commit, uint8_t feature_id, uint16_t slo
     return copy[slot / 8] & BIT(slot % 8) ? 1 : 0;
 }
 
+bool zmk_settings_store_has_record(uint8_t feature_id, uint16_t slot) {
+    return get_live_copy(&live_commit, feature_id, slot) >= 0;
+}
+
 static uint32_t get_sequence(const struct commit *commit) {
     return commit->len == 0 ? 0 : sys_get_le32(&commit->data[COMMIT_SEQUENCE]);
 }
@@ -1188,12 +1192,20 @@ static bool is_slot_changed(const struct zmk_settings_feature *feature, uint16_t
     return feature->slot_in_use(slot) || get_live_copy(&live_commit, feature->id, slot) >= 0;
 }
 
+static void refresh_feature(const struct zmk_settings_feature *feature) {
+    if (feature->refresh) {
+        feature->refresh();
+    }
+}
+
 static bool has_changes(void) {
     if (zmk_keymap_stored_order_changed()) {
         return true;
     }
 
     FOREACH_FEATURE(feature) {
+        refresh_feature(feature);
+
         for (int slot = 0; slot < feature->slot_count; slot++) {
             if (is_slot_changed(feature, slot)) {
                 return true;
@@ -1263,6 +1275,8 @@ static int prepare_next_commit(void) {
             memcpy(present, &old_block[BLOCK_PRESENT], old_size);
             memcpy(copy, &old_block[BLOCK_PRESENT + old_size], old_size);
         }
+
+        refresh_feature(feature);
 
         for (int slot = 0; slot < feature->slot_count; slot++) {
             uint8_t mask = BIT(slot % 8);
@@ -1526,6 +1540,7 @@ int zmk_settings_store_backup_read(uint32_t feature_id, uint32_t slot, const uin
     }
 
     *record = feature->staged;
+    refresh_feature(feature);
 
     return feature->slot_in_use(slot) ? encode_record(feature, slot) : 0;
 }

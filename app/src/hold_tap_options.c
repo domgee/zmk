@@ -10,11 +10,13 @@
 #include <zephyr/init.h>
 #include <zephyr/kernel.h>
 #include <zephyr/logging/log.h>
+#include <zephyr/sys/byteorder.h>
 #include <zephyr/sys/util.h>
 
 #include <dt-bindings/zmk/hid_usage_pages.h>
 #include <dt-bindings/zmk/keys.h>
 
+#include <zmk/combo_pending.h>
 #include <zmk/hold_tap_options.h>
 #include <zmk/keys.h>
 #include <zmk/matrix.h>
@@ -126,6 +128,10 @@ atomic_t zmk_hold_tap_pointer_use_time;
 static struct zmk_hold_tap_options global_options;
 static struct position_options position_options[ZMK_KEYMAP_LEN];
 
+// What was edited since the last load or save
+static bool global_changed;
+static bool position_changed[ZMK_KEYMAP_LEN];
+
 #if DT_HAS_COMPAT_STATUS_OKAY(zmk_key_hands)
 
 #define HANDS_NODE DT_COMPAT_GET_ANY_STATUS_OKAY(zmk_key_hands)
@@ -204,6 +210,13 @@ void zmk_hold_tap_options_get_global(struct zmk_hold_tap_options *options) {
     *options = global_options;
 }
 
+static bool is_same_global(const struct zmk_hold_tap_options *a,
+                           const struct zmk_hold_tap_options *b) {
+    return a->mode == b->mode && a->chordal == b->chordal && a->speculative == b->speculative &&
+           a->retro == b->retro && a->hold_ms == b->hold_ms && a->quick_tap_ms == b->quick_tap_ms &&
+           a->prior_idle_ms == b->prior_idle_ms && a->flow_ms == b->flow_ms;
+}
+
 int zmk_hold_tap_options_set_global(const struct zmk_hold_tap_options *options) {
     ZMK_SETTINGS_ASSERT_KEY_THREAD();
 
@@ -211,33 +224,52 @@ int zmk_hold_tap_options_set_global(const struct zmk_hold_tap_options *options) 
         return -EINVAL;
     }
 
+    if (is_same_global(&global_options, options)) {
+        return 0;
+    }
+
+    // Settle the pending keys with the options they were pressed with
+    int err = zmk_combo_drain_pending();
+    if (err < 0) {
+        return err;
+    }
+
     global_options = *options;
+    global_changed = true;
 
     return 0;
+}
+
+int zmk_hold_tap_options_reset_global(void) {
+    return zmk_hold_tap_options_set_global(&stock_global);
+}
+
+static bool is_same_position(const struct position_options *a, const struct position_options *b) {
+    return a->hold_ms == b->hold_ms && a->quick_tap_ms == b->quick_tap_ms &&
+           a->prior_idle_ms == b->prior_idle_ms && a->mode == b->mode && a->chordal == b->chordal &&
+           a->speculative == b->speculative && a->retro == b->retro;
 }
 
 static bool position_uses_global(const struct position_options *options) {
     static const struct position_options uses_global = POSITION_USES_GLOBAL;
 
-    return options->hold_ms == uses_global.hold_ms &&
-           options->quick_tap_ms == uses_global.quick_tap_ms &&
-           options->prior_idle_ms == uses_global.prior_idle_ms &&
-           options->mode == uses_global.mode && options->chordal == uses_global.chordal &&
-           options->speculative == uses_global.speculative && options->retro == uses_global.retro;
+    return is_same_position(options, &uses_global);
 }
 
-int zmk_hold_tap_options_get_position(uint16_t position, struct zmk_hold_tap_options *options) {
-    if (position >= ZMK_KEYMAP_LEN) {
-        return -EINVAL;
-    }
+static struct position_options pack_position(const struct zmk_hold_tap_options *options) {
+    return (struct position_options){
+        .hold_ms = options->hold_ms,
+        .quick_tap_ms = options->quick_tap_ms,
+        .prior_idle_ms = options->prior_idle_ms,
+        .mode = options->mode,
+        .chordal = options->chordal,
+        .speculative = options->speculative,
+        .retro = options->retro,
+    };
+}
 
-    const struct position_options *stored = &position_options[position];
-
-    if (position_uses_global(stored)) {
-        return -ENOENT;
-    }
-
-    *options = (struct zmk_hold_tap_options){
+static struct zmk_hold_tap_options unpack_position(const struct position_options *stored) {
+    return (struct zmk_hold_tap_options){
         .mode = stored->mode,
         .chordal = stored->chordal,
         .speculative = stored->speculative,
@@ -246,6 +278,34 @@ int zmk_hold_tap_options_get_position(uint16_t position, struct zmk_hold_tap_opt
         .quick_tap_ms = stored->quick_tap_ms,
         .prior_idle_ms = stored->prior_idle_ms,
     };
+}
+
+int zmk_hold_tap_options_get_position(uint16_t position, struct zmk_hold_tap_options *options) {
+    if (position >= ZMK_KEYMAP_LEN) {
+        return -EINVAL;
+    }
+
+    if (position_uses_global(&position_options[position])) {
+        return -ENOENT;
+    }
+
+    *options = unpack_position(&position_options[position]);
+
+    return 0;
+}
+
+static int put_position(uint16_t position, struct position_options options) {
+    if (is_same_position(&position_options[position], &options)) {
+        return 0;
+    }
+
+    int err = zmk_combo_drain_pending();
+    if (err < 0) {
+        return err;
+    }
+
+    position_options[position] = options;
+    position_changed[position] = true;
 
     return 0;
 }
@@ -258,17 +318,7 @@ int zmk_hold_tap_options_set_position(uint16_t position,
         return -EINVAL;
     }
 
-    position_options[position] = (struct position_options){
-        .hold_ms = options->hold_ms,
-        .quick_tap_ms = options->quick_tap_ms,
-        .prior_idle_ms = options->prior_idle_ms,
-        .mode = options->mode,
-        .chordal = options->chordal,
-        .speculative = options->speculative,
-        .retro = options->retro,
-    };
-
-    return 0;
+    return put_position(position, pack_position(options));
 }
 
 int zmk_hold_tap_options_clear_position(uint16_t position) {
@@ -278,20 +328,16 @@ int zmk_hold_tap_options_clear_position(uint16_t position) {
         return -EINVAL;
     }
 
-    position_options[position] = (struct position_options)POSITION_USES_GLOBAL;
-
-    return 0;
+    return put_position(position, (struct position_options)POSITION_USES_GLOBAL);
 }
 
-void zmk_hold_tap_options_reset(void) {
-    global_options = stock_global;
-
-    for (size_t i = 0; i < ARRAY_SIZE(position_options); i++) {
-        position_options[i] = (struct position_options)POSITION_USES_GLOBAL;
-    }
+static void load_stock_position(uint16_t position) {
+    position_options[position] = (struct position_options)POSITION_USES_GLOBAL;
 
     for (size_t i = 0; i < ARRAY_SIZE(stock_positions); i++) {
-        position_options[stock_positions[i].position] = stock_positions[i].options;
+        if (stock_positions[i].position == position) {
+            position_options[position] = stock_positions[i].options;
+        }
     }
 }
 
@@ -389,9 +435,175 @@ enum zmk_hold_tap_hold_class zmk_hold_tap_classify_hold(const struct zmk_behavio
     return ZMK_HOLD_TAP_HOLD_OTHER;
 }
 
+#if IS_ENABLED(CONFIG_ZMK_SETTINGS_STORE)
+
+// Stored options, all integers are little-endian. The global record goes on where the one of a key
+// position ends.
+#define STORED_VERSION 1
+#define STORED_CHOICES 1
+#define STORED_HOLD 2
+#define STORED_QUICK_TAP 4
+#define STORED_PRIOR_IDLE 6
+#define STORED_POSITION_SIZE 8
+#define STORED_FLOW 8
+#define STORED_RESERVED 10
+#define STORED_GLOBAL_SIZE 12
+
+// Bits of the choices, two for each
+#define STORED_MODE_SHIFT 0
+#define STORED_CHORDAL_SHIFT 2
+#define STORED_SPECULATIVE_SHIFT 4
+#define STORED_RETRO_SHIFT 6
+
+static void encode_common(const struct zmk_hold_tap_options *options, uint8_t *buf) {
+    buf[0] = STORED_VERSION;
+    buf[STORED_CHOICES] =
+        options->mode << STORED_MODE_SHIFT | options->chordal << STORED_CHORDAL_SHIFT |
+        options->speculative << STORED_SPECULATIVE_SHIFT | options->retro << STORED_RETRO_SHIFT;
+    sys_put_le16(options->hold_ms, &buf[STORED_HOLD]);
+    sys_put_le16(options->quick_tap_ms, &buf[STORED_QUICK_TAP]);
+    sys_put_le16(options->prior_idle_ms, &buf[STORED_PRIOR_IDLE]);
+}
+
+static struct zmk_hold_tap_options decode_common(const uint8_t *buf) {
+    uint8_t choices = buf[STORED_CHOICES];
+
+    return (struct zmk_hold_tap_options){
+        .mode = (choices >> STORED_MODE_SHIFT) & BIT_MASK(2),
+        .chordal = (choices >> STORED_CHORDAL_SHIFT) & BIT_MASK(2),
+        .speculative = (choices >> STORED_SPECULATIVE_SHIFT) & BIT_MASK(2),
+        .retro = (choices >> STORED_RETRO_SHIFT) & BIT_MASK(2),
+        .hold_ms = sys_get_le16(&buf[STORED_HOLD]),
+        .quick_tap_ms = sys_get_le16(&buf[STORED_QUICK_TAP]),
+        .prior_idle_ms = sys_get_le16(&buf[STORED_PRIOR_IDLE]),
+    };
+}
+
+static struct zmk_hold_tap_options decode_global(const uint8_t *buf) {
+    struct zmk_hold_tap_options options = decode_common(buf);
+    options.flow_ms = sys_get_le16(&buf[STORED_FLOW]);
+
+    return options;
+}
+
+static bool is_global_dirty(uint16_t slot) { return global_changed; }
+
+static bool is_global_in_use(uint16_t slot) {
+    return !is_same_global(&global_options, &stock_global);
+}
+
+static size_t encode_global(uint16_t slot, uint8_t *buf) {
+    encode_common(&global_options, buf);
+    sys_put_le16(global_options.flow_ms, &buf[STORED_FLOW]);
+    sys_put_le16(0, &buf[STORED_RESERVED]);
+
+    return STORED_GLOBAL_SIZE;
+}
+
+static bool verify_global(uint16_t slot, const uint8_t *buf, size_t len) {
+    if (len != STORED_GLOBAL_SIZE || sys_get_le16(&buf[STORED_RESERVED]) != 0) {
+        return false;
+    }
+
+    struct zmk_hold_tap_options options = decode_global(buf);
+
+    return zmk_hold_tap_options_check(&options, false) == 0;
+}
+
+static void load_global(uint16_t slot, const uint8_t *buf, size_t len) {
+    ZMK_SETTINGS_ASSERT_KEY_THREAD();
+
+    global_options = decode_global(buf);
+}
+
+static void load_default_global(uint16_t slot) {
+    ZMK_SETTINGS_ASSERT_KEY_THREAD();
+
+    global_options = stock_global;
+}
+
+static void mark_global_clean(void) {
+    ZMK_SETTINGS_ASSERT_KEY_THREAD();
+
+    global_changed = false;
+}
+
+static bool is_position_dirty(uint16_t position) { return position_changed[position]; }
+
+static bool has_stock_position(uint16_t position) {
+    for (size_t i = 0; i < ARRAY_SIZE(stock_positions); i++) {
+        if (stock_positions[i].position == position) {
+            return true;
+        }
+    }
+
+    return false;
+}
+
+// A position cleared of the values of the keymap file needs a record, else a restart brings them
+// back
+static bool is_position_in_use(uint16_t position) {
+    return !position_uses_global(&position_options[position]) || has_stock_position(position);
+}
+
+static size_t encode_position(uint16_t position, uint8_t *buf) {
+    struct zmk_hold_tap_options options = unpack_position(&position_options[position]);
+    encode_common(&options, buf);
+
+    return STORED_POSITION_SIZE;
+}
+
+static bool verify_position(uint16_t position, const uint8_t *buf, size_t len) {
+    if (len != STORED_POSITION_SIZE) {
+        return false;
+    }
+
+    struct zmk_hold_tap_options options = decode_common(buf);
+
+    return zmk_hold_tap_options_check(&options, true) == 0;
+}
+
+static void load_position(uint16_t position, const uint8_t *buf, size_t len) {
+    ZMK_SETTINGS_ASSERT_KEY_THREAD();
+
+    struct zmk_hold_tap_options options = decode_common(buf);
+    position_options[position] = pack_position(&options);
+}
+
+static void load_default_position(uint16_t position) {
+    ZMK_SETTINGS_ASSERT_KEY_THREAD();
+
+    load_stock_position(position);
+}
+
+static void mark_positions_clean(void) {
+    ZMK_SETTINGS_ASSERT_KEY_THREAD();
+
+    memset(position_changed, 0, sizeof(position_changed));
+}
+
+ZMK_SETTINGS_FEATURE(hold_tap_global_feature, ZMK_SETTINGS_FEATURE_HOLD_TAP_GLOBAL, STORED_VERSION,
+                     1, STORED_GLOBAL_SIZE + ZMK_SETTINGS_RECORD_CRC_SIZE,
+                     .slot_dirty = is_global_dirty, .slot_in_use = is_global_in_use,
+                     .encode = encode_global, .verify = verify_global, .load = load_global,
+                     .apply_default = load_default_global, .mark_clean = mark_global_clean);
+
+ZMK_SETTINGS_FEATURE(hold_tap_positions_feature, ZMK_SETTINGS_FEATURE_HOLD_TAP_POSITIONS,
+                     STORED_VERSION, ZMK_KEYMAP_LEN,
+                     STORED_POSITION_SIZE + ZMK_SETTINGS_RECORD_CRC_SIZE,
+                     .slot_dirty = is_position_dirty, .slot_in_use = is_position_in_use,
+                     .encode = encode_position, .verify = verify_position, .load = load_position,
+                     .apply_default = load_default_position, .mark_clean = mark_positions_clean);
+
+#endif // IS_ENABLED(CONFIG_ZMK_SETTINGS_STORE)
+
 static int hold_tap_options_init(void) {
     load_hands();
-    zmk_hold_tap_options_reset();
+
+    global_options = stock_global;
+    for (size_t i = 0; i < ARRAY_SIZE(position_options); i++) {
+        load_stock_position(i);
+    }
 
     return 0;
 }

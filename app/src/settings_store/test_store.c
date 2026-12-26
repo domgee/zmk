@@ -21,6 +21,13 @@
 #include <zmk/combo_runtime.h>
 #endif
 
+#if IS_ENABLED(CONFIG_ZMK_BEHAVIOR_KEY_ACTIONS)
+#include <dt-bindings/zmk/keys.h>
+
+#include <zmk/hold_tap_options.h>
+#include <zmk/key_actions.h>
+#endif
+
 #include "../studio/test_commands.h"
 #include "store_priv.h"
 
@@ -425,9 +432,86 @@ static bool is_state_combo(char state) { return true; }
 
 #endif // IS_ENABLED(CONFIG_ZMK_COMBO_RUNTIME)
 
+#if IS_ENABLED(CONFIG_ZMK_BEHAVIOR_KEY_ACTIONS)
+
+struct key_actions_args {
+    uint16_t slot;
+    struct zmk_key_actions actions;
+};
+
+static int set_key_actions_cb(void *arg) {
+    const struct key_actions_args *args = arg;
+    return zmk_key_actions_set(args->slot, &args->actions);
+}
+
+static int set_hold_time_cb(void *options) { return zmk_hold_tap_options_set_position(0, options); }
+
 /**
- * @brief Change two layers, the layer order and a combo. States with another parity have another
- *        order.
+ * @brief Fill a slot, make a key refer to it and give another key a hold time. States with another
+ *        parity have another slot, so a change of the state frees the slot of the one before.
+ */
+static void set_state_dual_function(char state) {
+    struct key_actions_args slot = {
+        .slot = state % 2,
+        .actions.actions =
+            {
+                [ZMK_KEY_ACTIONS_TAP] = {.behavior_dev = "key_press", .param1 = 0x70000 + state},
+                [ZMK_KEY_ACTIONS_HOLD] = {.behavior_dev = "key_press", .param1 = LSHIFT},
+            },
+    };
+    struct binding_args key = {
+        .layer_id = 0,
+        .position = 1,
+        .binding = {.behavior_dev = "key_actions", .param1 = slot.slot},
+    };
+    struct zmk_hold_tap_options options = {
+        .mode = ZMK_HOLD_TAP_USE_GLOBAL,
+        .chordal = ZMK_HOLD_TAP_USE_GLOBAL,
+        .speculative = ZMK_HOLD_TAP_USE_GLOBAL,
+        .retro = ZMK_HOLD_TAP_USE_GLOBAL,
+        .hold_ms = 100 + state,
+        .quick_tap_ms = ZMK_HOLD_TAP_MS_USE_GLOBAL,
+        .prior_idle_ms = ZMK_HOLD_TAP_MS_USE_GLOBAL,
+    };
+
+    CHECK(zmk_settings_apply(set_key_actions_cb, &slot) == 0);
+    CHECK(zmk_settings_apply(set_binding_cb, &key) == 0);
+    CHECK(zmk_settings_apply(set_hold_time_cb, &options) == 0);
+}
+
+/**
+ * @brief Whether the key, the slot it refers to and the hold time are those of the state.
+ */
+static bool is_state_dual_function(char state) {
+    const struct zmk_behavior_binding *key = zmk_keymap_get_layer_binding_at_idx(0, 1);
+    struct zmk_hold_tap_options options;
+    bool has_options = zmk_hold_tap_options_get_position(0, &options) == 0;
+
+    // The keymap of the tests has B there and no options
+    if (state == '-') {
+        return strcmp(key->behavior_dev, "key_press") == 0 && key->param1 == 0x70005 &&
+               !has_options;
+    }
+
+    struct zmk_key_actions slot;
+
+    return strcmp(key->behavior_dev, "key_actions") == 0 && key->param1 == state % 2 &&
+           zmk_key_actions_get(key->param1, &slot) == 0 &&
+           slot.actions[ZMK_KEY_ACTIONS_TAP].param1 == 0x70000 + state && has_options &&
+           options.hold_ms == 100 + state;
+}
+
+#else
+
+static void set_state_dual_function(char state) {}
+
+static bool is_state_dual_function(char state) { return true; }
+
+#endif // IS_ENABLED(CONFIG_ZMK_BEHAVIOR_KEY_ACTIONS)
+
+/**
+ * @brief Change two layers, the layer order, a combo and a dual-function key. States with another
+ *        parity have another order.
  */
 static void set_state(char state) {
     const struct zmk_behavior_binding key = {
@@ -442,6 +526,7 @@ static void set_state(char state) {
     CHECK(zmk_settings_apply(set_binding_cb, &second) == 0);
     CHECK(zmk_settings_apply(set_name_cb, &name) == 0);
     set_state_combo(state);
+    set_state_dual_function(state);
 
     if ((zmk_keymap_layer_index_to_id(1) == 1) != (state % 2 == 0)) {
         CHECK(zmk_settings_apply(move_layer_cb, NULL) == 0);
@@ -459,11 +544,12 @@ static char get_state(void) {
 
     // The keymap of the tests has A at the first place and F at the second
     if (name == 0 && first == 0x70004 && second == 0x70009 && is_stock_order) {
-        return is_state_combo('-') ? '-' : '?';
+        return is_state_combo('-') && is_state_dual_function('-') ? '-' : '?';
     }
 
     bool is_same = first == 0x70000 + name && second == first &&
-                   is_stock_order == (name % 2 == 0) && is_state_combo(name);
+                   is_stock_order == (name % 2 == 0) && is_state_combo(name) &&
+                   is_state_dual_function(name);
 
     return is_same ? name : '?';
 }

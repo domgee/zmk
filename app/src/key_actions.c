@@ -10,18 +10,29 @@
 #include <zephyr/device.h>
 #include <zephyr/devicetree.h>
 #include <zephyr/kernel.h>
+#include <zephyr/sys/byteorder.h>
 #include <zephyr/sys/util.h>
 
 #include <zmk/behavior.h>
 #include <zmk/combo_pending.h>
 #include <zmk/key_actions.h>
+#include <zmk/keymap.h>
 #include <zmk/settings_store.h>
+
+#if IS_ENABLED(CONFIG_ZMK_COMBO_RUNTIME)
+#include <zmk/combo_runtime.h>
+#endif // IS_ENABLED(CONFIG_ZMK_COMBO_RUNTIME)
 
 #define SLOT_COUNT CONFIG_ZMK_KEY_ACTIONS_SLOTS
 #define KEY_ACTIONS_NODE DT_COMPAT_GET_ANY_STATUS_OKAY(zmk_behavior_key_actions)
 
 static struct zmk_key_actions slots[SLOT_COUNT];
 static bool is_defined[SLOT_COUNT];
+// Whether the actions were edited since the last load or save
+static bool is_changed[SLOT_COUNT];
+// Whether a key or a combo names the slot, as of the last refresh. Only for the thread that holds
+// the store lock.
+static bool is_referenced[SLOT_COUNT];
 
 // The actions of the last load that this firmware lacks, so the app can undo a change of them
 static struct {
@@ -132,6 +143,7 @@ int zmk_key_actions_set(uint16_t slot, const struct zmk_key_actions *actions) {
 
     slots[slot] = *actions;
     is_defined[slot] = true;
+    is_changed[slot] = true;
 
     return 0;
 }
@@ -153,6 +165,159 @@ int zmk_key_actions_clear(uint16_t slot) {
     }
 
     is_defined[slot] = false;
+    is_changed[slot] = true;
 
     return 0;
 }
+
+// Stored slot, all integers are little-endian. The actions follow the fixed part, one for each bit
+// of the mask from the lowest one on.
+#define STORED_VERSION 1
+#define STORED_ACTION_MASK 1
+#define STORED_FLAGS 2
+#define STORED_RESERVED 3
+#define STORED_ACTIONS 4
+
+#define STORED_ACTION_SIZE 10
+#define STORED_ACTION_PARAM1 2
+#define STORED_ACTION_PARAM2 6
+
+#define STORED_ALL_ACTIONS BIT_MASK(ZMK_KEY_ACTIONS_MAX)
+#define STORED_SIZE (STORED_ACTIONS + STORED_ACTION_SIZE * ZMK_KEY_ACTIONS_MAX)
+
+static void note_reference(const struct zmk_behavior_binding *binding) {
+    static const char *const name = DEVICE_DT_NAME(KEY_ACTIONS_NODE);
+
+    if (binding->param1 >= SLOT_COUNT || !binding->behavior_dev) {
+        return;
+    }
+
+    // Compare the text only for a binding of the keymap file, which has no id. The others point to
+    // the name of the device.
+    if (binding->behavior_dev == DEVICE_DT_GET(KEY_ACTIONS_NODE)->name ||
+        (binding->local_id == 0 && strcmp(binding->behavior_dev, name) == 0)) {
+        is_referenced[binding->param1] = true;
+    }
+}
+
+static void find_references(void) {
+    memset(is_referenced, 0, sizeof(is_referenced));
+    zmk_keymap_foreach_binding(note_reference);
+
+#if IS_ENABLED(CONFIG_ZMK_COMBO_RUNTIME)
+    // Count a combo that is off too, since it comes back with its output
+    for (int slot = 0; slot < CONFIG_ZMK_COMBO_RUNTIME_SLOTS; slot++) {
+        struct zmk_combo_config combo;
+        if (zmk_combo_get(slot, &combo) == 0) {
+            const struct zmk_behavior_binding output = {.behavior_dev = combo.behavior_dev,
+                                                        .param1 = combo.param1};
+            note_reference(&output);
+        }
+    }
+#endif // IS_ENABLED(CONFIG_ZMK_COMBO_RUNTIME)
+}
+
+// A slot that nothing refers to loses its record at the next save, but keeps its actions until the
+// next load for an undo. Drop nothing while a record is not readable, since it may refer to the
+// slot.
+static bool is_slot_in_use(uint16_t slot) {
+    return is_defined[slot] &&
+           (is_referenced[slot] ||
+            (zmk_settings_store_unreadable_records() > 0 &&
+             zmk_settings_store_has_record(ZMK_SETTINGS_FEATURE_KEY_ACTIONS, slot)));
+}
+
+static bool is_slot_dirty(uint16_t slot) {
+    return is_changed[slot] ||
+           (is_defined[slot] &&
+            is_slot_in_use(slot) !=
+                zmk_settings_store_has_record(ZMK_SETTINGS_FEATURE_KEY_ACTIONS, slot));
+}
+
+static size_t encode_slot(uint16_t slot, uint8_t *buf) {
+    memset(buf, 0, STORED_ACTIONS);
+    buf[0] = STORED_VERSION;
+    buf[STORED_ACTION_MASK] = STORED_ALL_ACTIONS;
+
+    for (int i = 0; i < ZMK_KEY_ACTIONS_MAX; i++) {
+        const struct zmk_behavior_binding *action = &slots[slot].actions[i];
+        uint8_t *out = &buf[STORED_ACTIONS + i * STORED_ACTION_SIZE];
+
+        // Keep the id of a behavior that this firmware lacks
+        sys_put_le16(action->behavior_dev ? zmk_behavior_get_local_id(action->behavior_dev)
+                                          : action->local_id,
+                     out);
+        sys_put_le32(action->param1, &out[STORED_ACTION_PARAM1]);
+        sys_put_le32(action->param2, &out[STORED_ACTION_PARAM2]);
+    }
+
+    return STORED_SIZE;
+}
+
+static struct zmk_behavior_binding decode_action(const uint8_t *buf, int index) {
+    const uint8_t *in = &buf[STORED_ACTIONS + index * STORED_ACTION_SIZE];
+    uint16_t id = sys_get_le16(in);
+
+    return (struct zmk_behavior_binding){
+        .local_id = id,
+        .behavior_dev = zmk_behavior_find_behavior_name_from_local_id(id),
+        .param1 = sys_get_le32(&in[STORED_ACTION_PARAM1]),
+        .param2 = sys_get_le32(&in[STORED_ACTION_PARAM2]),
+    };
+}
+
+static bool verify_slot(uint16_t slot, const uint8_t *buf, size_t len) {
+    if (len != STORED_SIZE || buf[STORED_ACTION_MASK] != STORED_ALL_ACTIONS ||
+        buf[STORED_FLAGS] != 0 || buf[STORED_RESERVED] != 0) {
+        return false;
+    }
+
+    for (int i = 0; i < ZMK_KEY_ACTIONS_MAX; i++) {
+        struct zmk_behavior_binding action = decode_action(buf, i);
+        if (action.behavior_dev && zmk_key_actions_is_refused(action.behavior_dev)) {
+            return false;
+        }
+    }
+
+    return true;
+}
+
+static void load_slot(uint16_t slot, const uint8_t *buf, size_t len) {
+    ZMK_SETTINGS_ASSERT_KEY_THREAD();
+
+    for (int i = 0; i < ZMK_KEY_ACTIONS_MAX; i++) {
+        struct zmk_behavior_binding action = decode_action(buf, i);
+
+        slots[slot].actions[i] = action;
+        remembered[slot][i].id = action.local_id;
+        remembered[slot][i].param1 = action.param1;
+        remembered[slot][i].param2 = action.param2;
+        remembered[slot][i].valid = !action.behavior_dev;
+    }
+
+    is_defined[slot] = true;
+}
+
+static void empty_slot(uint16_t slot) {
+    ZMK_SETTINGS_ASSERT_KEY_THREAD();
+
+    is_defined[slot] = false;
+
+    for (int i = 0; i < ZMK_KEY_ACTIONS_MAX; i++) {
+        remembered[slot][i].valid = false;
+    }
+}
+
+static void mark_slots_clean(void) {
+    ZMK_SETTINGS_ASSERT_KEY_THREAD();
+
+    memset(is_changed, 0, sizeof(is_changed));
+}
+
+// Leave out uses_behavior, so an unlock key in a slot does not count as reachable in a restore
+ZMK_SETTINGS_FEATURE(key_actions_feature, ZMK_SETTINGS_FEATURE_KEY_ACTIONS, STORED_VERSION,
+                     SLOT_COUNT, STORED_SIZE + ZMK_SETTINGS_RECORD_CRC_SIZE,
+                     .refresh = find_references, .slot_dirty = is_slot_dirty,
+                     .slot_in_use = is_slot_in_use, .encode = encode_slot, .verify = verify_slot,
+                     .load = load_slot, .apply_default = empty_slot,
+                     .mark_clean = mark_slots_clean);

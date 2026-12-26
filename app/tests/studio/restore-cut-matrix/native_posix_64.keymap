@@ -1,3 +1,6 @@
+// Keep the dual-function keys, so a cut meets their slots and options too
+#define ZMK_BEHAVIORS_KEEP_ALL
+
 #include "../behavior_keymap.dtsi"
 
 /*
