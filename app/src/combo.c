@@ -447,7 +447,7 @@ static int release_pressed_keys(bool combo_pressed) {
 }
 
 static inline int press_combo_behavior(int combo_idx, const struct zmk_behavior_binding *behavior,
-                                       int32_t timestamp) {
+                                       int64_t timestamp) {
     struct zmk_behavior_binding_event event = {
         .position = ZMK_VIRTUAL_KEY_POSITION_COMBO(combo_idx),
         .timestamp = timestamp,
@@ -462,7 +462,7 @@ static inline int press_combo_behavior(int combo_idx, const struct zmk_behavior_
 }
 
 static inline int release_combo_behavior(int combo_idx, const struct zmk_behavior_binding *behavior,
-                                         int32_t timestamp) {
+                                         int64_t timestamp) {
     struct zmk_behavior_binding_event event = {
         .position = ZMK_VIRTUAL_KEY_POSITION_COMBO(combo_idx),
         .timestamp = timestamp,

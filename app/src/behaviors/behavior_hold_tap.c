@@ -467,10 +467,10 @@ static int press_tap_binding(struct active_hold_tap *hold_tap) {
     return zmk_behavior_invoke_binding(&hold_tap->press.tap, event, true);
 }
 
-static int release_hold_binding(struct active_hold_tap *hold_tap) {
+static int release_hold_binding(struct active_hold_tap *hold_tap, int64_t timestamp) {
     struct zmk_behavior_binding_event event = {
         .position = hold_tap->position,
-        .timestamp = hold_tap->timestamp,
+        .timestamp = timestamp,
 #if IS_ENABLED(CONFIG_ZMK_SPLIT)
         .source = hold_tap->source,
 #endif
@@ -479,10 +479,10 @@ static int release_hold_binding(struct active_hold_tap *hold_tap) {
     return zmk_behavior_invoke_binding(&hold_tap->press.hold, event, false);
 }
 
-static int release_tap_binding(struct active_hold_tap *hold_tap) {
+static int release_tap_binding(struct active_hold_tap *hold_tap, int64_t timestamp) {
     struct zmk_behavior_binding_event event = {
         .position = hold_tap->position,
-        .timestamp = hold_tap->timestamp,
+        .timestamp = timestamp,
 #if IS_ENABLED(CONFIG_ZMK_SPLIT)
         .source = hold_tap->source,
 #endif
@@ -506,21 +506,22 @@ static int press_binding(struct active_hold_tap *hold_tap) {
     } else {
         if (hold_tap->press.hold_while_undecided && !hold_tap->press.hold_while_undecided_linger) {
             // time to release the hold before pressing the tap
-            release_hold_binding(hold_tap);
+            release_hold_binding(hold_tap, hold_tap->timestamp);
         }
         return press_tap_binding(hold_tap);
     }
 }
 
-static int release_binding(struct active_hold_tap *hold_tap) {
+// Release the output with the time of the key release, so a sticky key counts from there
+static int release_binding(struct active_hold_tap *hold_tap, int64_t timestamp) {
     if (hold_tap->press.retro_tap && hold_tap->status == STATUS_HOLD_TIMER) {
         return 0;
     }
 
     if (hold_tap->status == STATUS_HOLD_TIMER || hold_tap->status == STATUS_HOLD_INTERRUPT) {
-        return release_hold_binding(hold_tap);
+        return release_hold_binding(hold_tap, timestamp);
     } else {
-        return release_tap_binding(hold_tap);
+        return release_tap_binding(hold_tap, timestamp);
     }
 }
 
@@ -611,12 +612,12 @@ static void decide_hold_tap(struct active_hold_tap *hold_tap,
     release_captured_events();
 }
 
-static void decide_retro_tap(struct active_hold_tap *hold_tap) {
+static void decide_retro_tap(struct active_hold_tap *hold_tap, int64_t timestamp) {
     if (!hold_tap->press.retro_tap) {
         return;
     }
     if (hold_tap->status == STATUS_HOLD_TIMER) {
-        release_binding(hold_tap);
+        release_binding(hold_tap, timestamp);
         LOG_DBG("%d retro tap", hold_tap->position);
         hold_tap->status = STATUS_TAP;
         press_binding(hold_tap);
@@ -724,11 +725,11 @@ static int on_hold_tap_binding_released(struct zmk_behavior_binding *binding,
         zmk_combo_drain_pending();
     }
 
-    decide_retro_tap(hold_tap);
-    release_binding(hold_tap);
+    decide_retro_tap(hold_tap, event.timestamp);
+    release_binding(hold_tap, event.timestamp);
 
     if (hold_tap->press.hold_while_undecided && hold_tap->press.hold_while_undecided_linger) {
-        release_hold_binding(hold_tap);
+        release_hold_binding(hold_tap, event.timestamp);
     }
 
     if (work_cancel_result == -EINPROGRESS) {

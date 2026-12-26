@@ -1,0 +1,46 @@
+#include <dt-bindings/zmk/keys.h>
+#include <behaviors.dtsi>
+#include <dt-bindings/zmk/kscan_mock.h>
+
+/*
+ * The hold is a sticky Shift that lasts 1000 ms after its release. The key is held for 1500 ms.
+ * A is pressed 200 ms after the release and comes out with Shift, since the sticky key counts
+ * from the release of the hold-tap and not from its press. The second time A is pressed 1200 ms
+ * after the release, when the sticky key has ended, and comes out without Shift.
+ */
+
+/ {
+    behaviors {
+        ht_sk: behavior_hold_tap_sticky {
+            compatible = "zmk,behavior-hold-tap";
+            #binding-cells = <2>;
+            flavor = "balanced";
+            tapping-term-ms = <200>;
+            bindings = <&sk>, <&kp>;
+        };
+    };
+
+    keymap {
+        compatible = "zmk,keymap";
+
+        default_layer {
+            bindings = <
+                &ht_sk LEFT_SHIFT F &kp A
+                &none &none
+            >;
+        };
+    };
+};
+
+&kscan {
+    events = <
+        ZMK_MOCK_PRESS(0,0,1500)
+        ZMK_MOCK_RELEASE(0,0,200)
+        ZMK_MOCK_PRESS(0,1,10)
+        ZMK_MOCK_RELEASE(0,1,100)
+        ZMK_MOCK_PRESS(0,0,1500)
+        ZMK_MOCK_RELEASE(0,0,1200)
+        ZMK_MOCK_PRESS(0,1,10)
+        ZMK_MOCK_RELEASE(0,1,10)
+    >;
+};
