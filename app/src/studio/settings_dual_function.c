@@ -35,8 +35,8 @@ BUILD_ASSERT((int)ZMK_SETTINGS_FEATURE_HOLD_TAP_POSITIONS ==
              (int)zmk_settings_FeatureId_FEATURE_HOLD_TAP_POSITIONS);
 BUILD_ASSERT(!DT_HAS_COMPAT_STATUS_OKAY(zmk_behavior_key_actions) ||
                  IS_ENABLED(CONFIG_ZMK_BEHAVIOR_KEY_ACTIONS),
-             "The key_actions behavior needs the hold-tap code. Keep a hold-tap such as &mt in the "
-             "keymap");
+             "The key_actions behavior needs the hold-tap code and CONFIG_ZMK_COMBO_RUNTIME. Keep "
+             "a hold-tap such as &mt in the keymap");
 
 #if IS_ENABLED(CONFIG_ZMK_BEHAVIOR_KEY_ACTIONS)
 

@@ -15,13 +15,10 @@
 
 #include <zmk/behavior.h>
 #include <zmk/combo_pending.h>
+#include <zmk/combo_runtime.h>
 #include <zmk/key_actions.h>
 #include <zmk/keymap.h>
 #include <zmk/settings_store.h>
-
-#if IS_ENABLED(CONFIG_ZMK_COMBO_RUNTIME)
-#include <zmk/combo_runtime.h>
-#endif // IS_ENABLED(CONFIG_ZMK_COMBO_RUNTIME)
 
 #define SLOT_COUNT CONFIG_ZMK_KEY_ACTIONS_SLOTS
 #define KEY_ACTIONS_NODE DT_COMPAT_GET_ANY_STATUS_OKAY(zmk_behavior_key_actions)
@@ -30,6 +27,8 @@ static struct zmk_key_actions slots[SLOT_COUNT];
 static bool is_defined[SLOT_COUNT];
 // Whether the actions were edited since the last load or save
 static bool is_changed[SLOT_COUNT];
+// Whether the last load could not read the record of the slot, one bit each
+static uint32_t unreadable_slots[DIV_ROUND_UP(SLOT_COUNT, 32)];
 // Whether a key or a combo names the slot, as of the last refresh. Only for the thread that holds
 // the store lock.
 static bool is_referenced[SLOT_COUNT];
@@ -115,9 +114,9 @@ static bool is_same_action(const struct zmk_behavior_binding *a,
            a->param2 == b->param2;
 }
 
-// An empty slot that nobody cleared has a record only if the last load could not read it
-static bool is_unreadable(uint16_t slot) {
-    return !is_defined[slot] && !is_changed[slot] &&
+// Look for the record too, since a reset drops the records before the next load
+static bool has_unreadable_record(uint16_t slot) {
+    return (unreadable_slots[slot / 32] & BIT(slot % 32)) &&
            zmk_settings_store_has_record(ZMK_SETTINGS_FEATURE_KEY_ACTIONS, slot);
 }
 
@@ -128,7 +127,7 @@ int zmk_key_actions_set(uint16_t slot, const struct zmk_key_actions *actions) {
         return -EINVAL;
     }
 
-    if (is_unreadable(slot)) {
+    if (has_unreadable_record(slot)) {
         return -EACCES;
     }
 
@@ -214,7 +213,6 @@ static void find_references(void) {
     memset(is_referenced, 0, sizeof(is_referenced));
     zmk_keymap_foreach_binding(note_reference);
 
-#if IS_ENABLED(CONFIG_ZMK_COMBO_RUNTIME)
     // Count a combo that is off too, since it comes back with its output
     for (int slot = 0; slot < CONFIG_ZMK_COMBO_RUNTIME_SLOTS; slot++) {
         struct zmk_combo_config combo;
@@ -224,7 +222,6 @@ static void find_references(void) {
             note_reference(&output);
         }
     }
-#endif // IS_ENABLED(CONFIG_ZMK_COMBO_RUNTIME)
 }
 
 // A slot that nothing refers to loses its record at the next save, but keeps its actions until the
@@ -306,12 +303,17 @@ static void load_slot(uint16_t slot, const uint8_t *buf, size_t len) {
     }
 
     is_defined[slot] = true;
+    WRITE_BIT(unreadable_slots[slot / 32], slot % 32, 0);
 }
 
 static void empty_slot(uint16_t slot) {
     ZMK_SETTINGS_ASSERT_KEY_THREAD();
 
     is_defined[slot] = false;
+    // A restore leaves out readable records too, but it needs a load that could read every record
+    WRITE_BIT(unreadable_slots[slot / 32], slot % 32,
+              zmk_settings_store_unreadable_records() > 0 &&
+                  zmk_settings_store_has_record(ZMK_SETTINGS_FEATURE_KEY_ACTIONS, slot));
 
     for (int i = 0; i < ZMK_KEY_ACTIONS_MAX; i++) {
         remembered[slot][i].valid = false;

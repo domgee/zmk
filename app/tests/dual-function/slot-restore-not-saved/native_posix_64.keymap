@@ -1,0 +1,136 @@
+#include "../dual_keymap.dtsi"
+
+/*
+ * The restore has no slot 0, which is saved. Its save fails, and so does the return to the saved
+ * settings, so it reports that the restored settings are live but not saved. Slot 0 is empty then and its
+ * old record was readable, so a write to it is taken. The save after it is there in the second boot.
+ */
+
+&kscan {
+    events = <
+        /* 14 ms */ ZMK_MOCK_PRESS(0,0,9)
+        /* 24 ms */ ZMK_MOCK_RELEASE(0,0,10)
+    >;
+};
+
+&studio_test {
+    /* request_id: 1 settings { write_slot { feature: FEATURE_KEY_ACTIONS slot: 0 key_actions { tap { behavior_id: 50397 param1: 458779 } hold { behavior_id: 50397 param1: 458976 } } } } */
+    request_60_boot_0 {
+        at-ms = <60>;
+        frame = [ab 08 01 aa 06 1a 1a 18 08 03 22 14 0a 08 08 ba 93 06 10 9b 80 1c 12 08 08 ba 93 06 10 e0 81 1c ad];
+    };
+
+    /* request_id: 2 keymap { set_layer_binding { layer_id: 0 key_position: 0 binding { behavior_id: 56077 } } } */
+    request_62_boot_0 {
+        at-ms = <62>;
+        frame = [ab 08 02 2a 08 12 06 1a 04 08 9a ec 06 ad];
+    };
+
+    /* request_id: 3 keymap { save_changes: true } */
+    request_64_boot_0 {
+        at-ms = <64>;
+        frame = [ab 08 03 2a 02 20 01 ad];
+    };
+
+    /* request_id: 4 settings { restore_begin: true } */
+    request_66_boot_0 {
+        at-ms = <66>;
+        frame = [ab 08 04 aa 06 02 40 01 ad];
+    };
+
+    /* request_id: 5 settings { restore_write { feature: FEATURE_KEYMAP slot: 0 data: "\001\000\000\012\010\000\000\000\335\304\004\000\007\000\000\000\000\000\335\304\005\000\007\000\000\000\000\000\335\304\006\000\007\000\000\000\000\000\335\304\007\000\007\000\000\000\000\000\047\325\001\000\000\000\000\000\000\000\335\304\011\000\007\000\000\000\000\000\335\304\012\000\007\000\000\000\000\000\175\017\000\000\000\000\000\000\000\000\112\254\366\050" } } */
+    request_68_boot_0 {
+        at-ms = <68>;
+        frame = [ab 08 05 aa 06 62 4a 60 08 01 22 5c 01 00 00 0a 08 00 00 00 dd c4 04 00 07 00 00 00 00 00 dd c4 05 00 07 00 00 00 00 00 dd c4 06 00 07 00 00 00 00 00 dd c4 07 00 07 00 00 00 00 00 27 d5 01 00 00 00 00 00 00 00 dd c4 09 00 07 00 00 00 00 00 dd c4 0a 00 07 00 00 00 00 00 7d 0f 00 00 00 00 00 00 00 00 4a ac ac f6 28 ad];
+    };
+
+    /* request_id: 6 settings { restore_write { feature: FEATURE_KEYMAP slot: 1 data: "\001\000\000\012\010\000\000\000\335\304\036\000\007\000\000\000\000\000\335\304\037\000\007\000\000\000\000\000\335\304\040\000\007\000\000\000\000\000\335\304\041\000\007\000\000\000\000\000\353\335\000\000\000\000\000\000\000\000\353\335\000\000\000\000\000\000\000\000\353\335\000\000\000\000\000\000\000\000\353\335\000\000\000\000\000\000\000\000\252\376\140\203" } } */
+    request_70_boot_0 {
+        at-ms = <70>;
+        frame = [ab 08 06 aa 06 64 4a 62 08 01 10 01 22 5c 01 00 00 0a 08 00 00 00 dd c4 1e 00 07 00 00 00 00 00 dd c4 1f 00 07 00 00 00 00 00 dd c4 20 00 07 00 00 00 00 00 dd c4 21 00 07 00 00 00 00 00 eb dd 00 00 00 00 00 00 00 00 eb dd 00 00 00 00 00 00 00 00 eb dd 00 00 00 00 00 00 00 00 eb dd 00 00 00 00 00 00 00 00 aa fe 60 83 ad];
+    };
+
+    fail_store_op_72_boot_0 {
+        at-ms = <72>;
+        command = "fail-store-op";
+        args = <1 1 1>;
+    };
+
+    fail_store_op_74_boot_0 {
+        at-ms = <74>;
+        command = "fail-store-op";
+        args = <0 4 1>;
+    };
+
+    /* request_id: 7 settings { restore_commit { layer_order: "\000\001\377\377\377\377\377\377\377\377\377\377\377\377\377\377\377\377\377\377\377\377\377\377\377\377\377\377\377\377\377\377" } } */
+    request_76_boot_0 {
+        at-ms = <76>;
+        frame = [ab 08 07 aa 06 24 52 22 0a 20 00 01 ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ad];
+    };
+
+    /* request_id: 8 settings { read_slots { feature: FEATURE_KEY_ACTIONS start: 0 count: 80 } } */
+    request_78_boot_0 {
+        at-ms = <78>;
+        frame = [ab 08 08 aa 06 06 12 04 08 03 18 50 ad];
+    };
+
+    /* request_id: 9 keymap { check_unsaved_changes: true } */
+    request_80_boot_0 {
+        at-ms = <80>;
+        frame = [ab 08 09 2a 02 18 01 ad];
+    };
+
+    /* request_id: 10 settings { write_slot { feature: FEATURE_KEY_ACTIONS slot: 0 key_actions { tap { behavior_id: 50397 param1: 458780 } hold { behavior_id: 50397 param1: 458779 } } } } */
+    request_82_boot_0 {
+        at-ms = <82>;
+        frame = [ab 08 0a aa 06 1a 1a 18 08 03 22 14 0a 08 08 ba 93 06 10 9c 80 1c 12 08 08 ba 93 06 10 9b 80 1c ad];
+    };
+
+    /* request_id: 11 keymap { set_layer_binding { layer_id: 0 key_position: 0 binding { behavior_id: 56077 } } } */
+    request_84_boot_0 {
+        at-ms = <84>;
+        frame = [ab 08 0b 2a 08 12 06 1a 04 08 9a ec 06 ad];
+    };
+
+    /* request_id: 12 keymap { save_changes: true } */
+    request_86_boot_0 {
+        at-ms = <86>;
+        frame = [ab 08 0c 2a 02 20 01 ad];
+    };
+
+    /* request_id: 13 keymap { check_unsaved_changes: true } */
+    request_88_boot_0 {
+        at-ms = <88>;
+        frame = [ab 08 0d 2a 02 18 01 ad];
+    };
+
+    log_store_90_boot_0 {
+        at-ms = <90>;
+        command = "log-store";
+    };
+
+    exit_140_boot_0 {
+        at-ms = <140>;
+        command = "exit";
+    };
+
+    /* request_id: 14 settings { read_slots { feature: FEATURE_KEY_ACTIONS start: 0 count: 80 } } */
+    request_60_boot_1 {
+        at-ms = <60>;
+        boot = <1>;
+        frame = [ab 08 0e aa 06 06 12 04 08 03 18 50 ad];
+    };
+
+    /* request_id: 15 keymap { check_unsaved_changes: true } */
+    request_62_boot_1 {
+        at-ms = <62>;
+        boot = <1>;
+        frame = [ab 08 0f 2a 02 18 01 ad];
+    };
+
+    exit_112_boot_1 {
+        at-ms = <112>;
+        boot = <1>;
+        command = "exit";
+    };
+};

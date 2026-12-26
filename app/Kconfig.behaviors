@@ -68,12 +68,13 @@ config ZMK_HOLD_TAP_RUNTIME
       with a global value and a value per key position. The defaults come
       from the zmk,hold-tap-options node of the keymap file.
 
-# The slots can be filled only through the settings store
+# The slots can be filled only through the settings store. It keeps a slot
+# that a combo refers to, and finds the combos only in their runtime slots.
 config ZMK_BEHAVIOR_KEY_ACTIONS
     bool
     default y
     depends on DT_HAS_ZMK_BEHAVIOR_KEY_ACTIONS_ENABLED
-    depends on ZMK_HOLD_TAP_RUNTIME && ZMK_SETTINGS_STORE
+    depends on ZMK_HOLD_TAP_RUNTIME && ZMK_SETTINGS_STORE && ZMK_COMBO_RUNTIME
 
 config ZMK_KEY_ACTIONS_SLOTS
     int "Number of dual-function key slots"
