@@ -1,7 +1,8 @@
 #include "../behavior_keymap.dtsi"
 
 /*
- * The feature list has only the keymap, and requests for slots are unknown
+ * The feature list has only the keymap, and a request for the slots of combos gets the invalid feature
+ * status
  */
 
 &kscan {

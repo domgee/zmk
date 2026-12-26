@@ -1,0 +1,52 @@
+zss: format
+zss: apply took 0 us
+zss: boot state 0, interrupted 0, unreadable 0, saves 0
+pressed: usage_page 0x07 keycode 0x04 implicit_mods 0x00 explicit_mods 0x00
+released: usage_page 0x07 keycode 0x04 implicit_mods 0x00 explicit_mods 0x00
+pressed: usage_page 0x07 keycode 0x05 implicit_mods 0x00 explicit_mods 0x00
+released: usage_page 0x07 keycode 0x05 implicit_mods 0x00 explicit_mods 0x00
+boot 0 usb reply ab0a070801aa06021800ad
+boot 0 usb reply ab0a0608022a021000ad
+boot 0 usb reply ab12042a020801ad
+boot 0 usb reply ab0a070803aa06021800ad
+boot 0 usb reply ab0a0608042a021000ad
+boot 0 usb reply ab0a0808052a0422020801ad
+boot 0 usb reply ab12042a020800ad
+zss: boot 0 state 0, unsaved 0, interrupted 0, unreadable 0, old entries 0, checksum fc27bdfe
+zss: boot 0 records 0001 0002 0400 0401 0c00 0c01
+boot 0 exit
+zss: record 0x0c00 is not readable
+zss: apply took 0 us
+zss: boot state 0, interrupted 0, unreadable 1, saves 1
+pressed: usage_page 0x07 keycode 0x05 implicit_mods 0x00 explicit_mods 0x00
+released: usage_page 0x07 keycode 0x05 implicit_mods 0x00 explicit_mods 0x00
+boot 1 usb reply ab0a0608062a021800ad
+boot 1 usb reply ab0a210807aa061c121a121808011a140a0808ba9306109b801c120808ba9306109b801cad
+zss: boot 1 state 0, unsaved 0, interrupted 0, unreadable 1, old entries 0, checksum fc27bdfe
+zss: boot 1 records 0001 0002 0400 0401 0c00 0c01
+boot 1 usb reply ab0a0608082a021000ad
+boot 1 usb reply ab12042a020801ad
+boot 1 usb reply ab0a0808092a0422020801ad
+boot 1 usb reply ab12042a020800ad
+boot 1 usb reply ab0a06080a2a021800ad
+zss: boot 1 state 0, unsaved 0, interrupted 0, unreadable 1, old entries 0, checksum ecfd0a2a
+zss: boot 1 records 0001 0002 0401 0600 0c00 0c01
+boot 1 exit
+zss: record 0x0c00 is not readable
+zss: record 0x0401 is not readable
+zss: apply took 0 us
+zss: boot state 0, interrupted 0, unreadable 2, saves 2
+pressed: usage_page 0x07 keycode 0x05 implicit_mods 0x00 explicit_mods 0x00
+released: usage_page 0x07 keycode 0x05 implicit_mods 0x00 explicit_mods 0x00
+boot 2 usb reply ab0a06080b2a021800ad
+boot 2 usb reply ab0a21080caa061c121a121808011a140a0808ba9306109b801c120808ba9306109b801cad
+zss: boot 2 state 0, unsaved 0, interrupted 0, unreadable 2, old entries 0, checksum 9abade40
+zss: boot 2 records 0001 0002 0401 0600 0c00 0c01
+boot 2 usb reply ab0a06080d2a021000ad
+boot 2 usb reply ab12042a020801ad
+boot 2 usb reply ab0a08080e2a0422020801ad
+boot 2 usb reply ab12042a020800ad
+boot 2 usb reply ab0a06080f2a021800ad
+zss: boot 2 state 0, unsaved 0, interrupted 0, unreadable 2, old entries 0, checksum 6effbc65
+zss: boot 2 records 0001 0002 0400 0401 0c00 0c01
+boot 2 exit

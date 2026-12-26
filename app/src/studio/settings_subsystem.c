@@ -19,6 +19,7 @@ LOG_MODULE_DECLARE(zmk_studio, CONFIG_ZMK_STUDIO_LOG_LEVEL);
 
 #include <zmk/behavior.h>
 #include <zmk/keymap.h>
+#include <zmk/matrix.h>
 #include <zmk/physical_layouts.h>
 #include <zmk/settings_store.h>
 #include <zmk/studio/rpc.h>
@@ -43,6 +44,8 @@ LOG_MODULE_DECLARE(zmk_studio, CONFIG_ZMK_STUDIO_LOG_LEVEL);
 #endif // IS_ENABLED(CONFIG_ZMK_SPLIT)
 
 #include <pb_encode.h>
+
+#include "settings_slots.h"
 
 ZMK_RPC_SUBSYSTEM(settings)
 
@@ -125,6 +128,7 @@ static void add_storage_info(zmk_settings_Info *info) {
     info->last_save_interrupted = zmk_settings_store_save_interrupted();
     info->unreadable_records = zmk_settings_store_unreadable_records();
     info->last_apply_us = zmk_settings_store_last_apply_us();
+    settings_add_dual_function_info(info);
 }
 
 #else
@@ -347,73 +351,42 @@ zmk_studio_Response restart(const zmk_studio_Request *req) {
 ZMK_RPC_SUBSYSTEM_HANDLER(settings, get_info, ZMK_STUDIO_RPC_HANDLER_UNSECURED);
 ZMK_RPC_SUBSYSTEM_HANDLER(settings, restart, ZMK_STUDIO_RPC_HANDLER_SECURED);
 
-#if IS_ENABLED(CONFIG_ZMK_SETTINGS_STORE) && IS_ENABLED(CONFIG_ZMK_COMBO_RUNTIME)
+#if IS_ENABLED(CONFIG_ZMK_SETTINGS_STORE)
+
+#if IS_ENABLED(CONFIG_ZMK_COMBO_RUNTIME)
 
 BUILD_ASSERT(CONFIG_ZMK_COMBO_RUNTIME_MAX_KEYS <=
                  ARRAY_SIZE(((zmk_settings_Combo *)0)->key_positions),
              "The combo message has no room for this many keys");
 
-static bool encode_combo_slots(pb_ostream_t *stream, const pb_field_t *field, void *const *arg) {
-    // The range is in the argument itself, since the request is gone when the response is encoded
-    uint32_t start = (uintptr_t)*arg >> 8;
-    uint32_t count = (uintptr_t)*arg & 0xFF;
+static bool read_combo(uint16_t slot, zmk_settings_Slot *message) {
+    struct zmk_combo_config config;
+    if (zmk_combo_get(slot, &config) < 0) {
+        return false;
+    }
 
-    for (uint32_t slot = start; slot < start + count; slot++) {
-        struct zmk_combo_config config;
-        if (zmk_combo_get(slot, &config) < 0) {
-            continue;
-        }
+    message->which_record = zmk_settings_Slot_combo_tag;
+    message->record.combo = (zmk_settings_Combo){
+        .key_positions_count = config.key_count,
+        .has_binding = true,
+        // Report what is stored for a behavior that this firmware lacks
+        .binding = {.behavior_id = config.behavior_dev
+                                       ? zmk_behavior_get_local_id(config.behavior_dev)
+                                       : config.unresolved_id,
+                    .param1 = config.param1,
+                    .param2 = config.param2},
+        .layer_mask = config.layer_mask,
+        .window_ms = config.window_ms,
+        .idle_ms = config.idle_ms,
+        .release_on_last_key = config.release_on_last_key,
+        .enabled = config.enabled,
+    };
 
-        zmk_settings_Slot message = {
-            .slot = slot,
-            .which_record = zmk_settings_Slot_combo_tag,
-            .record.combo =
-                {
-                    .key_positions_count = config.key_count,
-                    .has_binding = true,
-                    // Report what is stored for a behavior that this firmware lacks
-                    .binding = {.behavior_id = config.behavior_dev
-                                                   ? zmk_behavior_get_local_id(config.behavior_dev)
-                                                   : config.unresolved_id,
-                                .param1 = config.param1,
-                                .param2 = config.param2},
-                    .layer_mask = config.layer_mask,
-                    .window_ms = config.window_ms,
-                    .idle_ms = config.idle_ms,
-                    .release_on_last_key = config.release_on_last_key,
-                    .enabled = config.enabled,
-                },
-        };
-
-        for (int i = 0; i < config.key_count; i++) {
-            message.record.combo.key_positions[i] = config.key_positions[i];
-        }
-
-        if (!encode_message(stream, field, &zmk_settings_Slot_msg, &message)) {
-            return false;
-        }
+    for (int i = 0; i < config.key_count; i++) {
+        message->record.combo.key_positions[i] = config.key_positions[i];
     }
 
     return true;
-}
-
-zmk_studio_Response read_slots(const zmk_studio_Request *req) {
-    const zmk_settings_ReadSlotsRequest *read_req =
-        &req->subsystem.settings.request_type.read_slots;
-
-    zmk_settings_ReadSlotsResponse resp = zmk_settings_ReadSlotsResponse_init_zero;
-
-    if (read_req->feature != zmk_settings_FeatureId_FEATURE_COMBOS) {
-        resp.status = zmk_settings_ReadSlotsStatus_READ_ERR_INVALID_FEATURE;
-    } else if (read_req->start > CONFIG_ZMK_COMBO_RUNTIME_SLOTS ||
-               read_req->count > CONFIG_ZMK_COMBO_RUNTIME_SLOTS - read_req->start) {
-        resp.status = zmk_settings_ReadSlotsStatus_READ_ERR_INVALID_RANGE;
-    } else {
-        resp.slots.funcs.encode = encode_combo_slots;
-        resp.slots.arg = (void *)(uintptr_t)(read_req->start << 8 | read_req->count);
-    }
-
-    return SETTINGS_RESPONSE(read_slots, resp);
 }
 
 struct combo_change {
@@ -427,10 +400,9 @@ static int set_combo_cb(void *arg) {
     return zmk_combo_set(change->slot, &change->config);
 }
 
-static zmk_settings_WriteSlotResponse write_combo(uint32_t slot, const zmk_settings_Combo *combo) {
-    if (slot >= CONFIG_ZMK_COMBO_RUNTIME_SLOTS) {
-        return zmk_settings_WriteSlotResponse_WRITE_ERR_INVALID_SLOT;
-    }
+static zmk_settings_WriteSlotResponse write_combo(uint16_t slot,
+                                                  const zmk_settings_WriteSlotRequest *request) {
+    const zmk_settings_Combo *combo = &request->record.combo;
 
     // Check the ranges before the values are narrowed
     if (combo->key_positions_count > CONFIG_ZMK_COMBO_RUNTIME_MAX_KEYS) {
@@ -505,20 +477,120 @@ static zmk_settings_WriteSlotResponse write_combo(uint32_t slot, const zmk_setti
     return zmk_settings_WriteSlotResponse_WRITE_OK;
 }
 
+static const struct settings_slots combo_slots = {
+    .feature = zmk_settings_FeatureId_FEATURE_COMBOS,
+    .slot_count = CONFIG_ZMK_COMBO_RUNTIME_SLOTS,
+    .write_tag = zmk_settings_WriteSlotRequest_combo_tag,
+    .read = read_combo,
+    .write = write_combo,
+    .clear = zmk_combo_clear,
+};
+
+#endif // IS_ENABLED(CONFIG_ZMK_COMBO_RUNTIME)
+
+/**
+ * @brief Get how to handle the slots of a feature, or NULL for one that this firmware lacks or that
+ *        has no slots here.
+ */
+static const struct settings_slots *find_slots(uint32_t feature) {
+    static const struct settings_slots *const all_slots[] = {
+#if IS_ENABLED(CONFIG_ZMK_COMBO_RUNTIME)
+        &combo_slots,
+#endif // IS_ENABLED(CONFIG_ZMK_COMBO_RUNTIME)
+#if IS_ENABLED(CONFIG_ZMK_BEHAVIOR_KEY_ACTIONS)
+        &settings_key_actions_slots,
+#endif // IS_ENABLED(CONFIG_ZMK_BEHAVIOR_KEY_ACTIONS)
+#if IS_ENABLED(CONFIG_ZMK_HOLD_TAP_RUNTIME)
+        &settings_hold_tap_global_slots,
+        &settings_hold_tap_position_slots,
+#endif // IS_ENABLED(CONFIG_ZMK_HOLD_TAP_RUNTIME)
+    };
+
+    for (size_t i = 0; i < ARRAY_SIZE(all_slots); i++) {
+        if (all_slots[i]->feature == feature) {
+            return all_slots[i];
+        }
+    }
+
+    return NULL;
+}
+
+// Bits of the range in the argument of the encoder
+#define RANGE_FEATURE_SHIFT 24
+#define RANGE_START_SHIFT 12
+#define RANGE_MASK BIT_MASK(12)
+
+BUILD_ASSERT(sizeof(uintptr_t) >= sizeof(uint32_t), "The range needs 32 bits");
+BUILD_ASSERT(ZMK_KEYMAP_LEN <= RANGE_MASK, "The range has no room for this many key positions");
+#if IS_ENABLED(CONFIG_ZMK_COMBO_RUNTIME)
+BUILD_ASSERT(CONFIG_ZMK_COMBO_RUNTIME_SLOTS <= RANGE_MASK);
+#endif // IS_ENABLED(CONFIG_ZMK_COMBO_RUNTIME)
+#if IS_ENABLED(CONFIG_ZMK_BEHAVIOR_KEY_ACTIONS)
+BUILD_ASSERT(CONFIG_ZMK_KEY_ACTIONS_SLOTS <= RANGE_MASK);
+#endif // IS_ENABLED(CONFIG_ZMK_BEHAVIOR_KEY_ACTIONS)
+
+static bool encode_slots(pb_ostream_t *stream, const pb_field_t *field, void *const *arg) {
+    // The range is in the argument itself, since the request is gone when the response is encoded
+    uint32_t range = (uintptr_t)*arg;
+    const struct settings_slots *slots = find_slots(range >> RANGE_FEATURE_SHIFT);
+    uint32_t start = (range >> RANGE_START_SHIFT) & RANGE_MASK;
+    uint32_t count = range & RANGE_MASK;
+
+    for (uint32_t slot = start; slot < start + count; slot++) {
+        zmk_settings_Slot message = {.slot = slot};
+        if (!slots->read(slot, &message)) {
+            continue;
+        }
+
+        if (!encode_message(stream, field, &zmk_settings_Slot_msg, &message)) {
+            return false;
+        }
+    }
+
+    return true;
+}
+
+zmk_studio_Response read_slots(const zmk_studio_Request *req) {
+    const zmk_settings_ReadSlotsRequest *read_req =
+        &req->subsystem.settings.request_type.read_slots;
+    const struct settings_slots *slots = find_slots(read_req->feature);
+
+    zmk_settings_ReadSlotsResponse resp = zmk_settings_ReadSlotsResponse_init_zero;
+
+    if (!slots) {
+        resp.status = zmk_settings_ReadSlotsStatus_READ_ERR_INVALID_FEATURE;
+    } else if (read_req->start > slots->slot_count ||
+               read_req->count > slots->slot_count - read_req->start) {
+        resp.status = zmk_settings_ReadSlotsStatus_READ_ERR_INVALID_RANGE;
+    } else {
+        uint32_t range = (uint32_t)slots->feature << RANGE_FEATURE_SHIFT |
+                         read_req->start << RANGE_START_SHIFT | read_req->count;
+        resp.slots.funcs.encode = encode_slots;
+        resp.slots.arg = (void *)(uintptr_t)range;
+    }
+
+    return SETTINGS_RESPONSE(read_slots, resp);
+}
+
 zmk_studio_Response write_slot(const zmk_studio_Request *req) {
     const zmk_settings_WriteSlotRequest *write_req =
         &req->subsystem.settings.request_type.write_slot;
+    const struct settings_slots *slots = find_slots(write_req->feature);
 
-    if (write_req->feature != zmk_settings_FeatureId_FEATURE_COMBOS) {
+    if (!slots) {
         return SETTINGS_RESPONSE(write_slot,
                                  zmk_settings_WriteSlotResponse_WRITE_ERR_INVALID_FEATURE);
     }
 
-    if (write_req->which_record != zmk_settings_WriteSlotRequest_combo_tag) {
+    if (write_req->which_record != slots->write_tag) {
         return SETTINGS_RESPONSE(write_slot, zmk_settings_WriteSlotResponse_WRITE_ERR_GENERIC);
     }
 
-    zmk_settings_WriteSlotResponse status = write_combo(write_req->slot, &write_req->record.combo);
+    if (write_req->slot >= slots->slot_count) {
+        return SETTINGS_RESPONSE(write_slot, zmk_settings_WriteSlotResponse_WRITE_ERR_INVALID_SLOT);
+    }
+
+    zmk_settings_WriteSlotResponse status = slots->write(write_req->slot, write_req);
     if (status == zmk_settings_WriteSlotResponse_WRITE_OK) {
         zmk_settings_store_notify_unsaved();
     }
@@ -526,25 +598,35 @@ zmk_studio_Response write_slot(const zmk_studio_Request *req) {
     return SETTINGS_RESPONSE(write_slot, status);
 }
 
-static int clear_combo_cb(void *arg) { return zmk_combo_clear(*(const uint16_t *)arg); }
+struct slot_clear {
+    const struct settings_slots *slots;
+    uint16_t slot;
+};
+
+static int clear_slot_cb(void *arg) {
+    const struct slot_clear *clear = arg;
+
+    return clear->slots->clear(clear->slot);
+}
 
 zmk_studio_Response clear_slot(const zmk_studio_Request *req) {
     const zmk_settings_ClearSlotRequest *clear_req =
         &req->subsystem.settings.request_type.clear_slot;
+    struct slot_clear clear = {.slots = find_slots(clear_req->feature), .slot = clear_req->slot};
 
-    if (clear_req->feature != zmk_settings_FeatureId_FEATURE_COMBOS) {
+    if (!clear.slots) {
         return SETTINGS_RESPONSE(clear_slot,
                                  zmk_settings_ClearSlotResponse_CLEAR_ERR_INVALID_FEATURE);
     }
 
-    if (clear_req->slot >= CONFIG_ZMK_COMBO_RUNTIME_SLOTS) {
+    if (clear_req->slot >= clear.slots->slot_count) {
         return SETTINGS_RESPONSE(clear_slot, zmk_settings_ClearSlotResponse_CLEAR_ERR_INVALID_SLOT);
     }
 
-    uint16_t slot = clear_req->slot;
-    int err = zmk_settings_apply(clear_combo_cb, &slot);
+    int err = zmk_settings_apply(clear_slot_cb, &clear);
     if (err < 0) {
-        LOG_WRN("Failed to clear combo %d (%d)", slot, err);
+        LOG_WRN("Failed to clear slot %d of feature %d (%d)", clear.slot, clear.slots->feature,
+                err);
         return SETTINGS_RESPONSE(clear_slot, zmk_settings_ClearSlotResponse_CLEAR_ERR_GENERIC);
     }
 
@@ -556,10 +638,6 @@ zmk_studio_Response clear_slot(const zmk_studio_Request *req) {
 ZMK_RPC_SUBSYSTEM_HANDLER(settings, read_slots, ZMK_STUDIO_RPC_HANDLER_SECURED);
 ZMK_RPC_SUBSYSTEM_HANDLER(settings, write_slot, ZMK_STUDIO_RPC_HANDLER_SECURED);
 ZMK_RPC_SUBSYSTEM_HANDLER(settings, clear_slot, ZMK_STUDIO_RPC_HANDLER_SECURED);
-
-#endif // IS_ENABLED(CONFIG_ZMK_SETTINGS_STORE) && IS_ENABLED(CONFIG_ZMK_COMBO_RUNTIME)
-
-#if IS_ENABLED(CONFIG_ZMK_SETTINGS_STORE)
 
 zmk_studio_Response backup_read(const zmk_studio_Request *req) {
     const zmk_settings_BackupReadRequest *read_req =

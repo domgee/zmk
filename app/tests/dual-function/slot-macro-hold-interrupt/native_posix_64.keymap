@@ -1,0 +1,44 @@
+#include "../dual_keymap.dtsi"
+
+/*
+ * The hold is a macro. Another key pressed within the hold time decides the tap, and the hold time
+ * alone decides the macro.
+ */
+
+/ {
+    macros {
+        ZMK_MACRO(test_macro, bindings = <&kp M>;)
+    };
+};
+
+&kscan {
+    events = <
+        /* 14 ms */ ZMK_MOCK_PRESS(0,3,9)
+        /* 24 ms */ ZMK_MOCK_RELEASE(0,3,75)
+        /* 100 ms */ ZMK_MOCK_PRESS(0,0,49)
+        /* 150 ms */ ZMK_MOCK_PRESS(0,1,9)
+        /* 160 ms */ ZMK_MOCK_RELEASE(0,1,39)
+        /* 200 ms */ ZMK_MOCK_RELEASE(0,0,199)
+        /* 400 ms */ ZMK_MOCK_PRESS(0,0,299)
+        /* 700 ms */ ZMK_MOCK_RELEASE(0,0,10)
+    >;
+};
+
+&studio_test {
+    /* request_id: 1 settings { write_slot { feature: FEATURE_KEY_ACTIONS slot: 0 key_actions { tap { behavior_id: 50397 param1: 458779 } hold { behavior_id: 38397 } } } } */
+    request_60_boot_0 {
+        at-ms = <60>;
+        frame = [ab 08 01 aa 06 16 1a 14 08 03 22 10 0a 08 08 ba 93 06 10 9b 80 1c 12 04 08 fa d7 04 ad];
+    };
+
+    /* request_id: 2 keymap { set_layer_binding { layer_id: 0 key_position: 0 binding { behavior_id: 56077 } } } */
+    request_62_boot_0 {
+        at-ms = <62>;
+        frame = [ab 08 02 2a 08 12 06 1a 04 08 9a ec 06 ad];
+    };
+
+    exit_750_boot_0 {
+        at-ms = <750>;
+        command = "exit";
+    };
+};

@@ -1,0 +1,37 @@
+zss: format
+zss: apply took 0 us
+zss: boot state 0, interrupted 0, unreadable 0, saves 0
+pressed: usage_page 0x07 keycode 0x07 implicit_mods 0x00 explicit_mods 0x00
+mods 0x00
+released: usage_page 0x07 keycode 0x07 implicit_mods 0x00 explicit_mods 0x00
+mods 0x00
+boot 0 usb reply ab0a070801aa06021800ad
+boot 0 usb reply ab12042a020801ad
+boot 0 usb reply ab0a070802aa06021800ad
+boot 0 usb reply ab0a070803aa06021800ad
+boot 0 usb reply ab0a0608042a021000ad
+boot 0 usb reply ab0a0608052a021000ad
+boot 0 usb reply ab0a0608062a021000ad
+pressed: usage_page 0x07 keycode 0x04 implicit_mods 0x00 explicit_mods 0x00
+mods 0x00
+released: usage_page 0x07 keycode 0x04 implicit_mods 0x00 explicit_mods 0x00
+mods 0x00
+mods 0x01
+mods 0x00
+pressed: usage_page 0x07 keycode 0x04 implicit_mods 0x00 explicit_mods 0x00
+mods 0x00
+released: usage_page 0x07 keycode 0x04 implicit_mods 0x00 explicit_mods 0x00
+mods 0x00
+pressed: usage_page 0x07 keycode 0x04 implicit_mods 0x00 explicit_mods 0x00
+mods 0x00
+released: usage_page 0x07 keycode 0x04 implicit_mods 0x00 explicit_mods 0x00
+mods 0x00
+mods 0x01
+mods 0x00
+buttons 0x01
+buttons 0x00
+pressed: usage_page 0x07 keycode 0x04 implicit_mods 0x00 explicit_mods 0x00
+mods 0x00
+released: usage_page 0x07 keycode 0x04 implicit_mods 0x00 explicit_mods 0x00
+mods 0x00
+boot 0 exit

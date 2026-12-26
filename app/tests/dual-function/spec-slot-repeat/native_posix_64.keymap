@@ -1,0 +1,66 @@
+#include "../dual_keymap.dtsi"
+
+/*
+ * Speculative Hold is on, and both slots have Ctrl as the hold. The tap of slot 0 repeats the A, since
+ * the Ctrl pressed early is no key to repeat. After the click of slot 1 the Repeat still types A.
+ */
+
+&kscan {
+    events = <
+        /* 14 ms */ ZMK_MOCK_PRESS(0,3,9)
+        /* 24 ms */ ZMK_MOCK_RELEASE(0,3,75)
+        /* 100 ms */ ZMK_MOCK_PRESS(0,0,9)
+        /* 110 ms */ ZMK_MOCK_RELEASE(0,0,289)
+        /* 400 ms */ ZMK_MOCK_PRESS(0,1,49)
+        /* 450 ms */ ZMK_MOCK_RELEASE(0,1,249)
+        /* 700 ms */ ZMK_MOCK_PRESS(0,0,9)
+        /* 710 ms */ ZMK_MOCK_RELEASE(0,0,289)
+        /* 1000 ms */ ZMK_MOCK_PRESS(0,2,49)
+        /* 1050 ms */ ZMK_MOCK_RELEASE(0,2,249)
+        /* 1300 ms */ ZMK_MOCK_PRESS(1,1,9)
+        /* 1310 ms */ ZMK_MOCK_RELEASE(1,1,10)
+    >;
+};
+
+&studio_test {
+    /* request_id: 1 settings { write_slot { feature: FEATURE_HOLD_TAP_GLOBAL slot: 0 hold_tap_options { speculative_hold: HOLD_TAP_SWITCH_ON hold_ms: 200 } } } */
+    request_60_boot_0 {
+        at-ms = <60>;
+        frame = [ab 08 01 aa 06 0b 1a 09 08 04 2a 05 18 01 28 c8 01 ad];
+    };
+
+    /* request_id: 2 settings { write_slot { feature: FEATURE_KEY_ACTIONS slot: 0 key_actions { tap { behavior_id: 63384 } hold { behavior_id: 50397 param1: 458976 } } } } */
+    request_62_boot_0 {
+        at-ms = <62>;
+        frame = [ab 08 02 aa 06 16 1a 14 08 03 22 10 0a 04 08 b0 de 07 12 08 08 ba 93 06 10 e0 81 1c ad];
+    };
+
+    /* request_id: 3 settings { write_slot { feature: FEATURE_KEY_ACTIONS slot: 1 key_actions { tap { behavior_id: 15231 param1: 1 } hold { behavior_id: 50397 param1: 458976 } } } } */
+    request_64_boot_0 {
+        at-ms = <64>;
+        frame = [ab 08 03 aa 06 1a 1a 18 08 03 10 01 22 12 0a 06 08 fe ed 01 10 01 12 08 08 ba 93 06 10 e0 81 1c ad];
+    };
+
+    /* request_id: 4 keymap { set_layer_binding { layer_id: 0 key_position: 1 binding { behavior_id: 56077 } } } */
+    request_66_boot_0 {
+        at-ms = <66>;
+        frame = [ab 08 04 2a 0a 12 08 10 01 1a 04 08 9a ec 06 ad];
+    };
+
+    /* request_id: 5 keymap { set_layer_binding { layer_id: 0 key_position: 2 binding { behavior_id: 56077 param1: 1 } } } */
+    request_68_boot_0 {
+        at-ms = <68>;
+        frame = [ab 08 05 2a 0c 12 0a 10 02 1a 06 08 9a ec 06 10 01 ad];
+    };
+
+    /* request_id: 6 keymap { set_layer_binding { layer_id: 0 key_position: 5 binding { behavior_id: 63384 } } } */
+    request_70_boot_0 {
+        at-ms = <70>;
+        frame = [ab 08 06 2a 0a 12 08 10 05 1a 04 08 b0 de 07 ad];
+    };
+
+    exit_1360_boot_0 {
+        at-ms = <1360>;
+        command = "exit";
+    };
+};

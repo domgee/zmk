@@ -1,0 +1,43 @@
+zss: format
+zss: apply took 0 us
+zss: boot state 0, interrupted 0, unreadable 0, saves 0
+pressed: usage_page 0x07 keycode 0x07 implicit_mods 0x00 explicit_mods 0x00
+released: usage_page 0x07 keycode 0x07 implicit_mods 0x00 explicit_mods 0x00
+boot 0 usb reply ab0a070801aa06021800ad
+boot 0 usb reply ab0a0608022a021000ad
+boot 0 usb reply ab12042a020801ad
+boot 0 usb reply ab0a0808032a0422020801ad
+boot 0 usb reply ab12042a020800ad
+zss: boot 0 state 0, unsaved 0, interrupted 0, unreadable 0, old entries 0, checksum e93fcda9
+zss: boot 0 records 0001 0002 0401 0c00
+boot 0 exit
+zss: record 0x0401 is not readable
+zss: apply took 0 us
+zss: boot state 0, interrupted 0, unreadable 1, saves 1
+pressed: usage_page 0x07 keycode 0x07 implicit_mods 0x00 explicit_mods 0x00
+released: usage_page 0x07 keycode 0x07 implicit_mods 0x00 explicit_mods 0x00
+boot 1 usb reply ab0a0608042a021800ad
+zss: boot 1 state 0, unsaved 0, interrupted 0, unreadable 1, old entries 0, checksum 924e166d
+zss: boot 1 records 0001 0002 0401 0c00
+boot 1 usb reply ab0a0608052a021000ad
+boot 1 usb reply ab12042a020801ad
+boot 1 usb reply ab0a0808062a0422020801ad
+boot 1 usb reply ab12042a020800ad
+boot 1 usb reply ab0a0608072a021800ad
+zss: boot 1 state 0, unsaved 0, interrupted 0, unreadable 1, old entries 0, checksum 847d9149
+zss: boot 1 records 0001 0002 0400 0401 0c00
+boot 1 exit
+zss: apply took 0 us
+zss: boot state 0, interrupted 0, unreadable 0, saves 2
+pressed: usage_page 0x07 keycode 0x07 implicit_mods 0x00 explicit_mods 0x00
+released: usage_page 0x07 keycode 0x07 implicit_mods 0x00 explicit_mods 0x00
+boot 2 usb reply ab0a710808aa066c0a6a0801120608021001182012060804100118011206080510011808120608031001185012060801100118021a2208c10110021806200128
+boot 2 usb more f40330e80738a0014002480150d00f58e80760e80768fa01220d120743656e7472616c18012001280158a5575893acab01588db603ad
+boot 2 usb reply ab0a0608092a021801ad
+zss: boot 2 state 0, unsaved 1, interrupted 0, unreadable 0, old entries 0, checksum 23376868
+zss: boot 2 records 0001 0002 0400 0401 0c00
+boot 2 usb reply ab0a08080a2a0422020801ad
+boot 2 usb reply ab0a06080b2a021800ad
+zss: boot 2 state 0, unsaved 0, interrupted 0, unreadable 0, old entries 0, checksum 4e506230
+zss: boot 2 records 0001 0002 0400 0401
+boot 2 exit

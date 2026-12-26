@@ -1,0 +1,49 @@
+zss: format
+zss: apply took 0 us
+zss: boot state 0, interrupted 0, unreadable 0, saves 0
+pressed: usage_page 0x07 keycode 0x07 implicit_mods 0x00 explicit_mods 0x00
+released: usage_page 0x07 keycode 0x07 implicit_mods 0x00 explicit_mods 0x00
+boot 0 usb reply ab0a0e0801aa060912071205220328c801ad
+boot 0 usb reply ab0a070802aa06021200ad
+boot 0 usb reply ab0a070803aa06021800ad
+boot 0 usb reply ab12042a020801ad
+boot 0 usb reply ab0a070804aa06021800ad
+boot 0 usb reply ab0a070805aa06021800ad
+boot 0 usb reply ab0a1f0806aa061a121812162214080210011801200128d00f30e80738e80740fa01ad
+boot 0 usb reply ab0a330807aa062e122c12100802220c080118032001280138ffff03121808072214080310031803200128ffff0330ffff0338ffff03ad
+boot 0 usb reply ab0a0608082a021801ad
+boot 0 usb reply ab0a0808092a0422020801ad
+boot 0 usb reply ab12042a020800ad
+boot 0 usb reply ab0a06080a2a021800ad
+zss: boot 0 state 0, unsaved 0, interrupted 0, unreadable 0, old entries 0, checksum 48dbc9a0
+zss: boot 0 records 0001 0002 1000 1402 1407
+zss: boot 0 record 1000 from 0: 01 56 d0 07 e8 03 e8 03 fa 00 00 00
+zss: boot 0 record 1402 from 0: 01 71 01 00 00 00 ff ff
+boot 0 usb reply ab0a07080baa06021800ad
+boot 0 usb reply ab0a07080caa06021800ad
+boot 0 usb reply ab0a06080d2a021800ad
+boot 0 exit
+zss: apply took 0 us
+zss: boot state 0, interrupted 0, unreadable 0, saves 1
+pressed: usage_page 0x07 keycode 0x07 implicit_mods 0x00 explicit_mods 0x00
+released: usage_page 0x07 keycode 0x07 implicit_mods 0x00 explicit_mods 0x00
+boot 1 usb reply ab0a06080e2a021800ad
+boot 1 usb reply ab0a1f080faa061a121812162214080210011801200128d00f30e80738e80740fa01ad
+boot 1 usb reply ab0a330810aa062e122c12100802220c080118032001280138ffff03121808072214080310031803200128ffff0330ffff0338ffff03ad
+boot 1 usb reply ab0a070811aa06021800ad
+boot 1 usb reply ab12042a020801ad
+boot 1 usb reply ab0a190812aa0614121212100802220c080118032001280138ffff03ad
+boot 1 usb reply ab0a0608132a021801ad
+boot 1 usb reply ab0a0808142a0422020801ad
+boot 1 usb reply ab12042a020800ad
+zss: boot 1 state 0, unsaved 0, interrupted 0, unreadable 0, old entries 0, checksum bc8cf207
+zss: boot 1 records 0001 0002 1000 1402
+boot 1 usb reply ab0a070815aa06022000ad
+boot 1 usb reply ab12042a020801ad
+boot 1 usb reply ab0a0e0816aa060912071205220328c801ad
+boot 1 usb reply ab0a0808172a0422020801ad
+boot 1 usb reply ab12042a020800ad
+boot 1 usb reply ab0a0608182a021800ad
+zss: boot 1 state 0, unsaved 0, interrupted 0, unreadable 0, old entries 0, checksum a0bfd99e
+zss: boot 1 records 0001 0002 1402
+boot 1 exit

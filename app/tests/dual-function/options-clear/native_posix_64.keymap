@@ -1,0 +1,158 @@
+#include "../dual_keymap.dtsi"
+
+/*
+ * The keymap file gives key position 2 a value and a global hold time. A cleared position uses the global
+ * values after a restart as well, so it needs a record. The clear of the global values brings those of
+ * the keymap file back.
+ */
+
+/ {
+    hold_tap_options {
+        compatible = "zmk,hold-tap-options";
+        hold-time-ms = <180>;
+
+        slow_key {
+            positions = <2>;
+            hold-time-ms = <400>;
+        };
+    };
+};
+
+&kscan {
+    events = <
+        /* 14 ms */ ZMK_MOCK_PRESS(0,3,9)
+        /* 24 ms */ ZMK_MOCK_RELEASE(0,3,10)
+    >;
+};
+
+&studio_test {
+    /* request_id: 1 settings { read_slots { feature: FEATURE_HOLD_TAP_GLOBAL start: 0 count: 1 } } */
+    request_60_boot_0 {
+        at-ms = <60>;
+        frame = [ab 08 01 aa 06 06 12 04 08 04 18 01 ad];
+    };
+
+    /* request_id: 2 settings { read_slots { feature: FEATURE_HOLD_TAP_POSITIONS start: 0 count: 8 } } */
+    request_62_boot_0 {
+        at-ms = <62>;
+        frame = [ab 08 02 aa 06 06 12 04 08 05 18 08 ad];
+    };
+
+    /* request_id: 3 keymap { check_unsaved_changes: true } */
+    request_64_boot_0 {
+        at-ms = <64>;
+        frame = [ab 08 03 2a 02 18 01 ad];
+    };
+
+    /* request_id: 4 keymap { save_changes: true } */
+    request_66_boot_0 {
+        at-ms = <66>;
+        frame = [ab 08 04 2a 02 20 01 ad];
+    };
+
+    log_store_68_boot_0 {
+        at-ms = <68>;
+        command = "log-store";
+    };
+
+    /* request_id: 5 settings { write_slot { feature: FEATURE_HOLD_TAP_GLOBAL slot: 0 hold_tap_options { hold_ms: 300 } } } */
+    request_70_boot_0 {
+        at-ms = <70>;
+        frame = [ab 08 05 aa 06 09 1a 07 08 04 2a 03 28 ac ac 02 ad];
+    };
+
+    /* request_id: 6 settings { clear_slot { feature: FEATURE_HOLD_TAP_POSITIONS slot: 2 } } */
+    request_72_boot_0 {
+        at-ms = <72>;
+        frame = [ab 08 06 aa 06 06 22 04 08 05 10 02 ad];
+    };
+
+    /* request_id: 7 settings { read_slots { feature: FEATURE_HOLD_TAP_POSITIONS start: 0 count: 8 } } */
+    request_74_boot_0 {
+        at-ms = <74>;
+        frame = [ab 08 07 aa 06 06 12 04 08 05 18 08 ad];
+    };
+
+    /* request_id: 8 keymap { check_unsaved_changes: true } */
+    request_76_boot_0 {
+        at-ms = <76>;
+        frame = [ab 08 08 2a 02 18 01 ad];
+    };
+
+    /* request_id: 9 keymap { save_changes: true } */
+    request_78_boot_0 {
+        at-ms = <78>;
+        frame = [ab 08 09 2a 02 20 01 ad];
+    };
+
+    log_store_80_boot_0 {
+        at-ms = <80>;
+        command = "log-store";
+    };
+
+    exit_130_boot_0 {
+        at-ms = <130>;
+        command = "exit";
+    };
+
+    /* request_id: 10 settings { read_slots { feature: FEATURE_HOLD_TAP_GLOBAL start: 0 count: 1 } } */
+    request_60_boot_1 {
+        at-ms = <60>;
+        boot = <1>;
+        frame = [ab 08 0a aa 06 06 12 04 08 04 18 01 ad];
+    };
+
+    /* request_id: 11 settings { read_slots { feature: FEATURE_HOLD_TAP_POSITIONS start: 0 count: 8 } } */
+    request_62_boot_1 {
+        at-ms = <62>;
+        boot = <1>;
+        frame = [ab 08 0b aa 06 06 12 04 08 05 18 08 ad];
+    };
+
+    /* request_id: 12 keymap { check_unsaved_changes: true } */
+    request_64_boot_1 {
+        at-ms = <64>;
+        boot = <1>;
+        frame = [ab 08 0c 2a 02 18 01 ad];
+    };
+
+    /* request_id: 13 settings { clear_slot { feature: FEATURE_HOLD_TAP_GLOBAL slot: 0 } } */
+    request_66_boot_1 {
+        at-ms = <66>;
+        boot = <1>;
+        frame = [ab 08 0d aa 06 04 22 02 08 04 ad];
+    };
+
+    /* request_id: 14 settings { read_slots { feature: FEATURE_HOLD_TAP_GLOBAL start: 0 count: 1 } } */
+    request_68_boot_1 {
+        at-ms = <68>;
+        boot = <1>;
+        frame = [ab 08 0e aa 06 06 12 04 08 04 18 01 ad];
+    };
+
+    /* request_id: 15 keymap { check_unsaved_changes: true } */
+    request_70_boot_1 {
+        at-ms = <70>;
+        boot = <1>;
+        frame = [ab 08 0f 2a 02 18 01 ad];
+    };
+
+    /* request_id: 16 keymap { save_changes: true } */
+    request_72_boot_1 {
+        at-ms = <72>;
+        boot = <1>;
+        frame = [ab 08 10 2a 02 20 01 ad];
+    };
+
+    log_store_74_boot_1 {
+        at-ms = <74>;
+        boot = <1>;
+        command = "log-store";
+    };
+
+    exit_124_boot_1 {
+        at-ms = <124>;
+        boot = <1>;
+        command = "exit";
+    };
+};

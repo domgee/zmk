@@ -1,0 +1,95 @@
+#include "../dual_keymap.dtsi"
+
+/*
+ * The save that drops the record of the slot fails, so the change is still unsaved, and the next save
+ * drops the record.
+ */
+
+&kscan {
+    events = <
+        /* 14 ms */ ZMK_MOCK_PRESS(0,3,9)
+        /* 24 ms */ ZMK_MOCK_RELEASE(0,3,10)
+    >;
+};
+
+&studio_test {
+    /* request_id: 1 settings { write_slot { feature: FEATURE_KEY_ACTIONS slot: 0 key_actions { tap { behavior_id: 50397 param1: 458779 } hold { behavior_id: 50397 param1: 458779 } } } } */
+    request_60_boot_0 {
+        at-ms = <60>;
+        frame = [ab 08 01 aa 06 1a 1a 18 08 03 22 14 0a 08 08 ba 93 06 10 9b 80 1c 12 08 08 ba 93 06 10 9b 80 1c ad];
+    };
+
+    /* request_id: 2 keymap { set_layer_binding { layer_id: 0 key_position: 0 binding { behavior_id: 56077 } } } */
+    request_62_boot_0 {
+        at-ms = <62>;
+        frame = [ab 08 02 2a 08 12 06 1a 04 08 9a ec 06 ad];
+    };
+
+    /* request_id: 3 keymap { save_changes: true } */
+    request_64_boot_0 {
+        at-ms = <64>;
+        frame = [ab 08 03 2a 02 20 01 ad];
+    };
+
+    log_store_66_boot_0 {
+        at-ms = <66>;
+        command = "log-store";
+    };
+
+    /* request_id: 4 keymap { set_layer_binding { layer_id: 0 key_position: 0 binding { behavior_id: 50397 param1: 458756 } } } */
+    request_68_boot_0 {
+        at-ms = <68>;
+        frame = [ab 08 04 2a 0c 12 0a 1a 08 08 ba 93 06 10 84 80 1c ad];
+    };
+
+    /* request_id: 5 keymap { check_unsaved_changes: true } */
+    request_70_boot_0 {
+        at-ms = <70>;
+        frame = [ab 08 05 2a 02 18 01 ad];
+    };
+
+    fail_store_op_72_boot_0 {
+        at-ms = <72>;
+        command = "fail-store-op";
+        args = <1 1 1>;
+    };
+
+    /* request_id: 6 keymap { save_changes: true } */
+    request_74_boot_0 {
+        at-ms = <74>;
+        frame = [ab 08 06 2a 02 20 01 ad];
+    };
+
+    /* request_id: 7 keymap { check_unsaved_changes: true } */
+    request_76_boot_0 {
+        at-ms = <76>;
+        frame = [ab 08 07 2a 02 18 01 ad];
+    };
+
+    log_store_78_boot_0 {
+        at-ms = <78>;
+        command = "log-store";
+    };
+
+    /* request_id: 8 keymap { save_changes: true } */
+    request_80_boot_0 {
+        at-ms = <80>;
+        frame = [ab 08 08 2a 02 20 01 ad];
+    };
+
+    /* request_id: 9 keymap { check_unsaved_changes: true } */
+    request_82_boot_0 {
+        at-ms = <82>;
+        frame = [ab 08 09 2a 02 18 01 ad];
+    };
+
+    log_store_84_boot_0 {
+        at-ms = <84>;
+        command = "log-store";
+    };
+
+    exit_134_boot_0 {
+        at-ms = <134>;
+        command = "exit";
+    };
+};

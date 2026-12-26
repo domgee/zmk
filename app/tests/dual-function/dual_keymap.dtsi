@@ -1,0 +1,31 @@
+/*
+ * Copyright (c) 2026 The ZMK Contributors
+ *
+ * SPDX-License-Identifier: MIT
+ */
+
+/* The dual-function keys are in no keymap file, so keep their behavior and the hold-taps they need */
+#define ZMK_BEHAVIORS_KEEP_ALL
+#define STUDIO_TEST_KEYS 8
+
+#include "../studio/common.dtsi"
+
+/ {
+    keymap {
+        compatible = "zmk,keymap";
+
+        default_layer {
+            bindings = <
+                &kp A &kp B &kp C &kp D
+                &mo 1 &kp F &kp G &studio_unlock
+            >;
+        };
+
+        second_layer {
+            bindings = <
+                &kp N1 &kp N2 &kp N3 &kp N4
+                &trans &trans &trans &trans
+            >;
+        };
+    };
+};

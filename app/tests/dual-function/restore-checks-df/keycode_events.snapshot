@@ -1,0 +1,42 @@
+zss: format
+zss: apply took 0 us
+zss: boot state 0, interrupted 0, unreadable 0, saves 0
+boot 0 usb reply ab120412020801ad
+boot 0 usb reply ab0a070801aa06024000ad
+boot 0 usb reply ab0a070802aa06024800ad
+boot 0 usb reply ab0a070803aa06024800ad
+boot 0 usb reply ab0a070804aa06024800ad
+boot 0 usb reply ab0a090805aa060452020808ad
+boot 0 usb reply ab0a070806aa06024000ad
+boot 0 usb reply ab0a070807aa06024800ad
+boot 0 usb reply ab0a070808aa06024800ad
+boot 0 usb reply ab0a070809aa06024800ad
+boot 0 usb reply ab0a07080aaa06024800ad
+boot 0 usb reply ab0a0d080baa06085206080610031807ad
+boot 0 usb reply ab0a07080caa06024000ad
+boot 0 usb reply ab0a07080daa06024800ad
+boot 0 usb reply ab0a07080eaa06024800ad
+boot 0 usb reply ab0a07080faa06024800ad
+boot 0 usb reply ab0a0d0810aa06085206080610031806ad
+boot 0 usb reply ab0a070811aa06024000ad
+boot 0 usb reply ab0a070812aa06024800ad
+boot 0 usb reply ab0a070813aa06024800ad
+boot 0 usb reply ab0a070814aa06024800ad
+boot 0 usb reply ab0a0b0815aa0606520408061004ad
+boot 0 usb reply ab0a070816aa06024000ad
+boot 0 usb reply ab0a070817aa06024800ad
+boot 0 usb reply ab0a070818aa06024800ad
+boot 0 usb reply ab0a070819aa06024800ad
+boot 0 usb reply ab0a0d081aaa06085206080610051805ad
+boot 0 usb reply ab0a07081baa06021200ad
+boot 0 usb reply ab0a06081c2a021800ad
+boot 0 usb reply ab0a07081daa06024000ad
+boot 0 usb reply ab0a07081eaa06024800ad
+boot 0 usb reply ab0a07081faa06024800ad
+zss: apply took 0 us
+boot 0 usb reply ab0a070820aa06025200ad
+boot 0 usb reply ab0a070821aa06021200ad
+boot 0 usb reply ab0a0608222a021800ad
+pressed: usage_page 0x07 keycode 0x05 implicit_mods 0x00 explicit_mods 0x00
+released: usage_page 0x07 keycode 0x05 implicit_mods 0x00 explicit_mods 0x00
+boot 0 exit

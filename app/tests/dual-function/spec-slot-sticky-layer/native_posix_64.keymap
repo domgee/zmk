@@ -1,0 +1,52 @@
+#include "../dual_keymap.dtsi"
+
+/*
+ * Speculative Hold is on, and the slot is on the second layer with a click as the tap and Ctrl as the
+ * hold. The Ctrl pressed early does not use up the sticky layer, so B types 2 after the click.
+ */
+
+&kscan {
+    events = <
+        /* 14 ms */ ZMK_MOCK_PRESS(0,3,9)
+        /* 24 ms */ ZMK_MOCK_RELEASE(0,3,75)
+        /* 100 ms */ ZMK_MOCK_PRESS(0,2,9)
+        /* 110 ms */ ZMK_MOCK_RELEASE(0,2,189)
+        /* 300 ms */ ZMK_MOCK_PRESS(0,0,49)
+        /* 350 ms */ ZMK_MOCK_RELEASE(0,0,149)
+        /* 500 ms */ ZMK_MOCK_PRESS(0,1,9)
+        /* 510 ms */ ZMK_MOCK_RELEASE(0,1,89)
+        /* 600 ms */ ZMK_MOCK_PRESS(0,1,9)
+        /* 610 ms */ ZMK_MOCK_RELEASE(0,1,10)
+    >;
+};
+
+&studio_test {
+    /* request_id: 1 settings { write_slot { feature: FEATURE_HOLD_TAP_GLOBAL slot: 0 hold_tap_options { speculative_hold: HOLD_TAP_SWITCH_ON hold_ms: 200 } } } */
+    request_60_boot_0 {
+        at-ms = <60>;
+        frame = [ab 08 01 aa 06 0b 1a 09 08 04 2a 05 18 01 28 c8 01 ad];
+    };
+
+    /* request_id: 2 settings { write_slot { feature: FEATURE_KEY_ACTIONS slot: 0 key_actions { tap { behavior_id: 15231 param1: 1 } hold { behavior_id: 50397 param1: 458976 } } } } */
+    request_62_boot_0 {
+        at-ms = <62>;
+        frame = [ab 08 02 aa 06 18 1a 16 08 03 22 12 0a 06 08 fe ed 01 10 01 12 08 08 ba 93 06 10 e0 81 1c ad];
+    };
+
+    /* request_id: 3 keymap { set_layer_binding { layer_id: 1 key_position: 0 binding { behavior_id: 56077 } } } */
+    request_64_boot_0 {
+        at-ms = <64>;
+        frame = [ab 08 03 2a 0a 12 08 08 01 1a 04 08 9a ec 06 ad];
+    };
+
+    /* request_id: 4 keymap { set_layer_binding { layer_id: 0 key_position: 2 binding { behavior_id: 16807 param1: 1 } } } */
+    request_66_boot_0 {
+        at-ms = <66>;
+        frame = [ab 08 04 2a 0c 12 0a 10 02 1a 06 08 ce 86 02 10 01 ad];
+    };
+
+    exit_660_boot_0 {
+        at-ms = <660>;
+        command = "exit";
+    };
+};

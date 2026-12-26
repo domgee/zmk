@@ -1,0 +1,173 @@
+#include "../dual_keymap.dtsi"
+
+/*
+ * The hold of the stored slot has a behavior that the firmware lacks. The key types its tap, does
+ * nothing for the hold, and lets the other key type. The slot is read as it is, and the old action can
+ * be written back after a change of it, while no other unknown one is taken.
+ */
+
+&kscan {
+    events = <
+        /* 14 ms */ ZMK_MOCK_PRESS(0,0,9)
+        /* 24 ms */ ZMK_MOCK_RELEASE(0,0,75)
+        /* 100 ms */ ZMK_MOCK_PRESS(0,0,299)
+        /* 400 ms */ ZMK_MOCK_RELEASE(0,0,99)
+        /* 500 ms */ ZMK_MOCK_PRESS(0,0,249)
+        /* 750 ms */ ZMK_MOCK_PRESS(0,1,9)
+        /* 760 ms */ ZMK_MOCK_RELEASE(0,1,39)
+        /* 800 ms */ ZMK_MOCK_RELEASE(0,0,10)
+    >;
+};
+
+&studio_test {
+    /* request_id: 1 settings { write_slot { feature: FEATURE_KEY_ACTIONS slot: 0 key_actions { tap { behavior_id: 50397 param1: 458779 } hold { behavior_id: 50397 param1: 458976 } } } } */
+    request_900_boot_0 {
+        at-ms = <900>;
+        frame = [ab 08 01 aa 06 1a 1a 18 08 03 22 14 0a 08 08 ba 93 06 10 9b 80 1c 12 08 08 ba 93 06 10 e0 81 1c ad];
+    };
+
+    /* request_id: 2 keymap { set_layer_binding { layer_id: 0 key_position: 0 binding { behavior_id: 56077 } } } */
+    request_902_boot_0 {
+        at-ms = <902>;
+        frame = [ab 08 02 2a 08 12 06 1a 04 08 9a ec 06 ad];
+    };
+
+    /* request_id: 3 keymap { save_changes: true } */
+    request_904_boot_0 {
+        at-ms = <904>;
+        frame = [ab 08 03 2a 02 20 01 ad];
+    };
+
+    change_record_906_boot_0 {
+        at-ms = <906>;
+        command = "change-record";
+        args = <3072 14 146 1>;
+    };
+
+    change_record_908_boot_0 {
+        at-ms = <908>;
+        command = "change-record";
+        args = <3072 15 16 1>;
+    };
+
+    log_record_910_boot_0 {
+        at-ms = <910>;
+        command = "log-record";
+        args = <3072 0 24>;
+    };
+
+    exit_960_boot_0 {
+        at-ms = <960>;
+        command = "exit";
+    };
+
+    /* request_id: 4 keymap { check_unsaved_changes: true } */
+    request_900_boot_1 {
+        at-ms = <900>;
+        boot = <1>;
+        frame = [ab 08 04 2a 02 18 01 ad];
+    };
+
+    /* request_id: 5 settings { read_slots { feature: FEATURE_KEY_ACTIONS start: 0 count: 1 } } */
+    request_902_boot_1 {
+        at-ms = <902>;
+        boot = <1>;
+        frame = [ab 08 05 aa 06 06 12 04 08 03 18 01 ad];
+    };
+
+    /* request_id: 6 settings { write_slot { feature: FEATURE_KEY_ACTIONS slot: 0 key_actions { tap { behavior_id: 50397 param1: 458779 } hold { behavior_id: 50397 param1: 458977 } } } } */
+    request_904_boot_1 {
+        at-ms = <904>;
+        boot = <1>;
+        frame = [ab 08 06 aa 06 1a 1a 18 08 03 22 14 0a 08 08 ba 93 06 10 9b 80 1c 12 08 08 ba 93 06 10 e1 81 1c ad];
+    };
+
+    /* request_id: 7 settings { write_slot { feature: FEATURE_KEY_ACTIONS slot: 0 key_actions { tap { behavior_id: 50397 param1: 458779 } hold { behavior_id: 4242 param1: 458976 } } } } */
+    request_906_boot_1 {
+        at-ms = <906>;
+        boot = <1>;
+        frame = [ab 08 07 aa 06 19 1a 17 08 03 22 13 0a 08 08 ba 93 06 10 9b 80 1c 12 07 08 a4 42 10 e0 81 1c ad];
+    };
+
+    /* request_id: 8 settings { read_slots { feature: FEATURE_KEY_ACTIONS start: 0 count: 1 } } */
+    request_908_boot_1 {
+        at-ms = <908>;
+        boot = <1>;
+        frame = [ab 08 08 aa 06 06 12 04 08 03 18 01 ad];
+    };
+
+    /* request_id: 9 settings { write_slot { feature: FEATURE_KEY_ACTIONS slot: 0 key_actions { tap { behavior_id: 50397 param1: 458779 } hold { behavior_id: 4243 param1: 458976 } } } } */
+    request_910_boot_1 {
+        at-ms = <910>;
+        boot = <1>;
+        frame = [ab 08 09 aa 06 19 1a 17 08 03 22 13 0a 08 08 ba 93 06 10 9b 80 1c 12 07 08 a6 42 10 e0 81 1c ad];
+    };
+
+    /* request_id: 10 settings { write_slot { feature: FEATURE_KEY_ACTIONS slot: 0 key_actions { tap { behavior_id: 50397 param1: 458779 } hold { behavior_id: 4242 param1: 458977 } } } } */
+    request_912_boot_1 {
+        at-ms = <912>;
+        boot = <1>;
+        frame = [ab 08 0a aa 06 19 1a 17 08 03 22 13 0a 08 08 ba 93 06 10 9b 80 1c 12 07 08 a4 42 10 e1 81 1c ad];
+    };
+
+    /* request_id: 11 settings { write_slot { feature: FEATURE_KEY_ACTIONS slot: 0 key_actions { tap { behavior_id: 4242 param1: 458976 } hold { behavior_id: 50397 param1: 458779 } } } } */
+    request_914_boot_1 {
+        at-ms = <914>;
+        boot = <1>;
+        frame = [ab 08 0b aa 06 19 1a 17 08 03 22 13 0a 07 08 a4 42 10 e0 81 1c 12 08 08 ba 93 06 10 9b 80 1c ad];
+    };
+
+    /* request_id: 12 settings { write_slot { feature: FEATURE_KEY_ACTIONS slot: 1 key_actions { tap { behavior_id: 50397 param1: 458779 } hold { behavior_id: 4242 param1: 458976 } } } } */
+    request_916_boot_1 {
+        at-ms = <916>;
+        boot = <1>;
+        frame = [ab 08 0c aa 06 1b 1a 19 08 03 10 01 22 13 0a 08 08 ba 93 06 10 9b 80 1c 12 07 08 a4 42 10 e0 81 1c ad];
+    };
+
+    /* request_id: 13 settings { write_slot { feature: FEATURE_KEY_ACTIONS slot: 0 key_actions { tap { behavior_id: 50397 param1: 458780 } hold { behavior_id: 4242 param1: 458976 } } } } */
+    request_918_boot_1 {
+        at-ms = <918>;
+        boot = <1>;
+        frame = [ab 08 0d aa 06 19 1a 17 08 03 22 13 0a 08 08 ba 93 06 10 9c 80 1c 12 07 08 a4 42 10 e0 81 1c ad];
+    };
+
+    /* request_id: 14 keymap { save_changes: true } */
+    request_920_boot_1 {
+        at-ms = <920>;
+        boot = <1>;
+        frame = [ab 08 0e 2a 02 20 01 ad];
+    };
+
+    /* request_id: 15 keymap { check_unsaved_changes: true } */
+    request_922_boot_1 {
+        at-ms = <922>;
+        boot = <1>;
+        frame = [ab 08 0f 2a 02 18 01 ad];
+    };
+
+    log_record_924_boot_1 {
+        at-ms = <924>;
+        boot = <1>;
+        command = "log-record";
+        args = <3072 0 24>;
+    };
+
+    log_record_926_boot_1 {
+        at-ms = <926>;
+        boot = <1>;
+        command = "log-record";
+        args = <3584 0 24>;
+    };
+
+    log_store_928_boot_1 {
+        at-ms = <928>;
+        boot = <1>;
+        command = "log-store";
+    };
+
+    exit_978_boot_1 {
+        at-ms = <978>;
+        boot = <1>;
+        command = "exit";
+    };
+};

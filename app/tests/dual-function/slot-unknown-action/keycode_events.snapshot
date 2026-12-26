@@ -1,0 +1,43 @@
+zss: format
+zss: apply took 0 us
+zss: boot state 0, interrupted 0, unreadable 0, saves 0
+pressed: usage_page 0x07 keycode 0x04 implicit_mods 0x00 explicit_mods 0x00
+released: usage_page 0x07 keycode 0x04 implicit_mods 0x00 explicit_mods 0x00
+pressed: usage_page 0x07 keycode 0x04 implicit_mods 0x00 explicit_mods 0x00
+released: usage_page 0x07 keycode 0x04 implicit_mods 0x00 explicit_mods 0x00
+pressed: usage_page 0x07 keycode 0x04 implicit_mods 0x00 explicit_mods 0x00
+pressed: usage_page 0x07 keycode 0x05 implicit_mods 0x00 explicit_mods 0x00
+released: usage_page 0x07 keycode 0x05 implicit_mods 0x00 explicit_mods 0x00
+released: usage_page 0x07 keycode 0x04 implicit_mods 0x00 explicit_mods 0x00
+boot 0 usb reply ab0a070801aa06021800ad
+boot 0 usb reply ab0a0608022a021000ad
+boot 0 usb reply ab12042a020801ad
+boot 0 usb reply ab0a0808032a0422020801ad
+boot 0 usb reply ab12042a020800ad
+zss: boot 0 record 0c00 from 0: 01 03 00 00 dd c4 1b 00 07 00 00 00 00 00 92 10 e0 00 07 00 00 00 00 00
+boot 0 exit
+zss: apply took 0 us
+zss: boot state 0, interrupted 0, unreadable 0, saves 1
+pressed: usage_page 0x07 keycode 0x1B implicit_mods 0x00 explicit_mods 0x00
+released: usage_page 0x07 keycode 0x1B implicit_mods 0x00 explicit_mods 0x00
+pressed: usage_page 0x07 keycode 0x05 implicit_mods 0x00 explicit_mods 0x00
+released: usage_page 0x07 keycode 0x05 implicit_mods 0x00 explicit_mods 0x00
+boot 1 usb reply ab0a0608042a021800ad
+boot 1 usb reply ab0a1e0805aa0619121712151a130a0808ba9306109b801c120708a44210e0811cad
+boot 1 usb reply ab0a070806aa06021800ad
+boot 1 usb reply ab12042a020801ad
+boot 1 usb reply ab0a070807aa06021800ad
+boot 1 usb reply ab0a1e0808aa0619121712151a130a0808ba9306109b801c120708a44210e0811cad
+boot 1 usb reply ab0a070809aa06021804ad
+boot 1 usb reply ab0a07080aaa06021804ad
+boot 1 usb reply ab0a07080baa06021804ad
+boot 1 usb reply ab0a07080caa06021804ad
+boot 1 usb reply ab0a07080daa06021800ad
+boot 1 usb reply ab0a08080e2a0422020801ad
+boot 1 usb reply ab12042a020800ad
+boot 1 usb reply ab0a06080f2a021800ad
+zss: boot 1 record 0c00 from 0:
+zss: boot 1 record 0e00 from 0: 01 03 00 00 dd c4 1c 00 07 00 00 00 00 00 92 10 e0 00 07 00 00 00 00 00
+zss: boot 1 state 0, unsaved 0, interrupted 0, unreadable 0, old entries 0, checksum 478e5c35
+zss: boot 1 records 0001 0002 0400 0e00
+boot 1 exit

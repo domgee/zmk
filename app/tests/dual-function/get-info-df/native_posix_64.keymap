@@ -1,0 +1,48 @@
+#include "../dual_keymap.dtsi"
+
+/*
+ * The three features, the limits of their settings and the behaviors that a slot refuses
+ */
+
+/ {
+    behaviors {
+        test_dance: test_dance {
+            compatible = "zmk,behavior-tap-dance";
+            #binding-cells = <0>;
+            tapping-term-ms = <200>;
+            bindings = <&kp A>, <&kp B>;
+        };
+    };
+};
+
+&kscan {
+    events = <
+        /* 14 ms */ ZMK_MOCK_PRESS(0,3,9)
+        /* 24 ms */ ZMK_MOCK_RELEASE(0,3,10)
+    >;
+};
+
+&studio_test {
+    /* request_id: 1 settings { get_info: true } */
+    request_60_boot_0 {
+        at-ms = <60>;
+        frame = [ab 08 01 aa 06 02 08 01 ad];
+    };
+
+    /* request_id: 2 behaviors { list_all_behaviors: true } */
+    request_62_boot_0 {
+        at-ms = <62>;
+        frame = [ab 08 02 22 02 08 01 ad];
+    };
+
+    /* request_id: 3 behaviors { get_behavior_details { behavior_id: 56077 } } */
+    request_64_boot_0 {
+        at-ms = <64>;
+        frame = [ab 08 03 22 06 12 04 08 8d b6 03 ad];
+    };
+
+    exit_114_boot_0 {
+        at-ms = <114>;
+        command = "exit";
+    };
+};

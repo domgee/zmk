@@ -1,0 +1,177 @@
+#include "../dual_keymap.dtsi"
+
+/*
+ * Requests 1 to 9 have a time out of range, 10 to 16 another field out of range, where a wrong field
+ * goes before a wrong time. Requests 17 to 21 name no slot, no record or a range past the end. Nothing
+ * changes.
+ */
+
+&kscan {
+    events = <
+        /* 14 ms */ ZMK_MOCK_PRESS(0,3,9)
+        /* 24 ms */ ZMK_MOCK_RELEASE(0,3,10)
+    >;
+};
+
+&studio_test {
+    /* request_id: 1 settings { write_slot { feature: FEATURE_HOLD_TAP_GLOBAL slot: 0 hold_tap_options { hold_ms: 0 quick_tap_ms: 1 } } } */
+    request_60_boot_0 {
+        at-ms = <60>;
+        frame = [ab 08 01 aa 06 08 1a 06 08 04 2a 02 30 01 ad];
+    };
+
+    /* request_id: 2 settings { write_slot { feature: FEATURE_HOLD_TAP_GLOBAL slot: 0 hold_tap_options { hold_ms: 2001 } } } */
+    request_62_boot_0 {
+        at-ms = <62>;
+        frame = [ab 08 02 aa 06 09 1a 07 08 04 2a 03 28 d1 0f ad];
+    };
+
+    /* request_id: 3 settings { write_slot { feature: FEATURE_HOLD_TAP_GLOBAL slot: 0 hold_tap_options { hold_ms: 200 quick_tap_ms: 1001 } } } */
+    request_64_boot_0 {
+        at-ms = <64>;
+        frame = [ab 08 03 aa 06 0c 1a 0a 08 04 2a 06 28 c8 01 30 e9 07 ad];
+    };
+
+    /* request_id: 4 settings { write_slot { feature: FEATURE_HOLD_TAP_GLOBAL slot: 0 hold_tap_options { hold_ms: 200 prior_idle_ms: 1001 } } } */
+    request_66_boot_0 {
+        at-ms = <66>;
+        frame = [ab 08 04 aa 06 0c 1a 0a 08 04 2a 06 28 c8 01 38 e9 07 ad];
+    };
+
+    /* request_id: 5 settings { write_slot { feature: FEATURE_HOLD_TAP_GLOBAL slot: 0 hold_tap_options { hold_ms: 200 flow_ms: 251 } } } */
+    request_68_boot_0 {
+        at-ms = <68>;
+        frame = [ab 08 05 aa 06 0c 1a 0a 08 04 2a 06 28 c8 01 40 fb 01 ad];
+    };
+
+    /* request_id: 6 settings { write_slot { feature: FEATURE_HOLD_TAP_GLOBAL slot: 0 hold_tap_options { hold_ms: 65535 } } } */
+    request_70_boot_0 {
+        at-ms = <70>;
+        frame = [ab 08 06 aa 06 0a 1a 08 08 04 2a 04 28 ff ff 03 ad];
+    };
+
+    /* request_id: 7 settings { write_slot { feature: FEATURE_HOLD_TAP_GLOBAL slot: 0 hold_tap_options { hold_ms: 65736 } } } */
+    request_72_boot_0 {
+        at-ms = <72>;
+        frame = [ab 08 07 aa 06 0a 1a 08 08 04 2a 04 28 c8 81 04 ad];
+    };
+
+    /* request_id: 8 settings { write_slot { feature: FEATURE_HOLD_TAP_POSITIONS slot: 0 hold_tap_options { mode: HOLD_TAP_MODE_USE_GLOBAL chordal_hold: HOLD_TAP_SWITCH_USE_GLOBAL speculative_hold: HOLD_TAP_SWITCH_USE_GLOBAL retro_tapping: HOLD_TAP_SWITCH_USE_GLOBAL hold_ms: 0 quick_tap_ms: 65535 prior_idle_ms: 65535 } } } */
+    request_74_boot_0 {
+        at-ms = <74>;
+        frame = [ab 08 08 aa 06 16 1a 14 08 05 2a 10 08 03 10 03 18 03 20 03 30 ff ff 03 38 ff ff 03 ad];
+    };
+
+    /* request_id: 9 settings { write_slot { feature: FEATURE_HOLD_TAP_POSITIONS slot: 0 hold_tap_options { mode: HOLD_TAP_MODE_USE_GLOBAL chordal_hold: HOLD_TAP_SWITCH_USE_GLOBAL speculative_hold: HOLD_TAP_SWITCH_USE_GLOBAL retro_tapping: HOLD_TAP_SWITCH_USE_GLOBAL hold_ms: 65535 quick_tap_ms: 131071 prior_idle_ms: 65535 } } } */
+    request_76_boot_0 {
+        at-ms = <76>;
+        frame = [ab 08 09 aa 06 1a 1a 18 08 05 2a 14 08 03 10 03 18 03 20 03 28 ff ff 03 30 ff ff 07 38 ff ff 03 ad];
+    };
+
+    /* request_id: 10 settings { write_slot { feature: FEATURE_HOLD_TAP_GLOBAL slot: 0 hold_tap_options { mode: HOLD_TAP_MODE_USE_GLOBAL hold_ms: 200 } } } */
+    request_78_boot_0 {
+        at-ms = <78>;
+        frame = [ab 08 0a aa 06 0b 1a 09 08 04 2a 05 08 03 28 c8 01 ad];
+    };
+
+    /* request_id: 11 settings { write_slot { feature: FEATURE_HOLD_TAP_GLOBAL slot: 0 hold_tap_options { chordal_hold: 2 hold_ms: 200 } } } */
+    request_80_boot_0 {
+        at-ms = <80>;
+        frame = [ab 08 0b aa 06 0b 1a 09 08 04 2a 05 10 02 28 c8 01 ad];
+    };
+
+    /* request_id: 12 settings { write_slot { feature: FEATURE_HOLD_TAP_GLOBAL slot: 0 hold_tap_options { speculative_hold: HOLD_TAP_SWITCH_USE_GLOBAL hold_ms: 0 } } } */
+    request_82_boot_0 {
+        at-ms = <82>;
+        frame = [ab 08 0c aa 06 08 1a 06 08 04 2a 02 18 03 ad];
+    };
+
+    /* request_id: 13 settings { write_slot { feature: FEATURE_HOLD_TAP_GLOBAL slot: 0 hold_tap_options { retro_tapping: 257 hold_ms: 200 } } } */
+    request_84_boot_0 {
+        at-ms = <84>;
+        frame = [ab 08 0d aa 06 0c 1a 0a 08 04 2a 06 20 81 02 28 c8 01 ad];
+    };
+
+    /* request_id: 14 settings { write_slot { feature: FEATURE_HOLD_TAP_GLOBAL slot: 0 hold_tap_options { mode: 256 hold_ms: 200 } } } */
+    request_86_boot_0 {
+        at-ms = <86>;
+        frame = [ab 08 0e aa 06 0c 1a 0a 08 04 2a 06 08 80 02 28 c8 01 ad];
+    };
+
+    /* request_id: 15 settings { write_slot { feature: FEATURE_HOLD_TAP_POSITIONS slot: 0 hold_tap_options { mode: 4 chordal_hold: HOLD_TAP_SWITCH_USE_GLOBAL speculative_hold: HOLD_TAP_SWITCH_USE_GLOBAL retro_tapping: HOLD_TAP_SWITCH_USE_GLOBAL hold_ms: 65535 quick_tap_ms: 65535 prior_idle_ms: 65535 } } } */
+    request_88_boot_0 {
+        at-ms = <88>;
+        frame = [ab 08 0f aa 06 1a 1a 18 08 05 2a 14 08 04 10 03 18 03 20 03 28 ff ff 03 30 ff ff 03 38 ff ff 03 ad];
+    };
+
+    /* request_id: 16 settings { write_slot { feature: FEATURE_HOLD_TAP_POSITIONS slot: 0 hold_tap_options { mode: HOLD_TAP_MODE_USE_GLOBAL chordal_hold: 2 speculative_hold: HOLD_TAP_SWITCH_USE_GLOBAL retro_tapping: HOLD_TAP_SWITCH_USE_GLOBAL hold_ms: 0 quick_tap_ms: 65535 prior_idle_ms: 65535 } } } */
+    request_90_boot_0 {
+        at-ms = <90>;
+        frame = [ab 08 10 aa 06 16 1a 14 08 05 2a 10 08 03 10 02 18 03 20 03 30 ff ff 03 38 ff ff 03 ad];
+    };
+
+    /* request_id: 17 settings { write_slot { feature: FEATURE_HOLD_TAP_GLOBAL slot: 1 hold_tap_options { hold_ms: 200 } } } */
+    request_92_boot_0 {
+        at-ms = <92>;
+        frame = [ab 08 11 aa 06 0b 1a 09 08 04 10 01 2a 03 28 c8 01 ad];
+    };
+
+    /* request_id: 18 settings { write_slot { feature: FEATURE_HOLD_TAP_POSITIONS slot: 8 hold_tap_options { mode: HOLD_TAP_MODE_USE_GLOBAL chordal_hold: HOLD_TAP_SWITCH_USE_GLOBAL speculative_hold: HOLD_TAP_SWITCH_USE_GLOBAL retro_tapping: HOLD_TAP_SWITCH_USE_GLOBAL hold_ms: 65535 quick_tap_ms: 65535 prior_idle_ms: 65535 } } } */
+    request_94_boot_0 {
+        at-ms = <94>;
+        frame = [ab 08 12 aa 06 1c 1a 1a 08 05 10 08 2a 14 08 03 10 03 18 03 20 03 28 ff ff 03 30 ff ff 03 38 ff ff 03 ad];
+    };
+
+    /* request_id: 19 settings { write_slot { feature: FEATURE_HOLD_TAP_GLOBAL slot: 0 key_actions { tap { behavior_id: 50397 param1: 458779 } hold { behavior_id: 50397 param1: 458779 } } } } */
+    request_96_boot_0 {
+        at-ms = <96>;
+        frame = [ab 08 13 aa 06 1a 1a 18 08 04 22 14 0a 08 08 ba 93 06 10 9b 80 1c 12 08 08 ba 93 06 10 9b 80 1c ad];
+    };
+
+    /* request_id: 20 settings { read_slots { feature: FEATURE_HOLD_TAP_GLOBAL start: 0 count: 2 } } */
+    request_98_boot_0 {
+        at-ms = <98>;
+        frame = [ab 08 14 aa 06 06 12 04 08 04 18 02 ad];
+    };
+
+    /* request_id: 21 settings { read_slots { feature: FEATURE_HOLD_TAP_POSITIONS start: 1 count: 8 } } */
+    request_100_boot_0 {
+        at-ms = <100>;
+        frame = [ab 08 15 aa 06 08 12 06 08 05 10 01 18 08 ad];
+    };
+
+    /* request_id: 22 settings { clear_slot { feature: FEATURE_HOLD_TAP_GLOBAL slot: 1 } } */
+    request_102_boot_0 {
+        at-ms = <102>;
+        frame = [ab 08 16 aa 06 06 22 04 08 04 10 01 ad];
+    };
+
+    /* request_id: 23 settings { clear_slot { feature: FEATURE_HOLD_TAP_POSITIONS slot: 8 } } */
+    request_104_boot_0 {
+        at-ms = <104>;
+        frame = [ab 08 17 aa 06 06 22 04 08 05 10 08 ad];
+    };
+
+    /* request_id: 24 settings { read_slots { feature: FEATURE_HOLD_TAP_GLOBAL start: 0 count: 1 } } */
+    request_106_boot_0 {
+        at-ms = <106>;
+        frame = [ab 08 18 aa 06 06 12 04 08 04 18 01 ad];
+    };
+
+    /* request_id: 25 settings { read_slots { feature: FEATURE_HOLD_TAP_POSITIONS start: 0 count: 8 } } */
+    request_108_boot_0 {
+        at-ms = <108>;
+        frame = [ab 08 19 aa 06 06 12 04 08 05 18 08 ad];
+    };
+
+    /* request_id: 26 keymap { check_unsaved_changes: true } */
+    request_110_boot_0 {
+        at-ms = <110>;
+        frame = [ab 08 1a 2a 02 18 01 ad];
+    };
+
+    exit_160_boot_0 {
+        at-ms = <160>;
+        command = "exit";
+    };
+};

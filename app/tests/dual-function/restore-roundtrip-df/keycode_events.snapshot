@@ -1,0 +1,73 @@
+zss: format
+zss: apply took 0 us
+zss: boot state 0, interrupted 0, unreadable 0, saves 0
+pressed: usage_page 0x07 keycode 0x07 implicit_mods 0x00 explicit_mods 0x00
+released: usage_page 0x07 keycode 0x07 implicit_mods 0x00 explicit_mods 0x00
+pressed: usage_page 0x07 keycode 0x04 implicit_mods 0x00 explicit_mods 0x00
+released: usage_page 0x07 keycode 0x04 implicit_mods 0x00 explicit_mods 0x00
+pressed: usage_page 0x07 keycode 0x04 implicit_mods 0x00 explicit_mods 0x00
+released: usage_page 0x07 keycode 0x04 implicit_mods 0x00 explicit_mods 0x00
+boot 0 usb reply ab0a070801aa06021800ad
+boot 0 usb reply ab0a0608022a021000ad
+boot 0 usb reply ab12042a020801ad
+boot 0 usb reply ab0a070803aa06021800ad
+boot 0 usb reply ab0a070804aa06021800ad
+boot 0 usb reply ab0a0808052a0422020801ad
+boot 0 usb reply ab12042a020800ad
+boot 0 usb reply ab0a670806aa06623260105c1a5c0100000a080000000ddb0100000000000000ddc40500070000000000ddc40600070000000000ddc4070007000000000027d5
+boot 0 usb more 0100000000000000ddc40900070000000000ddc40a000700000000007d0f0000000000000000b7c40c43ad
+boot 0 usb reply ab0a270807aa06223220101c1a1c01030000ddc41b00070000000000ddc4e0000700000000007576729dad
+boot 0 usb reply ab0a1b0808aa0616321410101a100106fa00780000001e0000009af6d8c0ad
+boot 0 usb reply ab0a170809aa06123210100c1a0c01fd9600ffffffff5351a5b9ad
+boot 0 usb reply ab0a07080aaa06023200ad
+boot 0 usb reply ab0a07080baa06023200ad
+boot 0 usb reply ab0a06080c2a021000ad
+boot 0 usb reply ab12042a020801ad
+boot 0 usb reply ab0a07080daa06021800ad
+boot 0 usb reply ab0a07080eaa06022000ad
+boot 0 usb reply ab0a07080faa06022000ad
+boot 0 usb reply ab0a070810aa06022000ad
+boot 0 usb reply ab0a070811aa06021800ad
+boot 0 usb reply ab0a0808122a0422020801ad
+boot 0 usb reply ab12042a020800ad
+zss: boot 0 state 0, unsaved 0, interrupted 0, unreadable 0, old entries 0, checksum adcb3f32
+zss: boot 0 records 0001 0002 0600 0c02 1404
+boot 0 usb reply ab0a070813aa06024000ad
+boot 0 usb reply ab0a070814aa06024800ad
+boot 0 usb reply ab0a070815aa06024800ad
+boot 0 usb reply ab0a070816aa06024800ad
+boot 0 usb reply ab0a070817aa06024800ad
+boot 0 usb reply ab0a070818aa06024800ad
+zss: apply took 0 us
+boot 0 usb reply ab0a070819aa06025200ad
+boot 0 usb reply ab0a67081aaa06623260105c1a5c0100000a080000000ddb0100000000000000ddc40500070000000000ddc40600070000000000ddc4070007000000000027d5
+boot 0 usb more 0100000000000000ddc40900070000000000ddc40a000700000000007d0f0000000000000000b7c40c43ad
+boot 0 usb reply ab0a27081baa06223220101c1a1c01030000ddc41b00070000000000ddc4e0000700000000007576729dad
+boot 0 usb reply ab0a1b081caa0616321410101a100106fa00780000001e0000009af6d8c0ad
+boot 0 usb reply ab0a17081daa06123210100c1a0c01fd9600ffffffff5351a5b9ad
+boot 0 usb reply ab0a07081eaa06023200ad
+boot 0 usb reply ab0a07081faa06023200ad
+boot 0 usb reply ab0a210820aa061c121a121808011a140a0808ba9306109b801c120808ba930610e0811cad
+boot 0 usb reply ab0a160821aa0611120f120d220b0802100128fa013078401ead
+boot 0 usb reply ab0a200822aa061b1219121708052213080110031803200328960130ffff0338ffff03ad
+boot 0 usb reply ab0a0608232a021800ad
+zss: boot 0 state 0, unsaved 0, interrupted 0, unreadable 0, old entries 0, checksum 28f5718f
+zss: boot 0 records 0001 0002 0400 0401 0c01 1000 1405
+boot 0 exit
+zss: apply took 0 us
+zss: boot state 0, interrupted 0, unreadable 0, saves 3
+pressed: usage_page 0x07 keycode 0x07 implicit_mods 0x00 explicit_mods 0x00
+released: usage_page 0x07 keycode 0x07 implicit_mods 0x00 explicit_mods 0x00
+pressed: usage_page 0x07 keycode 0xE0 implicit_mods 0x00 explicit_mods 0x00
+released: usage_page 0x07 keycode 0xE0 implicit_mods 0x00 explicit_mods 0x00
+pressed: usage_page 0x07 keycode 0x1B implicit_mods 0x00 explicit_mods 0x00
+released: usage_page 0x07 keycode 0x1B implicit_mods 0x00 explicit_mods 0x00
+boot 1 usb reply ab0a670824aa06623260105c1a5c0100000a080000000ddb0100000000000000ddc40500070000000000ddc40600070000000000ddc4070007000000000027d5
+boot 1 usb more 0100000000000000ddc40900070000000000ddc40a000700000000007d0f0000000000000000b7c40c43ad
+boot 1 usb reply ab0a270825aa06223220101c1a1c01030000ddc41b00070000000000ddc4e0000700000000007576729dad
+boot 1 usb reply ab0a1b0826aa0616321410101a100106fa00780000001e0000009af6d8c0ad
+boot 1 usb reply ab0a170827aa06123210100c1a0c01fd9600ffffffff5351a5b9ad
+boot 1 usb reply ab0a070828aa06023200ad
+boot 1 usb reply ab0a070829aa06023200ad
+boot 1 usb reply ab0a06082a2a021800ad
+boot 1 exit

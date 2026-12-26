@@ -1,0 +1,68 @@
+#include "../dual_keymap.dtsi"
+
+/*
+ * The slot types X on a tap and toggles the second layer on a hold, so B types 2 after it. The key of
+ * the empty slot 5 does nothing, and the key after it types.
+ */
+
+&kscan {
+    events = <
+        /* 14 ms */ ZMK_MOCK_PRESS(0,3,9)
+        /* 24 ms */ ZMK_MOCK_RELEASE(0,3,75)
+        /* 100 ms */ ZMK_MOCK_PRESS(0,0,49)
+        /* 150 ms */ ZMK_MOCK_RELEASE(0,0,149)
+        /* 300 ms */ ZMK_MOCK_PRESS(0,0,249)
+        /* 550 ms */ ZMK_MOCK_RELEASE(0,0,49)
+        /* 600 ms */ ZMK_MOCK_PRESS(0,1,9)
+        /* 610 ms */ ZMK_MOCK_RELEASE(0,1,39)
+        /* 650 ms */ ZMK_MOCK_PRESS(0,0,249)
+        /* 900 ms */ ZMK_MOCK_RELEASE(0,0,49)
+        /* 950 ms */ ZMK_MOCK_PRESS(0,0,249)
+        /* 1200 ms */ ZMK_MOCK_RELEASE(0,0,49)
+        /* 1250 ms */ ZMK_MOCK_PRESS(0,1,9)
+        /* 1260 ms */ ZMK_MOCK_RELEASE(0,1,39)
+        /* 1300 ms */ ZMK_MOCK_PRESS(0,2,249)
+        /* 1550 ms */ ZMK_MOCK_RELEASE(0,2,49)
+        /* 1600 ms */ ZMK_MOCK_PRESS(0,2,9)
+        /* 1610 ms */ ZMK_MOCK_RELEASE(0,2,39)
+        /* 1650 ms */ ZMK_MOCK_PRESS(0,1,9)
+        /* 1660 ms */ ZMK_MOCK_RELEASE(0,1,10)
+    >;
+};
+
+&studio_test {
+    /* request_id: 1 settings { write_slot { feature: FEATURE_KEY_ACTIONS slot: 0 key_actions { tap { behavior_id: 50397 param1: 458779 } hold { behavior_id: 31980 param1: 1 } } } } */
+    request_60_boot_0 {
+        at-ms = <60>;
+        frame = [ab 08 01 aa 06 18 1a 16 08 03 22 12 0a 08 08 ba 93 06 10 9b 80 1c 12 06 08 d8 f3 03 10 01 ad];
+    };
+
+    /* request_id: 2 keymap { set_layer_binding { layer_id: 0 key_position: 0 binding { behavior_id: 56077 } } } */
+    request_62_boot_0 {
+        at-ms = <62>;
+        frame = [ab 08 02 2a 08 12 06 1a 04 08 9a ec 06 ad];
+    };
+
+    /* request_id: 3 keymap { set_layer_binding { layer_id: 0 key_position: 2 binding { behavior_id: 56077 param1: 5 } } } */
+    request_64_boot_0 {
+        at-ms = <64>;
+        frame = [ab 08 03 2a 0c 12 0a 10 02 1a 06 08 9a ec 06 10 05 ad];
+    };
+
+    /* request_id: 4 settings { read_slots { feature: FEATURE_KEY_ACTIONS start: 0 count: 80 } } */
+    request_66_boot_0 {
+        at-ms = <66>;
+        frame = [ab 08 04 aa 06 06 12 04 08 03 18 50 ad];
+    };
+
+    /* request_id: 5 keymap { set_layer_binding { layer_id: 1 key_position: 0 binding { behavior_id: 56811 } } } */
+    request_910_boot_0 {
+        at-ms = <910>;
+        frame = [ab 08 05 2a 0a 12 08 08 01 1a 04 08 d6 f7 06 ad];
+    };
+
+    exit_1710_boot_0 {
+        at-ms = <1710>;
+        command = "exit";
+    };
+};

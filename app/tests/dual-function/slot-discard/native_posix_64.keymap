@@ -1,0 +1,116 @@
+#include "../dual_keymap.dtsi"
+
+/*
+ * A discard empties the new slot and clears the options of a key position. The first slot returns to
+ * its saved actions.
+ */
+
+&kscan {
+    events = <
+        /* 14 ms */ ZMK_MOCK_PRESS(0,3,9)
+        /* 24 ms */ ZMK_MOCK_RELEASE(0,3,10)
+    >;
+};
+
+&studio_test {
+    /* request_id: 1 settings { write_slot { feature: FEATURE_KEY_ACTIONS slot: 0 key_actions { tap { behavior_id: 50397 param1: 458779 } hold { behavior_id: 50397 param1: 458779 } } } } */
+    request_60_boot_0 {
+        at-ms = <60>;
+        frame = [ab 08 01 aa 06 1a 1a 18 08 03 22 14 0a 08 08 ba 93 06 10 9b 80 1c 12 08 08 ba 93 06 10 9b 80 1c ad];
+    };
+
+    /* request_id: 2 keymap { set_layer_binding { layer_id: 0 key_position: 0 binding { behavior_id: 56077 } } } */
+    request_62_boot_0 {
+        at-ms = <62>;
+        frame = [ab 08 02 2a 08 12 06 1a 04 08 9a ec 06 ad];
+    };
+
+    /* request_id: 3 keymap { save_changes: true } */
+    request_64_boot_0 {
+        at-ms = <64>;
+        frame = [ab 08 03 2a 02 20 01 ad];
+    };
+
+    /* request_id: 4 keymap { check_unsaved_changes: true } */
+    request_66_boot_0 {
+        at-ms = <66>;
+        frame = [ab 08 04 2a 02 18 01 ad];
+    };
+
+    /* request_id: 5 settings { write_slot { feature: FEATURE_KEY_ACTIONS slot: 0 key_actions { tap { behavior_id: 50397 param1: 458779 } hold { behavior_id: 50397 param1: 458976 } } } } */
+    request_68_boot_0 {
+        at-ms = <68>;
+        frame = [ab 08 05 aa 06 1a 1a 18 08 03 22 14 0a 08 08 ba 93 06 10 9b 80 1c 12 08 08 ba 93 06 10 e0 81 1c ad];
+    };
+
+    /* request_id: 6 settings { write_slot { feature: FEATURE_KEY_ACTIONS slot: 1 key_actions { tap { behavior_id: 50397 param1: 458779 } hold { behavior_id: 50397 param1: 458779 } } } } */
+    request_70_boot_0 {
+        at-ms = <70>;
+        frame = [ab 08 06 aa 06 1c 1a 1a 08 03 10 01 22 14 0a 08 08 ba 93 06 10 9b 80 1c 12 08 08 ba 93 06 10 9b 80 1c ad];
+    };
+
+    /* request_id: 7 keymap { set_layer_binding { layer_id: 0 key_position: 1 binding { behavior_id: 56077 param1: 1 } } } */
+    request_72_boot_0 {
+        at-ms = <72>;
+        frame = [ab 08 07 2a 0c 12 0a 10 01 1a 06 08 9a ec 06 10 01 ad];
+    };
+
+    /* request_id: 8 settings { write_slot { feature: FEATURE_HOLD_TAP_POSITIONS slot: 1 hold_tap_options { mode: HOLD_TAP_MODE_USE_GLOBAL chordal_hold: HOLD_TAP_SWITCH_USE_GLOBAL speculative_hold: HOLD_TAP_SWITCH_USE_GLOBAL retro_tapping: HOLD_TAP_SWITCH_USE_GLOBAL hold_ms: 150 quick_tap_ms: 65535 prior_idle_ms: 65535 } } } */
+    request_74_boot_0 {
+        at-ms = <74>;
+        frame = [ab 08 08 aa 06 1b 1a 19 08 05 10 01 2a 13 08 03 10 03 18 03 20 03 28 96 01 30 ff ff 03 38 ff ff 03 ad];
+    };
+
+    /* request_id: 9 settings { write_slot { feature: FEATURE_HOLD_TAP_GLOBAL slot: 0 hold_tap_options { hold_ms: 300 } } } */
+    request_76_boot_0 {
+        at-ms = <76>;
+        frame = [ab 08 09 aa 06 09 1a 07 08 04 2a 03 28 ac ac 02 ad];
+    };
+
+    /* request_id: 10 keymap { check_unsaved_changes: true } */
+    request_78_boot_0 {
+        at-ms = <78>;
+        frame = [ab 08 0a 2a 02 18 01 ad];
+    };
+
+    /* request_id: 11 keymap { discard_changes: true } */
+    request_80_boot_0 {
+        at-ms = <80>;
+        frame = [ab 08 0b 2a 02 28 01 ad];
+    };
+
+    /* request_id: 12 keymap { check_unsaved_changes: true } */
+    request_82_boot_0 {
+        at-ms = <82>;
+        frame = [ab 08 0c 2a 02 18 01 ad];
+    };
+
+    /* request_id: 13 settings { read_slots { feature: FEATURE_KEY_ACTIONS start: 0 count: 80 } } */
+    request_84_boot_0 {
+        at-ms = <84>;
+        frame = [ab 08 0d aa 06 06 12 04 08 03 18 50 ad];
+    };
+
+    /* request_id: 14 settings { read_slots { feature: FEATURE_HOLD_TAP_POSITIONS start: 0 count: 8 } } */
+    request_86_boot_0 {
+        at-ms = <86>;
+        frame = [ab 08 0e aa 06 06 12 04 08 05 18 08 ad];
+    };
+
+    /* request_id: 15 settings { read_slots { feature: FEATURE_HOLD_TAP_GLOBAL start: 0 count: 1 } } */
+    request_88_boot_0 {
+        at-ms = <88>;
+        frame = [ab 08 0f aa 06 06 12 04 08 04 18 01 ad];
+    };
+
+    /* request_id: 16 keymap { get_keymap: true } */
+    request_90_boot_0 {
+        at-ms = <90>;
+        frame = [ab 08 10 2a 02 08 01 ad];
+    };
+
+    exit_140_boot_0 {
+        at-ms = <140>;
+        command = "exit";
+    };
+};
