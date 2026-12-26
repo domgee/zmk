@@ -11,6 +11,10 @@
 #include <zephyr/logging/log.h>
 #include <drivers/behavior.h>
 
+#if IS_ENABLED(CONFIG_ZMK_HOLD_TAP_RUNTIME)
+#include <zmk/hold_tap_options.h>
+#endif
+
 LOG_MODULE_DECLARE(zmk, CONFIG_ZMK_LOG_LEVEL);
 
 struct q_item {
@@ -28,12 +32,29 @@ K_MSGQ_DEFINE(zmk_behavior_queue_msgq, sizeof(struct q_item), CONFIG_ZMK_BEHAVIO
 static void behavior_queue_process_next(struct k_work *work);
 static K_WORK_DELAYABLE_DEFINE(queue_work, behavior_queue_process_next);
 
+// Set while queued behaviors are invoked, since the queue is empty during the last one
+static bool processing;
+
+bool zmk_behavior_queue_is_busy(void) {
+    return processing || k_msgq_num_used_get(&zmk_behavior_queue_msgq) > 0 ||
+           k_work_delayable_is_pending(&queue_work);
+}
+
 static void behavior_queue_process_next(struct k_work *work) {
     struct q_item item = {.wait = 0};
+    // The call nests when an invoked behavior adds to the queue
+    bool was_processing = processing;
+
+    processing = true;
 
     while (k_msgq_get(&zmk_behavior_queue_msgq, &item, K_NO_WAIT) == 0) {
         LOG_DBG("Invoking %s: 0x%02x 0x%02x", item.binding.behavior_dev, item.binding.param1,
                 item.binding.param2);
+
+#if IS_ENABLED(CONFIG_ZMK_HOLD_TAP_RUNTIME)
+        // A step of a macro must not meet a modifier that a key only holds down on trial
+        zmk_hold_tap_take_back_speculation();
+#endif
 
         struct zmk_behavior_binding_event event = {.position = item.position,
                                                    .timestamp = k_uptime_get(),
@@ -55,6 +76,8 @@ static void behavior_queue_process_next(struct k_work *work) {
             break;
         }
     }
+
+    processing = was_processing;
 }
 
 int zmk_behavior_queue_add(const struct zmk_behavior_binding_event *event,

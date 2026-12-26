@@ -1,0 +1,39 @@
+#include "../runtime_keymap.dtsi"
+
+/*
+ * Speculative Hold is on with a flow term of 150 ms. The lines with mods show the modifiers of
+ * the report.
+ *
+ * 1. Position 0 is pressed 60 ms after the press of X, so it does not speculate.
+ * 2. Much later it does.
+ * 3. The combo of 9 and 10 is a Mod-Tap. It goes by the time since the last typed key, so it
+ *    does not speculate 60 ms after X.
+ * 4. Much later it does.
+ */
+
+/ {
+    hold_tap_options {
+        compatible = "zmk,hold-tap-options";
+        speculative-hold;
+        flow-term-ms = <150>;
+    };
+
+    combos {
+        compatible = "zmk,combos";
+
+        combo_q {
+            timeout-ms = <40>;
+            key-positions = <9 10>;
+            bindings = <&mt LSHFT Q>;
+        };
+    };
+};
+
+&kscan {
+    events = <
+        /* 1 */ KD(3, 10) KU(3, 50) KD(0, 10) KU(0, 500)
+        /* 2 */ KD(0, 10) KU(0, 500)
+        /* 3 */ KD(3, 10) KU(3, 50) KD(9, 10) KD(10, 10) KU(9, 10) KU(10, 500)
+        /* 4 */ KD(9, 10) KD(10, 10) KU(9, 10) KU(10, 100)
+    >;
+};

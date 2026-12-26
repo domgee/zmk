@@ -370,6 +370,11 @@ bool zmk_hold_tap_is_modifier_key(const struct zmk_behavior_binding *binding) {
     return is_mod(page ? page : HID_USAGE_KEY, ZMK_HID_USAGE_ID(binding->param1));
 }
 
+zmk_mod_flags_t zmk_hold_tap_modifier_flags(uint32_t encoded) {
+    return BIT(ZMK_HID_USAGE_ID(encoded) - HID_USAGE_KEY_KEYBOARD_LEFTCONTROL) |
+           SELECT_MODS(encoded);
+}
+
 enum zmk_hold_tap_hold_class zmk_hold_tap_classify_hold(const struct zmk_behavior_binding *hold) {
     if (zmk_hold_tap_is_modifier_key(hold)) {
         return ZMK_HOLD_TAP_HOLD_MOD;

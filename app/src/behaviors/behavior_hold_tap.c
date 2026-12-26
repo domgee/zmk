@@ -23,6 +23,8 @@
 #if IS_ENABLED(CONFIG_ZMK_HOLD_TAP_RUNTIME)
 #include <string.h>
 
+#include <zmk/behavior_queue.h>
+#include <zmk/hid.h>
 #include <zmk/hold_tap_options.h>
 #include <zmk/keymap.h>
 #endif
@@ -110,8 +112,11 @@ struct hold_tap_press {
     bool runtime;
     // Chordal Hold is on and the key has a hand
     bool chordal;
+    // Speculative Hold is on and the key can use it
+    bool speculative;
     uint8_t hold_class;
     uint8_t hand;
+    uint16_t flow_ms;
 #endif
 };
 
@@ -129,6 +134,11 @@ struct active_hold_tap {
 
     // initialized to -1, which is to be interpreted as "no other key has been pressed yet"
     int32_t position_of_first_other_key_pressed;
+
+#if IS_ENABLED(CONFIG_ZMK_HOLD_TAP_RUNTIME)
+    // Modifiers that are down in the report while the key is undecided, 0 for none
+    zmk_mod_flags_t speculative_mods;
+#endif
 };
 
 // The undecided hold tap is the hold tap that needs to be decided before
@@ -247,10 +257,33 @@ static void note_quick_tap_release(const struct active_hold_tap *hold_tap, int64
     }
 }
 
+// The two latest key presses, for the flow term of Speculative Hold
+static struct {
+    int32_t position;
+    int64_t timestamp;
+} latest_press = {INT32_MIN, INT32_MIN}, second_press = {INT32_MIN, INT32_MIN};
+
 // Take note of a key press, once for every time it passes the listener
 static void runtime_note_press(const struct zmk_position_state_changed *ev) {
     if (!ev->state) {
         return;
+    }
+
+    bool is_latest =
+        ev->position == latest_press.position && ev->timestamp == latest_press.timestamp;
+    bool is_second =
+        ev->position == second_press.position && ev->timestamp == second_press.timestamp;
+
+    // A replayed press is known already
+    if (!is_latest && !is_second) {
+        if (ev->timestamp >= latest_press.timestamp) {
+            second_press = latest_press;
+            latest_press.position = ev->position;
+            latest_press.timestamp = ev->timestamp;
+        } else if (ev->timestamp > second_press.timestamp) {
+            second_press.position = ev->position;
+            second_press.timestamp = ev->timestamp;
+        }
     }
 
     if (ev->position != quick_tap.position && ev->timestamp >= quick_tap.press_time) {
@@ -434,7 +467,81 @@ load_runtime_press(const struct zmk_behavior_binding_event *event, struct hold_t
     // The result of a combo has no hand
     press->hand = zmk_hold_tap_hand_of(event->position);
     press->chordal = options.chordal && press->hand != ZMK_HOLD_TAP_HAND_NONE;
+    // Only a modifier can go down on trial, and a tap that is a modifier would get it as well
+    press->speculative = options.speculative && press->hold_class == ZMK_HOLD_TAP_HOLD_MOD &&
+                         !zmk_hold_tap_is_modifier_key(&press->tap);
+    press->flow_ms = options.flow_ms;
 }
+
+// Take the modifier of Speculative Hold out of the report again
+static void take_back_speculation(struct active_hold_tap *hold_tap, bool send_report) {
+    if (hold_tap->speculative_mods == 0) {
+        return;
+    }
+
+    zmk_hid_unregister_mods(hold_tap->speculative_mods);
+    hold_tap->speculative_mods = 0;
+
+    if (send_report) {
+        zmk_endpoints_send_report(HID_USAGE_KEY);
+    }
+}
+
+// Take it back for a key that follows the options, if there is one
+static inline void runtime_take_back(struct active_hold_tap *hold_tap, bool send_report) {
+    if (hold_tap != NULL) {
+        take_back_speculation(hold_tap, send_report);
+    }
+}
+
+void zmk_hold_tap_take_back_speculation(void) { runtime_take_back(undecided_hold_tap, true); }
+
+// Put the modifier of the hold into the report while the key is undecided, so a click or a scroll
+// gets it at once. No event is raised, so sticky keys, key repeat, caps word and implicit
+// modifiers see nothing of it.
+static void grant_speculation(struct active_hold_tap *hold_tap) {
+    const struct hold_tap_press *press = &hold_tap->press;
+
+    hold_tap->speculative_mods = 0;
+
+    if (!press->speculative || hold_tap->status != STATUS_UNDECIDED) {
+        return;
+    }
+
+    // A step of a macro that is on its way would meet the modifier
+    if (zmk_behavior_queue_is_busy()) {
+        return;
+    }
+
+    zmk_mod_flags_t mods = zmk_hold_tap_modifier_flags(press->hold.param1);
+
+    if (zmk_hid_get_explicit_mods() & mods) {
+        return;
+    }
+
+    if ((uint32_t)hold_tap->position < ZMK_KEYMAP_LEN) {
+        // Stay off when a later key waits behind this one, and while typing
+        if (latest_press.position != hold_tap->position ||
+            latest_press.timestamp != hold_tap->timestamp ||
+            (press->flow_ms > 0 &&
+             latest_press.timestamp - second_press.timestamp < press->flow_ms)) {
+            return;
+        }
+    } else if (press->flow_ms > 0 && hold_tap->timestamp - last_tapped.timestamp < press->flow_ms) {
+        // The result of a combo goes by the last typed key
+        return;
+    }
+
+    zmk_hid_register_mods(mods);
+    zmk_endpoints_send_report(HID_USAGE_KEY);
+    hold_tap->speculative_mods = mods;
+}
+
+#else
+
+static inline void runtime_take_back(struct active_hold_tap *hold_tap, bool send_report) {}
+
+static inline void grant_speculation(struct active_hold_tap *hold_tap) {}
 
 #endif // IS_ENABLED(CONFIG_ZMK_HOLD_TAP_RUNTIME)
 
@@ -687,7 +794,10 @@ static int press_binding(struct active_hold_tap *hold_tap) {
             // the hold is already active, so we don't need to press it again
             return 0;
         } else {
-            return press_hold_binding(hold_tap);
+            int ret = press_hold_binding(hold_tap);
+            // The hold has the modifier down now, so the report stays as it is
+            runtime_take_back(hold_tap, false);
+            return ret;
         }
     } else {
         if (hold_tap->press.hold_while_undecided && !hold_tap->press.hold_while_undecided_linger) {
@@ -695,6 +805,7 @@ static int press_binding(struct active_hold_tap *hold_tap) {
             release_hold_binding(hold_tap, hold_tap->timestamp);
         }
         if (is_runtime(hold_tap)) {
+            runtime_take_back(hold_tap, true);
             mark_quick_tap(hold_tap);
         }
         return press_tap_binding(hold_tap);
@@ -843,6 +954,7 @@ static inline bool is_head(const struct active_hold_tap *hold_tap, uint32_t admi
 
 static void runtime_admit(struct active_hold_tap *hold_tap) {
     admissions++;
+    hold_tap->speculative_mods = 0;
     unresolved_count = 0;
     unresolved_same_hand = false;
     unresolved_typed_at = INT64_MIN;
@@ -1170,6 +1282,10 @@ static int on_hold_tap_binding_pressed(struct zmk_behavior_binding *binding,
         decide_hold_tap(hold_tap, HT_STACKED_TAP);
     }
 
+    if (is_runtime(hold_tap)) {
+        grant_speculation(hold_tap);
+    }
+
     decide_hold_tap(hold_tap, HT_KEY_DOWN);
 
     // if this behavior was queued we have to adjust the timer to only
@@ -1376,6 +1492,9 @@ static int keycode_state_changed_listener(const zmk_event_t *eh) {
 
     if (ev->state && !is_mod(ev->usage_page, ev->keycode)) {
         store_last_tapped(ev->timestamp);
+        // A key that something else than the user types must not get the modifier of
+        // Speculative Hold
+        runtime_take_back(undecided_hold_tap, true);
     }
 
     if (undecided_hold_tap == NULL) {

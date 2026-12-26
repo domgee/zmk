@@ -1,0 +1,75 @@
+#define KEY_2 &release_macro
+#define KEY_3 &queue_macro
+#define KEY_4 &kp LS(Y)
+#define KEY_7 &mt LCTRL LSHFT
+#define KEY_8 &release_gresc_macro
+#define KEY_9 &kp LSHFT
+#define KEY_10 &sk LSHFT
+
+#include "../runtime_keymap.dtsi"
+
+/*
+ * Speculative Hold is on, without a flow term. The lines with mods show the modifiers of the
+ * report, where 0x01 is Ctrl and 0x02 is Shift.
+ *
+ * 1. Shift goes down in the report at the press. The tap takes it back before A.
+ * 2. At the hold time Shift is pressed as a key, and the report does not change. It is released
+ *    once.
+ * 3. A key whose tap is a modifier does not speculate.
+ * 4. Shift is down already, so position 0 does not press it again or take it away.
+ * 5. A layer as the hold does not speculate.
+ * 6. A sticky Shift does not see the Ctrl that position 1 holds down on trial, so it is still
+ *    there for B.
+ * 7. Y with Shift is held. The Ctrl of position 1 goes into the report beside that Shift.
+ * 8. Position 1 is held back by position 0, so it does not speculate while it waits. When the
+ *    hold time decides 0, position 1 speculates.
+ * 9. A macro types N and taps Grave Escape 100 ms later. Position 0 is pressed in between and
+ *    does not speculate while the macro runs, so Grave Escape gives Escape.
+ * 10. A macro waits for the release of its key and then types M. Position 0 is pressed first and
+ *     speculates. The macro takes Shift back before M. The hold time then presses Shift as a
+ *     key.
+ * 11. The same with Grave Escape in place of M, which gives Escape.
+ */
+
+/ {
+    hold_tap_options {
+        compatible = "zmk,hold-tap-options";
+        speculative-hold;
+    };
+
+    macros {
+        ZMK_MACRO(queue_macro,
+            wait-ms = <100>;
+            tap-ms = <10>;
+            bindings = <&kp N &gresc>;
+        )
+
+        ZMK_MACRO(release_macro,
+            wait-ms = <10>;
+            tap-ms = <10>;
+            bindings = <&macro_pause_for_release>, <&macro_tap &kp M>;
+        )
+
+        ZMK_MACRO(release_gresc_macro,
+            wait-ms = <10>;
+            tap-ms = <10>;
+            bindings = <&macro_pause_for_release>, <&macro_tap &gresc>;
+        )
+    };
+};
+
+&kscan {
+    events = <
+        /* 1 */ KD(0, 10) KU(0, 500)
+        /* 2 */ KD(0, 250) KU(0, 500)
+        /* 3 */ KD(7, 10) KU(7, 500)
+        /* 4 */ KD(9, 10) KD(0, 10) KU(0, 10) KU(9, 500)
+        /* 5 */ KD(6, 10) KU(6, 500)
+        /* 6 */ KD(10, 10) KU(10, 10) KD(1, 10) KU(1, 500)
+        /* 7 */ KD(4, 10) KD(1, 10) KU(1, 10) KU(4, 500)
+        /* 8 */ KD(0, 10) KD(1, 250) KU(1, 10) KU(0, 500)
+        /* 9 */ KD(3, 10) KU(3, 20) KD(0, 300) KU(0, 500)
+        /* 10 */ KD(2, 30) KD(0, 50) KU(2, 220) KU(0, 500)
+        /* 11 */ KD(8, 30) KD(0, 50) KU(8, 220) KU(0, 100)
+    >;
+};

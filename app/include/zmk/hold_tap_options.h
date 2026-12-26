@@ -12,6 +12,7 @@
 #include <zephyr/sys/util.h>
 
 #include <zmk/behavior.h>
+#include <zmk/keys.h>
 
 enum zmk_hold_tap_mode {
     // An other key that is pressed and released inside the hold gives the hold
@@ -126,3 +127,15 @@ enum zmk_hold_tap_hold_class zmk_hold_tap_classify_hold(const struct zmk_behavio
  * @brief Whether a binding presses a modifier key and nothing else.
  */
 bool zmk_hold_tap_is_modifier_key(const struct zmk_behavior_binding *binding);
+
+/**
+ * @brief Get the modifiers that the encoded parameter of a modifier key press sets.
+ */
+zmk_mod_flags_t zmk_hold_tap_modifier_flags(uint32_t encoded);
+
+/**
+ * @brief Take back the modifier that an undecided key holds down for Speculative Hold, before
+ *        something else than a key press of the user reaches the computer. Runs on the key
+ *        thread.
+ */
+void zmk_hold_tap_take_back_speculation(void);
