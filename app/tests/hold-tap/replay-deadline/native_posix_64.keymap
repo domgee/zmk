@@ -1,0 +1,62 @@
+#include <dt-bindings/zmk/keys.h>
+#include <behaviors.dtsi>
+#include <dt-bindings/zmk/kscan_mock.h>
+
+/*
+ * Two hold-taps are held past their hold time while an earlier one holds back all keys. In the
+ * replay the press of D decides both by their timeout before it goes on. The second one gives its
+ * tap at the timeout, so D comes out with Control and after K, not as the key that interrupts the
+ * second hold-tap.
+ */
+
+/ {
+    behaviors {
+        tp_long: behavior_tap_preferred_long {
+            compatible = "zmk,behavior-hold-tap";
+            #binding-cells = <2>;
+            flavor = "tap-preferred";
+            tapping-term-ms = <1000>;
+            bindings = <&kp>, <&kp>;
+        };
+
+        ht_bal: behavior_hold_tap_balanced {
+            compatible = "zmk,behavior-hold-tap";
+            #binding-cells = <2>;
+            flavor = "balanced";
+            tapping-term-ms = <200>;
+            bindings = <&kp>, <&kp>;
+        };
+
+        ht_tui: behavior_hold_tap_tap_unless_interrupted {
+            compatible = "zmk,behavior-hold-tap";
+            #binding-cells = <2>;
+            flavor = "tap-unless-interrupted";
+            tapping-term-ms = <200>;
+            bindings = <&kp>, <&kp>;
+        };
+    };
+
+    keymap {
+        compatible = "zmk,keymap";
+
+        default_layer {
+            bindings = <
+                &tp_long LEFT_SHIFT F &ht_bal LEFT_CONTROL J
+                &ht_tui LEFT_ALT K &kp D
+            >;
+        };
+    };
+};
+
+&kscan {
+    events = <
+        ZMK_MOCK_PRESS(0,0,10)
+        ZMK_MOCK_PRESS(0,1,10)
+        ZMK_MOCK_PRESS(0,2,300)
+        ZMK_MOCK_PRESS(0,3,10)
+        ZMK_MOCK_RELEASE(0,3,10)
+        ZMK_MOCK_RELEASE(0,0,10)
+        ZMK_MOCK_RELEASE(0,1,10)
+        ZMK_MOCK_RELEASE(0,2,10)
+    >;
+};

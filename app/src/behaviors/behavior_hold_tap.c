@@ -51,6 +51,7 @@ enum decision_moment {
     HT_OTHER_KEY_UP,
     HT_TIMER_EVENT,
     HT_QUICK_TAP,
+    HT_QUEUE_FULL,
 };
 
 struct behavior_hold_tap_config {
@@ -434,6 +435,8 @@ static inline const char *decision_moment_str(enum decision_moment decision_mome
         return "quick-tap";
     case HT_TIMER_EVENT:
         return "timer";
+    case HT_QUEUE_FULL:
+        return "queue-full";
     default:
         return "UNKNOWN STATUS";
     }
@@ -571,20 +574,25 @@ static void decide_hold_tap(struct active_hold_tap *hold_tap,
         return;
     }
 
-    // If the hold-tap behavior is still undecided, attempt to decide it.
-    switch (hold_tap->press.flavor) {
-    case FLAVOR_HOLD_PREFERRED:
-        decide_hold_preferred(hold_tap, decision_moment);
-        break;
-    case FLAVOR_BALANCED:
-        decide_balanced(hold_tap, decision_moment);
-        break;
-    case FLAVOR_TAP_PREFERRED:
-        decide_tap_preferred(hold_tap, decision_moment);
-        break;
-    case FLAVOR_TAP_UNLESS_INTERRUPTED:
-        decide_tap_unless_interrupted(hold_tap, decision_moment);
-        break;
+    if (decision_moment == HT_QUEUE_FULL) {
+        // Give the tap, so the held back keys go on and the next one has room
+        hold_tap->status = STATUS_TAP;
+    } else {
+        // If the hold-tap behavior is still undecided, attempt to decide it.
+        switch (hold_tap->press.flavor) {
+        case FLAVOR_HOLD_PREFERRED:
+            decide_hold_preferred(hold_tap, decision_moment);
+            break;
+        case FLAVOR_BALANCED:
+            decide_balanced(hold_tap, decision_moment);
+            break;
+        case FLAVOR_TAP_PREFERRED:
+            decide_tap_preferred(hold_tap, decision_moment);
+            break;
+        case FLAVOR_TAP_UNLESS_INTERRUPTED:
+            decide_tap_unless_interrupted(hold_tap, decision_moment);
+            break;
+        }
     }
 
     if (hold_tap->status == STATUS_UNDECIDED) {
@@ -632,6 +640,22 @@ static void update_hold_status_for_retro_tap(uint32_t ignore_position) {
     }
 }
 
+// Press and release the tap of a key that got no place in the list of held keys, so the key is
+// not lost and nothing stays down. Kept out of line, so its copy is on the stack only here.
+static __attribute__((noinline)) void tap_at_once(const struct behavior_hold_tap_config *cfg,
+                                                  const struct zmk_behavior_binding *binding,
+                                                  const struct zmk_behavior_binding_event *event) {
+    struct hold_tap_press press;
+    if (!load_press(cfg, binding, event, &press)) {
+        return;
+    }
+
+    last_tapped.position = event->position;
+    last_tapped.timestamp = event->timestamp;
+    zmk_behavior_invoke_binding(&press.tap, *event, true);
+    zmk_behavior_invoke_binding(&press.tap, *event, false);
+}
+
 static int on_hold_tap_binding_pressed(struct zmk_behavior_binding *binding,
                                        struct zmk_behavior_binding_event event) {
     const struct device *dev = zmk_behavior_get_binding(binding->behavior_dev);
@@ -648,6 +672,7 @@ static int on_hold_tap_binding_pressed(struct zmk_behavior_binding *binding,
     if (hold_tap == NULL) {
         LOG_ERR("unable to store hold-tap info, did you press more than %d hold-taps?",
                 ZMK_BHV_HOLD_TAP_MAX_HELD);
+        tap_at_once(cfg, binding, &event);
         return ZMK_BEHAVIOR_OPAQUE;
     }
 
@@ -787,45 +812,61 @@ static int position_state_changed_listener(const zmk_event_t *eh) {
         undecided_hold_tap->position_of_first_other_key_pressed = ev->position;
     }
 
-    if (undecided_hold_tap->position == ev->position) {
-        if (ev->state) { // keydown
-            LOG_ERR("hold-tap listener should be called before before most other listeners!");
-            return ZMK_EV_EVENT_BUBBLE;
-        } else { // keyup
-            LOG_DBG("%d bubble undecided hold-tap keyrelease event", undecided_hold_tap->position);
+    // Handle the event against each key that a replay leaves undecided. Every round but the last
+    // decides a key that is still held, so the list of held keys bounds them.
+    for (int attempt = 0; attempt <= ZMK_BHV_HOLD_TAP_MAX_HELD; attempt++) {
+        if (undecided_hold_tap == NULL) {
             return ZMK_EV_EVENT_BUBBLE;
         }
-    }
 
-    // If these events were queued, the timer event may be queued too late or not at all.
-    // We make a timer decision before the other key events are handled if the timer would
-    // have run out.
-    if (ev->timestamp >
-        (undecided_hold_tap->timestamp + undecided_hold_tap->press.tapping_term_ms)) {
-        decide_hold_tap(undecided_hold_tap, HT_TIMER_EVENT);
-    }
+        if (undecided_hold_tap->position == ev->position) {
+            if (ev->state) { // keydown
+                LOG_ERR("hold-tap listener should be called before before most other listeners!");
+                return ZMK_EV_EVENT_BUBBLE;
+            } else { // keyup
+                LOG_DBG("%d bubble undecided hold-tap keyrelease event",
+                        undecided_hold_tap->position);
+                return ZMK_EV_EVENT_BUBBLE;
+            }
+        }
 
-    if (undecided_hold_tap == NULL) {
-        return ZMK_EV_EVENT_BUBBLE;
-    }
+        // If these events were queued, the timer event may be queued too late or not at all.
+        // We make a timer decision before the other key events are handled if the timer would
+        // have run out.
+        if (ev->timestamp >
+            (undecided_hold_tap->timestamp + undecided_hold_tap->press.tapping_term_ms)) {
+            decide_hold_tap(undecided_hold_tap, HT_TIMER_EVENT);
+            // Start the hold of a retro-tap key that was just decided, since this event is its
+            // other key
+            update_hold_status_for_retro_tap(ev->position);
+            continue;
+        }
 
-    if (!ev->state && !have_captured_keydown_event(ev->position)) {
-        // no keydown event has been captured, let it bubble.
-        // we'll catch modifiers later in modifier_state_changed_listener
-        LOG_DBG("%d bubbling %d %s event", undecided_hold_tap->position, ev->position,
+        if (!ev->state && !have_captured_keydown_event(ev->position)) {
+            // no keydown event has been captured, let it bubble.
+            // we'll catch modifiers later in modifier_state_changed_listener
+            LOG_DBG("%d bubbling %d %s event", undecided_hold_tap->position, ev->position,
+                    ev->state ? "down" : "up");
+            return ZMK_EV_EVENT_BUBBLE;
+        }
+
+        LOG_DBG("%d capturing %d %s event", undecided_hold_tap->position, ev->position,
                 ev->state ? "down" : "up");
-        return ZMK_EV_EVENT_BUBBLE;
+        struct captured_event capture = {
+            .tag = ET_POS_CHANGED,
+            .data = {.position = copy_raised_zmk_position_state_changed(ev)},
+        };
+        if (capture_event(&capture) == 0) {
+            decide_hold_tap(undecided_hold_tap, ev->state ? HT_OTHER_KEY_DOWN : HT_OTHER_KEY_UP);
+            return ZMK_EV_EVENT_CAPTURED;
+        }
+
+        LOG_WRN("%d has no room to hold back position %d", undecided_hold_tap->position,
+                ev->position);
+        decide_hold_tap(undecided_hold_tap, HT_QUEUE_FULL);
     }
 
-    LOG_DBG("%d capturing %d %s event", undecided_hold_tap->position, ev->position,
-            ev->state ? "down" : "up");
-    struct captured_event capture = {
-        .tag = ET_POS_CHANGED,
-        .data = {.position = copy_raised_zmk_position_state_changed(ev)},
-    };
-    capture_event(&capture);
-    decide_hold_tap(undecided_hold_tap, ev->state ? HT_OTHER_KEY_DOWN : HT_OTHER_KEY_UP);
-    return ZMK_EV_EVENT_CAPTURED;
+    return ZMK_EV_EVENT_BUBBLE;
 }
 
 static int keycode_state_changed_listener(const zmk_event_t *eh) {
@@ -846,20 +887,32 @@ static int keycode_state_changed_listener(const zmk_event_t *eh) {
         return ZMK_EV_EVENT_BUBBLE;
     }
 
-    // hold-while-undecided can produce a mod, but we don't want to capture it.
-    if (undecided_hold_tap->press.hold_while_undecided &&
-        undecided_hold_tap->status == STATUS_UNDECIDED) {
-        return ZMK_EV_EVENT_BUBBLE;
+    for (int attempt = 0; attempt <= ZMK_BHV_HOLD_TAP_MAX_HELD; attempt++) {
+        if (undecided_hold_tap == NULL) {
+            return ZMK_EV_EVENT_BUBBLE;
+        }
+
+        // hold-while-undecided can produce a mod, but we don't want to capture it.
+        if (undecided_hold_tap->press.hold_while_undecided &&
+            undecided_hold_tap->status == STATUS_UNDECIDED) {
+            return ZMK_EV_EVENT_BUBBLE;
+        }
+
+        // only key-up events will bubble through position_state_changed_listener
+        // if a undecided_hold_tap is active.
+        LOG_DBG("%d capturing 0x%02X %s event", undecided_hold_tap->position, ev->keycode,
+                ev->state ? "down" : "up");
+        struct captured_event capture = {
+            .tag = ET_CODE_CHANGED, .data = {.keycode = copy_raised_zmk_keycode_state_changed(ev)}};
+        if (capture_event(&capture) == 0) {
+            return ZMK_EV_EVENT_CAPTURED;
+        }
+
+        LOG_WRN("%d has no room to hold back 0x%02X", undecided_hold_tap->position, ev->keycode);
+        decide_hold_tap(undecided_hold_tap, HT_QUEUE_FULL);
     }
 
-    // only key-up events will bubble through position_state_changed_listener
-    // if a undecided_hold_tap is active.
-    LOG_DBG("%d capturing 0x%02X %s event", undecided_hold_tap->position, ev->keycode,
-            ev->state ? "down" : "up");
-    struct captured_event capture = {
-        .tag = ET_CODE_CHANGED, .data = {.keycode = copy_raised_zmk_keycode_state_changed(ev)}};
-    capture_event(&capture);
-    return ZMK_EV_EVENT_CAPTURED;
+    return ZMK_EV_EVENT_BUBBLE;
 }
 
 int behavior_hold_tap_listener(const zmk_event_t *eh) {
