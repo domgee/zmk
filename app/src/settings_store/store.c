@@ -854,16 +854,8 @@ static enum zmk_settings_store_state load_commit(void) {
 
     save_interrupted = !is_intent_valid || sequence != get_sequence(&live_commit);
 
+    // Leave the clean-up to the boot, once the saved settings are live
     intent_left = true;
-    int err = sweep_leftovers();
-    if (err < 0) {
-        LOG_WRN("Failed to delete old records, try again at the next save (%d)", err);
-
-        if (recheck_live_commit() < 0) {
-            live_commit.len = 0;
-            return ZMK_SETTINGS_STORE_CORRUPT;
-        }
-    }
 
     return ZMK_SETTINGS_STORE_READY;
 }
@@ -1086,14 +1078,10 @@ static int apply_staged_with_retry(void) {
     return apply_staged_order_with_retry(get_order_to_load());
 }
 
-static void load_at_boot(void) {
-    state = open_storage();
-
-    // Look for old entries in every state in which the stock settings are known to be readable
-    if (state != ZMK_SETTINGS_STORE_MARKER_UNREADABLE) {
-        zmk_settings_store_delete_legacy_entries();
-    }
-
+/**
+ * @brief Make the saved settings live, or the defaults if the storage is not ready.
+ */
+static void apply_at_boot(void) {
     if (state == ZMK_SETTINGS_STORE_READY && stage_records() < 0) {
         state = ZMK_SETTINGS_STORE_CORRUPT;
     }
@@ -1105,6 +1093,41 @@ static void load_at_boot(void) {
 
     if (apply_staged_with_retry() < 0) {
         state = ZMK_SETTINGS_STORE_CORRUPT;
+    }
+}
+
+/**
+ * @brief Clean up after a save that was cut off.
+ *
+ * @retval false if storage does not hold the live commit anymore, or if that is not known.
+ */
+static bool sweep_at_boot(void) {
+    int err = sweep_leftovers();
+    if (err == 0) {
+        return true;
+    }
+
+    LOG_WRN("Failed to delete old records, try again at the next save (%d)", err);
+
+    return recheck_live_commit() == 0;
+}
+
+static void load_at_boot(void) {
+    state = open_storage();
+
+    // Look for old entries in every state in which the stock settings are known to be readable
+    if (state != ZMK_SETTINGS_STORE_MARKER_UNREADABLE) {
+        zmk_settings_store_delete_legacy_entries();
+    }
+
+    apply_at_boot();
+
+    // Clean up only now, since it looks for every slot and the first keys need the saved settings.
+    // Delete nothing when the storage could not be read.
+    if (state == ZMK_SETTINGS_STORE_READY && intent_left && !sweep_at_boot()) {
+        // Go on with the defaults, as the next boot will
+        state = ZMK_SETTINGS_STORE_CORRUPT;
+        apply_at_boot();
     }
 
     notified_unsaved = false;

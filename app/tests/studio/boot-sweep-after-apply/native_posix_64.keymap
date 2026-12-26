@@ -1,0 +1,143 @@
+#include "../behavior_keymap.dtsi"
+
+/*
+ * A save writes X over the A of the key, and an intent record is put behind it as after a save that was cut
+ * off. The first keys need the saved settings, so each load applies them before it cleans up.
+ *
+ * The first load cannot delete a record. The settings stay, and the second one cleans up. The third load
+ * cannot read a saved record, so it uses the defaults and deletes nothing. In the fourth the delete fails
+ * and the commit record cannot be read again, so it ends with the defaults and refuses a save. The last
+ * load has no fault and cleans up.
+ */
+
+&kscan {
+    events = <
+        /* 14 ms */ ZMK_MOCK_PRESS(0,0,9)
+        /* 24 ms */ ZMK_MOCK_RELEASE(0,0,55)
+        /* 80 ms */ ZMK_MOCK_PRESS(0,0,9)
+        /* 90 ms */ ZMK_MOCK_RELEASE(0,0,29)
+        /* 120 ms */ ZMK_MOCK_PRESS(0,0,9)
+        /* 130 ms */ ZMK_MOCK_RELEASE(0,0,19)
+        /* 150 ms */ ZMK_MOCK_PRESS(0,0,9)
+        /* 160 ms */ ZMK_MOCK_RELEASE(0,0,29)
+        /* 190 ms */ ZMK_MOCK_PRESS(0,0,9)
+        /* 200 ms */ ZMK_MOCK_RELEASE(0,0,10)
+    >;
+};
+
+&studio_test {
+    /* request_id: 1 keymap { set_layer_binding { layer_id: 0 key_position: 0 binding { behavior_id: 50397 param1: 458779 } } } */
+    request_60 {
+        at-ms = <60>;
+        frame = [ab 08 01 2a 0c 12 0a 1a 08 08 ba 93 06 10 9b 80 1c ad];
+    };
+
+    /* request_id: 2 keymap { save_changes: true } */
+    request_62 {
+        at-ms = <62>;
+        frame = [ab 08 02 2a 02 20 01 ad];
+    };
+
+    put_intent_64 {
+        at-ms = <64>;
+        command = "put-intent";
+        args = <2>;
+    };
+
+    fail_store_op_66 {
+        at-ms = <66>;
+        command = "fail-store-op";
+        args = <2 1 1>;
+    };
+
+    reload_store_68 {
+        at-ms = <68>;
+        command = "reload-store";
+    };
+
+    log_store_70 {
+        at-ms = <70>;
+        command = "log-store";
+    };
+
+    reload_store_100 {
+        at-ms = <100>;
+        command = "reload-store";
+    };
+
+    log_store_102 {
+        at-ms = <102>;
+        command = "log-store";
+    };
+
+    put_intent_110 {
+        at-ms = <110>;
+        command = "put-intent";
+        args = <2>;
+    };
+
+    fail_store_op_112 {
+        at-ms = <112>;
+        command = "fail-store-op";
+        args = <0 4 1>;
+    };
+
+    reload_store_114 {
+        at-ms = <114>;
+        command = "reload-store";
+    };
+
+    log_store_116 {
+        at-ms = <116>;
+        command = "log-store";
+    };
+
+    fail_store_op_140 {
+        at-ms = <140>;
+        command = "fail-store-op";
+        args = <2 1 1>;
+    };
+
+    fail_store_op_142 {
+        at-ms = <142>;
+        command = "fail-store-op";
+        args = <0 5 1>;
+    };
+
+    reload_store_144 {
+        at-ms = <144>;
+        command = "reload-store";
+    };
+
+    log_store_146 {
+        at-ms = <146>;
+        command = "log-store";
+    };
+
+    /* request_id: 3 keymap { set_layer_binding { layer_id: 0 key_position: 0 binding { behavior_id: 50397 param1: 458780 } } } */
+    request_170 {
+        at-ms = <170>;
+        frame = [ab 08 03 2a 0c 12 0a 1a 08 08 ba 93 06 10 9c 80 1c ad];
+    };
+
+    /* request_id: 4 keymap { save_changes: true } */
+    request_172 {
+        at-ms = <172>;
+        frame = [ab 08 04 2a 02 20 01 ad];
+    };
+
+    reload_store_180 {
+        at-ms = <180>;
+        command = "reload-store";
+    };
+
+    log_store_182 {
+        at-ms = <182>;
+        command = "log-store";
+    };
+
+    exit_230 {
+        at-ms = <230>;
+        command = "exit";
+    };
+};

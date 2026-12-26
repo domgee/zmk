@@ -1,0 +1,4 @@
+s/.*hid_listener_keycode_//p
+s/.*studio_test: //p
+s/.*zss: /zss: /p
+s/.*Failed to delete old records.*/zss: the clean-up failed/p
