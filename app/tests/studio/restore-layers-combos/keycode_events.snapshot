@@ -1,6 +1,7 @@
 zss: format
 zss: apply took 0 us
 zss: boot state 0, interrupted 0, unreadable 0, saves 0
+layer_changed: layer 2 state 1
 boot 0 usb reply ab0a0608012a021000ad
 boot 0 usb reply ab12042a020801ad
 boot 0 usb reply ab0a070802aa06021800ad
@@ -18,6 +19,7 @@ boot 0 usb reply ab0a070804aa06024000ad
 boot 0 usb reply ab0a070805aa06024800ad
 boot 0 usb reply ab0a070806aa06024800ad
 boot 0 usb reply ab0a070807aa06024800ad
+layer_changed: layer 2 state 0
 zss: apply took 0 us
 boot 0 usb reply ab0a070808aa06025200ad
 boot 0 usb reply ab0a0608092a021800ad
@@ -38,6 +40,7 @@ released: usage_page 0x07 keycode 0x04 implicit_mods 0x00 explicit_mods 0x00
 boot 0 exit
 zss: apply took 0 us
 zss: boot state 0, interrupted 0, unreadable 0, saves 2
+layer_changed: layer 2 state 1
 zss: boot 1 state 0, unsaved 0, interrupted 0, unreadable 0, old entries 0, checksum 5897c73a
 zss: boot 1 records 0001 0002 0400 0401 0800 0a01
 boot 1 usb reply ab0a5a080d2a560a540a2812001a0808ba93061084801c1a0808ba93061085801c1a0808ba9306108a801c1a0608d8f30310020a24080112001a0808ba930610

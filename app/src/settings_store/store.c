@@ -974,7 +974,8 @@ static void stage_defaults(void) {
 }
 
 static int stage_records(void) {
-    stage_defaults();
+    uint32_t unreadable_count = 0;
+    clear_staged();
 
     FOREACH_FEATURE(feature) {
         for (int slot = 0; slot < feature->slot_count; slot++) {
@@ -992,13 +993,16 @@ static int stage_records(void) {
 
             if (!is_record_readable(feature, slot, buf, len)) {
                 LOG_WRN("zss: record 0x%04x is not readable", id);
-                unreadable_records++;
+                unreadable_count++;
                 continue;
             }
 
             feature->staged_len[slot] = len - CRC_SIZE;
         }
     }
+
+    // Keep the last count when a read fails, since a restore relies on it
+    unreadable_records = unreadable_count;
 
     return 0;
 }

@@ -3,7 +3,7 @@
 /*
  * The keymap file has two combos. The backup has the first one cleared and no record for the second, which
  * was changed since, so that one gets its default. Layer 2 is on and not in the new order, so it is turned
- * off and loses its record.
+ * off by the commit and loses its record.
  */
 
 / {

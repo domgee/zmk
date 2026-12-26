@@ -270,6 +270,36 @@ zss: boot state 0, interrupted 0, unreadable 0, saves 3
 zss: format
 zss: apply took 0 us
 zss: apply took 0 us
+zss: boot state 0, interrupted 0, unreadable 0, saves 1
+zss: apply took 0 us
+zss: boot state 0, interrupted 0, unreadable 0, saves 2
+zss: format
+zss: apply took 0 us
+zss: apply took 0 us
+zss: boot state 0, interrupted 0, unreadable 0, saves 2
+zss: apply took 0 us
+zss: boot state 0, interrupted 0, unreadable 0, saves 3
+zss: format
+zss: apply took 0 us
+zss: apply took 0 us
+zss: boot state 0, interrupted 0, unreadable 0, saves 1
+zss: apply took 0 us
+zss: boot state 0, interrupted 0, unreadable 0, saves 2
+zss: format
+zss: apply took 0 us
+zss: apply took 0 us
+zss: boot state 0, interrupted 0, unreadable 0, saves 2
+zss: apply took 0 us
+zss: boot state 0, interrupted 0, unreadable 0, saves 3
+zss: format
+zss: apply took 0 us
+zss: apply took 0 us
+zss: boot state 0, interrupted 0, unreadable 0, saves 1
+zss: apply took 0 us
+zss: boot state 0, interrupted 0, unreadable 0, saves 2
+zss: format
+zss: apply took 0 us
+zss: apply took 0 us
 zss: boot state 0, interrupted 0, unreadable 0, saves 2
 zss: apply took 0 us
 zss: boot state 0, interrupted 0, unreadable 0, saves 3
@@ -279,10 +309,28 @@ zss: apply took 0 us
 zss: boot state 0, interrupted 0, unreadable 0, saves 2
 zss: apply took 0 us
 zss: boot state 0, interrupted 0, unreadable 0, saves 3
-zss: write fails in a save with room 100: 22 faults, 0 reported as done, 0 new after a restart, 22 done at the next try, 0 failures
 zss: format
 zss: apply took 0 us
 zss: apply took 0 us
+zss: boot state 0, interrupted 0, unreadable 0, saves 2
+zss: apply took 0 us
+zss: boot state 0, interrupted 0, unreadable 0, saves 3
+zss: write fails in a save with room 100: 25 faults, 0 reported as done, 0 new after a restart, 25 done at the next try, 0 failures
+zss: format
+zss: apply took 0 us
+zss: apply took 0 us
+zss: boot state 0, interrupted 0, unreadable 0, saves 1
+zss: apply took 0 us
+zss: boot state 0, interrupted 0, unreadable 0, saves 2
+zss: format
+zss: apply took 0 us
+zss: apply took 0 us
+zss: boot state 0, interrupted 0, unreadable 0, saves 2
+zss: apply took 0 us
+zss: boot state 0, interrupted 0, unreadable 0, saves 3
+zss: format
+zss: apply took 0 us
+zss: apply took 0 us
 zss: boot state 0, interrupted 0, unreadable 0, saves 1
 zss: apply took 0 us
 zss: boot state 0, interrupted 0, unreadable 0, saves 2
@@ -512,8 +560,14 @@ zss: format
 zss: apply took 0 us
 zss: apply took 0 us
 zss: boot state 0, interrupted 0, unreadable 0, saves 1
+zss: apply took 0 us
+zss: boot state 0, interrupted 0, unreadable 0, saves 2
+zss: format
+zss: apply took 0 us
 zss: apply took 0 us
 zss: boot state 0, interrupted 0, unreadable 0, saves 2
+zss: apply took 0 us
+zss: boot state 0, interrupted 0, unreadable 0, saves 3
 zss: format
 zss: apply took 0 us
 zss: apply took 0 us
@@ -526,13 +580,19 @@ zss: apply took 0 us
 zss: boot state 0, interrupted 0, unreadable 0, saves 2
 zss: apply took 0 us
 zss: boot state 0, interrupted 0, unreadable 0, saves 3
+zss: write is lost in a save with room 100: 21 faults, 0 reported as done, 0 new after a restart, 21 done at the next try, 0 failures
+zss: format
+zss: apply took 0 us
+zss: apply took 0 us
+zss: boot state 0, interrupted 0, unreadable 0, saves 1
+zss: apply took 0 us
+zss: boot state 0, interrupted 0, unreadable 0, saves 2
 zss: format
 zss: apply took 0 us
 zss: apply took 0 us
 zss: boot state 0, interrupted 0, unreadable 0, saves 2
 zss: apply took 0 us
 zss: boot state 0, interrupted 0, unreadable 0, saves 3
-zss: write is lost in a save with room 100: 20 faults, 0 reported as done, 0 new after a restart, 20 done at the next try, 0 failures
 zss: format
 zss: apply took 0 us
 zss: apply took 0 us
@@ -785,7 +845,7 @@ zss: apply took 0 us
 zss: boot state 0, interrupted 0, unreadable 0, saves 2
 zss: apply took 0 us
 zss: boot state 0, interrupted 0, unreadable 0, saves 3
-zss: write fails in its middle in a save with room 100: 20 faults, 0 reported as done, 0 new after a restart, 20 done at the next try, 0 failures
+zss: write fails in its middle in a save with room 100: 21 faults, 0 reported as done, 0 new after a restart, 21 done at the next try, 0 failures
 zss: format
 zss: apply took 0 us
 zss: apply took 0 us
@@ -813,16 +873,40 @@ zss: boot state 0, interrupted 0, unreadable 0, saves 3
 zss: format
 zss: apply took 0 us
 zss: apply took 0 us
+zss: boot state 0, interrupted 0, unreadable 0, saves 1
+zss: apply took 0 us
+zss: boot state 0, interrupted 0, unreadable 0, saves 2
+zss: format
+zss: apply took 0 us
+zss: apply took 0 us
+zss: boot state 0, interrupted 0, unreadable 0, saves 2
+zss: apply took 0 us
+zss: boot state 0, interrupted 0, unreadable 0, saves 3
+zss: format
+zss: apply took 0 us
+zss: apply took 0 us
+zss: boot state 0, interrupted 0, unreadable 0, saves 2
+zss: apply took 0 us
+zss: boot state 0, interrupted 0, unreadable 0, saves 3
+zss: format
+zss: apply took 0 us
+zss: apply took 0 us
 zss: boot state 0, interrupted 0, unreadable 0, saves 2
 zss: apply took 0 us
 zss: boot state 0, interrupted 0, unreadable 0, saves 3
+zss: erase fails in a save with room 100: 3 faults, 0 reported as done, 0 new after a restart, 3 done at the next try, 0 failures
+zss: format
+zss: apply took 0 us
+zss: apply took 0 us
+zss: boot state 0, interrupted 0, unreadable 0, saves 1
+zss: apply took 0 us
+zss: boot state 0, interrupted 0, unreadable 0, saves 2
 zss: format
 zss: apply took 0 us
 zss: apply took 0 us
 zss: boot state 0, interrupted 0, unreadable 0, saves 2
 zss: apply took 0 us
 zss: boot state 0, interrupted 0, unreadable 0, saves 3
-zss: erase fails in a save with room 100: 2 faults, 0 reported as done, 0 new after a restart, 2 done at the next try, 0 failures
 zss: format
 zss: apply took 0 us
 zss: apply took 0 us
@@ -839,8 +923,14 @@ zss: format
 zss: apply took 0 us
 zss: apply took 0 us
 zss: boot state 0, interrupted 0, unreadable 0, saves 1
+zss: apply took 0 us
+zss: boot state 0, interrupted 0, unreadable 0, saves 2
+zss: format
+zss: apply took 0 us
 zss: apply took 0 us
 zss: boot state 0, interrupted 0, unreadable 0, saves 2
+zss: apply took 0 us
+zss: boot state 0, interrupted 0, unreadable 0, saves 3
 zss: format
 zss: apply took 0 us
 zss: apply took 0 us
@@ -853,13 +943,19 @@ zss: apply took 0 us
 zss: boot state 0, interrupted 0, unreadable 0, saves 2
 zss: apply took 0 us
 zss: boot state 0, interrupted 0, unreadable 0, saves 3
+zss: erase is lost in a save with room 100: 3 faults, 0 reported as done, 0 new after a restart, 3 done at the next try, 0 failures
 zss: format
 zss: apply took 0 us
 zss: apply took 0 us
+zss: boot state 0, interrupted 0, unreadable 0, saves 1
+zss: apply took 0 us
+zss: boot state 0, interrupted 0, unreadable 0, saves 2
+zss: format
+zss: apply took 0 us
+zss: apply took 0 us
 zss: boot state 0, interrupted 0, unreadable 0, saves 2
 zss: apply took 0 us
 zss: boot state 0, interrupted 0, unreadable 0, saves 3
-zss: erase is lost in a save with room 100: 2 faults, 0 reported as done, 0 new after a restart, 2 done at the next try, 0 failures
 zss: format
 zss: apply took 0 us
 zss: apply took 0 us
@@ -876,8 +972,14 @@ zss: format
 zss: apply took 0 us
 zss: apply took 0 us
 zss: boot state 0, interrupted 0, unreadable 0, saves 1
+zss: apply took 0 us
+zss: boot state 0, interrupted 0, unreadable 0, saves 2
+zss: format
 zss: apply took 0 us
+zss: apply took 0 us
 zss: boot state 0, interrupted 0, unreadable 0, saves 2
+zss: apply took 0 us
+zss: boot state 0, interrupted 0, unreadable 0, saves 3
 zss: format
 zss: apply took 0 us
 zss: apply took 0 us
@@ -890,13 +992,19 @@ zss: apply took 0 us
 zss: boot state 0, interrupted 0, unreadable 0, saves 2
 zss: apply took 0 us
 zss: boot state 0, interrupted 0, unreadable 0, saves 3
+zss: erase fails in its middle in a save with room 100: 3 faults, 0 reported as done, 0 new after a restart, 3 done at the next try, 0 failures
+zss: format
+zss: apply took 0 us
+zss: apply took 0 us
+zss: boot state 0, interrupted 0, unreadable 0, saves 1
+zss: apply took 0 us
+zss: boot state 0, interrupted 0, unreadable 0, saves 2
 zss: format
 zss: apply took 0 us
 zss: apply took 0 us
 zss: boot state 0, interrupted 0, unreadable 0, saves 2
 zss: apply took 0 us
 zss: boot state 0, interrupted 0, unreadable 0, saves 3
-zss: erase fails in its middle in a save with room 100: 2 faults, 0 reported as done, 0 new after a restart, 2 done at the next try, 0 failures
 zss: format
 zss: apply took 0 us
 zss: apply took 0 us
@@ -1377,12 +1485,24 @@ zss: apply took 0 us
 zss: boot state 0, interrupted 0, unreadable 0, saves 2
 zss: apply took 0 us
 zss: boot state 0, interrupted 0, unreadable 0, saves 3
+zss: format
+zss: apply took 0 us
+zss: apply took 0 us
+zss: boot state 0, interrupted 0, unreadable 0, saves 1
+zss: apply took 0 us
+zss: boot state 0, interrupted 0, unreadable 0, saves 2
 zss: format
 zss: apply took 0 us
 zss: apply took 0 us
 zss: boot state 0, interrupted 0, unreadable 0, saves 2
 zss: apply took 0 us
 zss: boot state 0, interrupted 0, unreadable 0, saves 3
+zss: format
+zss: apply took 0 us
+zss: apply took 0 us
+zss: boot state 0, interrupted 0, unreadable 0, saves 1
+zss: apply took 0 us
+zss: boot state 0, interrupted 0, unreadable 0, saves 2
 zss: format
 zss: apply took 0 us
 zss: apply took 0 us
@@ -1401,5 +1521,5 @@ zss: apply took 0 us
 zss: boot state 0, interrupted 0, unreadable 0, saves 2
 zss: apply took 0 us
 zss: boot state 0, interrupted 0, unreadable 0, saves 3
-zss: read fails in a save with room 100: 41 faults, 0 reported as done, 1 new after a restart, 40 done at the next try, 0 failures
+zss: read fails in a save with room 100: 43 faults, 0 reported as done, 0 new after a restart, 43 done at the next try, 0 failures
 boot 0 exit

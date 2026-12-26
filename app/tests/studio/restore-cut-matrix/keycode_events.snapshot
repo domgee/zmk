@@ -1,6 +1,6 @@
 pressed: usage_page 0x07 keycode 0x04 implicit_mods 0x00 explicit_mods 0x00
 released: usage_page 0x07 keycode 0x04 implicit_mods 0x00 explicit_mods 0x00
-zss: cut each write of a restore with room 0: 31 cuts, 24 old, 8 new, 20 interrupted, 0 failures
-zss: cut each write of a restore with room 100: 979 cuts, 972 old, 8 new, 968 interrupted, 0 failures
-zss: cut each erase of a restore with room 100: 6 cuts, 6 old, 2 new, 6 interrupted, 0 failures
+zss: cut each write of a restore with room 0: 39 cuts, 30 old, 10 new, 26 interrupted, 0 failures
+zss: cut each write of a restore with room 100: 1307 cuts, 1298 old, 10 new, 1294 interrupted, 0 failures
+zss: cut each erase of a restore with room 100: 8 cuts, 8 old, 2 new, 8 interrupted, 0 failures
 boot 0 exit

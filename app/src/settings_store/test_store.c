@@ -389,8 +389,45 @@ static int set_name_cb(void *arg) {
     return zmk_keymap_set_layer_name(args->layer_id, args->name, strlen(args->name));
 }
 
+#if IS_ENABLED(CONFIG_ZMK_COMBO_RUNTIME)
+
+static int set_combo_cb(void *config) { return zmk_combo_set(0, config); }
+
+static void set_state_combo(char state) {
+    struct zmk_combo_config config = {
+        .key_positions = {0, 1},
+        .key_count = 2,
+        .enabled = true,
+        .window_ms = 30,
+        .layer_mask = BIT(0),
+        .behavior_dev = "key_press",
+        .param1 = 0x70000 + state,
+    };
+
+    CHECK(zmk_settings_apply(set_combo_cb, &config) == 0);
+}
+
 /**
- * @brief Change two layers and the layer order. States with another parity have another order.
+ * @brief Whether the combo is the one of the state. '-' is the keymap file, which has none.
+ */
+static bool is_state_combo(char state) {
+    struct zmk_combo_config config;
+    int err = zmk_combo_get(0, &config);
+
+    return state == '-' ? err == -ENOENT : err == 0 && config.param1 == 0x70000 + state;
+}
+
+#else
+
+static void set_state_combo(char state) {}
+
+static bool is_state_combo(char state) { return true; }
+
+#endif // IS_ENABLED(CONFIG_ZMK_COMBO_RUNTIME)
+
+/**
+ * @brief Change two layers, the layer order and a combo. States with another parity have another
+ *        order.
  */
 static void set_state(char state) {
     const struct zmk_behavior_binding key = {
@@ -404,6 +441,7 @@ static void set_state(char state) {
     CHECK(zmk_settings_apply(set_binding_cb, &first) == 0);
     CHECK(zmk_settings_apply(set_binding_cb, &second) == 0);
     CHECK(zmk_settings_apply(set_name_cb, &name) == 0);
+    set_state_combo(state);
 
     if ((zmk_keymap_layer_index_to_id(1) == 1) != (state % 2 == 0)) {
         CHECK(zmk_settings_apply(move_layer_cb, NULL) == 0);
@@ -421,11 +459,13 @@ static char get_state(void) {
 
     // The keymap of the tests has A at the first place and F at the second
     if (name == 0 && first == 0x70004 && second == 0x70009 && is_stock_order) {
-        return '-';
+        return is_state_combo('-') ? '-' : '?';
     }
 
-    return first == 0x70000 + name && second == first && is_stock_order == (name % 2 == 0) ? name
-                                                                                           : '?';
+    bool is_same = first == 0x70000 + name && second == first &&
+                   is_stock_order == (name % 2 == 0) && is_state_combo(name);
+
+    return is_same ? name : '?';
 }
 
 static void reload(void) {
