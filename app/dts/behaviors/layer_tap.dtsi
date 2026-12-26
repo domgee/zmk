@@ -17,6 +17,7 @@
             flavor = "tap-preferred";
             tapping-term-ms = <200>;
             bindings = <&mo>, <&kp>;
+            runtime-options;
             display-name = "Layer-Tap";
         };
     };

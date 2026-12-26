@@ -1,0 +1,28 @@
+#define KEY_0 &mt LCTRL LSHFT
+#define KEY_1 &mt LALT LCTRL
+
+#include "../runtime_keymap.dtsi"
+
+/*
+ * Two keys whose taps are modifiers, and a key that starts a combo. The release of the first tap
+ * is held back by the second key. When it goes on, J still waits for its combo, and it is typed
+ * first, so it keeps Shift.
+ */
+
+/ {
+    combos {
+        compatible = "zmk,combos";
+
+        combo_q {
+            timeout-ms = <40>;
+            key-positions = <9 10>;
+            bindings = <&kp Q>;
+        };
+    };
+};
+
+&kscan {
+    events = <
+        KD(0, 10) KD(1, 10) KD(9, 10) KU(0, 10) KU(1, 10) KU(9, 100)
+    >;
+};

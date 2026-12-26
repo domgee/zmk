@@ -1,0 +1,35 @@
+#define KEY_7 &tp LALT E
+
+#include "../runtime_keymap.dtsi"
+
+/*
+ * The global mode is Hold on other key press.
+ *
+ * 1. The press of the next key gives the hold.
+ * 2. A hold-tap of the keymap file keeps its own values. Position 7 is tap-preferred, so the
+ *    nested key gives its tap.
+ */
+
+/ {
+    hold_tap_options {
+        compatible = "zmk,hold-tap-options";
+        decision-mode = "hold-on-other-key-press";
+    };
+
+    behaviors {
+        tp: behavior_tap_preferred {
+            compatible = "zmk,behavior-hold-tap";
+            #binding-cells = <2>;
+            flavor = "tap-preferred";
+            tapping-term-ms = <200>;
+            bindings = <&kp>, <&kp>;
+        };
+    };
+};
+
+&kscan {
+    events = <
+        KD(0, 10) KD(3, 10) KU(0, 10) KU(3, 500)
+        KD(7, 10) KD(3, 10) KU(3, 10) KU(7, 100)
+    >;
+};

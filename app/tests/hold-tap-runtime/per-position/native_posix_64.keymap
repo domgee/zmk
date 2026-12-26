@@ -1,0 +1,48 @@
+#include "../runtime_keymap.dtsi"
+
+/*
+ * A key position can have its own values, and the result of a combo takes the global ones.
+ *
+ * 1. Position 1 is Hold on other key press, so the next key gives Ctrl.
+ * 2. Position 0 keeps the global mode, so a roll gives the tap.
+ * 3. Position 0 has a hold time of 100 ms, so 150 ms give Shift.
+ * 4. Position 1 keeps 200 ms, so 150 ms give the tap.
+ * 5. The combo of 9 and 10 is a Mod-Tap. Its keys are Hold on other key press, and the combo is
+ *    Permissive all the same, so the hold comes with the release of X.
+ */
+
+/ {
+    hold_tap_options {
+        compatible = "zmk,hold-tap-options";
+
+        position_1 {
+            positions = <1 9 10>;
+            decision-mode = "hold-on-other-key-press";
+        };
+
+        position_0 {
+            positions = <0>;
+            hold-time-ms = <100>;
+        };
+    };
+
+    combos {
+        compatible = "zmk,combos";
+
+        combo_q {
+            timeout-ms = <40>;
+            key-positions = <9 10>;
+            bindings = <&mt LSHFT Q>;
+        };
+    };
+};
+
+&kscan {
+    events = <
+        KD(1, 10) KD(3, 10) KU(1, 10) KU(3, 500)
+        KD(0, 10) KD(3, 10) KU(0, 10) KU(3, 500)
+        KD(0, 150) KU(0, 500)
+        KD(1, 150) KU(1, 500)
+        KD(9, 10) KD(10, 10) KD(3, 50) KU(3, 10) KU(9, 10) KU(10, 100)
+    >;
+};

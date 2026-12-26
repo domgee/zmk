@@ -60,6 +60,14 @@ config ZMK_BEHAVIOR_HOLD_TAP_MAX_CAPTURED_EVENTS
     help
       Max number of captured system events while waiting to resolve hold taps
 
+config ZMK_HOLD_TAP_RUNTIME
+    bool "Hold-tap options that change at runtime"
+    default y if ZMK_SETTINGS_STORE
+    help
+      Mod-Tap and Layer-Tap take their decision mode and timing from tables
+      with a global value and a value per key position. The defaults come
+      from the zmk,hold-tap-options node of the keymap file.
+
 endif
 
 config ZMK_BEHAVIOR_KEY_TOGGLE

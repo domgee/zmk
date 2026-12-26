@@ -20,6 +20,10 @@
 #include <zmk/behavior.h>
 #include <zmk/combo_pending.h>
 
+#if IS_ENABLED(CONFIG_ZMK_HOLD_TAP_RUNTIME)
+#include <zmk/hold_tap_options.h>
+#endif
+
 LOG_MODULE_DECLARE(zmk, CONFIG_ZMK_LOG_LEVEL);
 
 #if DT_HAS_COMPAT_STATUS_OKAY(DT_DRV_COMPAT)
@@ -52,6 +56,7 @@ enum decision_moment {
     HT_TIMER_EVENT,
     HT_QUICK_TAP,
     HT_QUEUE_FULL,
+    HT_INTERRUPT_TAP,
 };
 
 struct behavior_hold_tap_config {
@@ -65,6 +70,10 @@ struct behavior_hold_tap_config {
     bool hold_while_undecided_linger;
     bool retro_tap;
     bool hold_trigger_on_release;
+#if IS_ENABLED(CONFIG_ZMK_HOLD_TAP_RUNTIME)
+    // Take the options from the tables that change at runtime
+    bool runtime_options;
+#endif
     int32_t hold_trigger_key_positions_len;
     int32_t hold_trigger_key_positions[];
 };
@@ -91,6 +100,11 @@ struct hold_tap_press {
     // Points into the devicetree config, which never changes
     const int32_t *hold_trigger_key_positions;
     int32_t hold_trigger_key_positions_len;
+#if IS_ENABLED(CONFIG_ZMK_HOLD_TAP_RUNTIME)
+    // The press follows the options that change at runtime
+    bool runtime;
+    uint8_t hold_class;
+#endif
 };
 
 // this data is specific for each hold-tap
@@ -159,7 +173,31 @@ static void store_last_hold_tapped(struct active_hold_tap *hold_tap) {
     last_tapped.timestamp = hold_tap->timestamp;
 }
 
+#if IS_ENABLED(CONFIG_ZMK_HOLD_TAP_RUNTIME)
+
+static inline bool is_runtime(const struct active_hold_tap *hold_tap) {
+    return hold_tap->press.runtime;
+}
+
+static bool is_runtime_quick_tap(const struct active_hold_tap *hold_tap) {
+    // Typing right before the press gives the tap
+    return hold_tap->press.require_prior_idle_ms > 0 &&
+           last_tapped.timestamp + hold_tap->press.require_prior_idle_ms > hold_tap->timestamp;
+}
+
+#else
+
+static inline bool is_runtime(const struct active_hold_tap *hold_tap) { return false; }
+
+static inline bool is_runtime_quick_tap(const struct active_hold_tap *hold_tap) { return false; }
+
+#endif // IS_ENABLED(CONFIG_ZMK_HOLD_TAP_RUNTIME)
+
 static bool is_quick_tap(struct active_hold_tap *hold_tap) {
+    if (is_runtime(hold_tap)) {
+        return is_runtime_quick_tap(hold_tap);
+    }
+
     if ((last_tapped.timestamp + hold_tap->press.require_prior_idle_ms) > hold_tap->timestamp) {
         return true;
     } else {
@@ -283,6 +321,40 @@ static struct active_hold_tap *find_hold_tap(uint32_t position) {
     return NULL;
 }
 
+#if IS_ENABLED(CONFIG_ZMK_HOLD_TAP_RUNTIME)
+
+// Replace the settings of the keymap file with the options of the key position. Kept out of line,
+// so the options are not on the stack of a nested replay.
+static __attribute__((noinline)) void
+load_runtime_press(const struct zmk_behavior_binding_event *event, struct hold_tap_press *press) {
+    struct zmk_hold_tap_options options;
+    zmk_hold_tap_options_resolve(event->position, &options);
+
+    switch (options.mode) {
+    case ZMK_HOLD_TAP_MODE_HOLD_ON_OTHER_KEY:
+        press->flavor = FLAVOR_HOLD_PREFERRED;
+        break;
+    case ZMK_HOLD_TAP_MODE_TIMEOUT_ONLY:
+        press->flavor = FLAVOR_TAP_PREFERRED;
+        break;
+    default:
+        press->flavor = FLAVOR_BALANCED;
+        break;
+    }
+
+    press->tapping_term_ms = options.hold_ms;
+    press->quick_tap_ms = options.quick_tap_ms;
+    press->require_prior_idle_ms = options.prior_idle_ms;
+    press->hold_while_undecided = false;
+    press->hold_while_undecided_linger = false;
+    press->retro_tap = false;
+    press->hold_trigger_on_release = false;
+    press->hold_trigger_key_positions_len = 0;
+    press->hold_class = zmk_hold_tap_classify_hold(&press->hold);
+}
+
+#endif // IS_ENABLED(CONFIG_ZMK_HOLD_TAP_RUNTIME)
+
 // Copy what the press uses. False means that the key has nothing to do.
 static bool load_press(const struct behavior_hold_tap_config *cfg,
                        const struct zmk_behavior_binding *binding,
@@ -309,6 +381,13 @@ static bool load_press(const struct behavior_hold_tap_config *cfg,
     press->hold_trigger_on_release = cfg->hold_trigger_on_release;
     press->hold_trigger_key_positions = cfg->hold_trigger_key_positions;
     press->hold_trigger_key_positions_len = cfg->hold_trigger_key_positions_len;
+
+#if IS_ENABLED(CONFIG_ZMK_HOLD_TAP_RUNTIME)
+    press->runtime = cfg->runtime_options;
+    if (press->runtime) {
+        load_runtime_press(event, press);
+    }
+#endif
 
     return true;
 }
@@ -455,6 +534,8 @@ static inline const char *decision_moment_str(enum decision_moment decision_mome
         return "timer";
     case HT_QUEUE_FULL:
         return "queue-full";
+    case HT_INTERRUPT_TAP:
+        return "interrupt-tap";
     default:
         return "UNKNOWN STATUS";
     }
@@ -593,10 +674,13 @@ static void decide_hold_tap(struct active_hold_tap *hold_tap,
         return;
     }
 
-    if (decision_moment == HT_QUEUE_FULL) {
+    switch (decision_moment) {
+    case HT_QUEUE_FULL:
         // Give the tap, so the held back keys go on and the next one has room
+    case HT_INTERRUPT_TAP:
         hold_tap->status = STATUS_TAP;
-    } else {
+        break;
+    default:
         // If the hold-tap behavior is still undecided, attempt to decide it.
         switch (hold_tap->press.flavor) {
         case FLAVOR_HOLD_PREFERRED:
@@ -612,6 +696,7 @@ static void decide_hold_tap(struct active_hold_tap *hold_tap,
             decide_tap_unless_interrupted(hold_tap, decision_moment);
             break;
         }
+        break;
     }
 
     if (hold_tap->status == STATUS_UNDECIDED) {
@@ -629,6 +714,27 @@ static void decide_hold_tap(struct active_hold_tap *hold_tap,
     press_binding(hold_tap);
     release_captured_events();
 }
+
+#if IS_ENABLED(CONFIG_ZMK_HOLD_TAP_RUNTIME)
+
+// Decide on another key whose event was just held back, before the hold time
+static void runtime_other_key(struct active_hold_tap *hold_tap,
+                              const struct zmk_position_state_changed *ev) {
+    if (ev->state && hold_tap->press.hold_class == ZMK_HOLD_TAP_HOLD_OTHER) {
+        // Only a modifier or a layer can wait for the other key
+        decide_hold_tap(hold_tap, HT_INTERRUPT_TAP);
+        return;
+    }
+
+    decide_hold_tap(hold_tap, ev->state ? HT_OTHER_KEY_DOWN : HT_OTHER_KEY_UP);
+}
+
+#else
+
+static inline void runtime_other_key(struct active_hold_tap *hold_tap,
+                                     const struct zmk_position_state_changed *ev) {}
+
+#endif // IS_ENABLED(CONFIG_ZMK_HOLD_TAP_RUNTIME)
 
 static void decide_retro_tap(struct active_hold_tap *hold_tap, int64_t timestamp) {
     if (!hold_tap->press.retro_tap) {
@@ -877,7 +983,12 @@ static int position_state_changed_listener(const zmk_event_t *eh) {
             .data = {.position = copy_raised_zmk_position_state_changed(ev)},
         };
         if (capture_event(&capture) == 0) {
-            decide_hold_tap(undecided_hold_tap, ev->state ? HT_OTHER_KEY_DOWN : HT_OTHER_KEY_UP);
+            if (is_runtime(undecided_hold_tap)) {
+                runtime_other_key(undecided_hold_tap, ev);
+            } else {
+                decide_hold_tap(undecided_hold_tap,
+                                ev->state ? HT_OTHER_KEY_DOWN : HT_OTHER_KEY_UP);
+            }
             return ZMK_EV_EVENT_CAPTURED;
         }
 
@@ -973,6 +1084,12 @@ static int behavior_hold_tap_init(const struct device *dev) {
     return 0;
 }
 
+#if IS_ENABLED(CONFIG_ZMK_HOLD_TAP_RUNTIME)
+#define RUNTIME_OPTIONS(n) .runtime_options = DT_INST_PROP(n, runtime_options),
+#else
+#define RUNTIME_OPTIONS(n)
+#endif
+
 #define KP_INST(n)                                                                                 \
     static const struct behavior_hold_tap_config behavior_hold_tap_config_##n = {                  \
         .tapping_term_ms = DT_INST_PROP(n, tapping_term_ms),                                       \
@@ -989,7 +1106,7 @@ static int behavior_hold_tap_init(const struct device *dev) {
         .hold_trigger_on_release = DT_INST_PROP(n, hold_trigger_on_release),                       \
         .hold_trigger_key_positions = DT_INST_PROP(n, hold_trigger_key_positions),                 \
         .hold_trigger_key_positions_len = DT_INST_PROP_LEN(n, hold_trigger_key_positions),         \
-    };                                                                                             \
+        RUNTIME_OPTIONS(n)};                                                                       \
     static struct behavior_hold_tap_data behavior_hold_tap_data_##n = {};                          \
     BEHAVIOR_DT_INST_DEFINE(n, behavior_hold_tap_init, NULL, &behavior_hold_tap_data_##n,          \
                             &behavior_hold_tap_config_##n, POST_KERNEL,                            \

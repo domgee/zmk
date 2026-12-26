@@ -1,0 +1,28 @@
+#define KEY_7 &mt C_VOL_UP G
+
+#include "../runtime_keymap.dtsi"
+
+/*
+ * The global mode is Timeout only.
+ *
+ * 1. A key that is pressed and released inside does not give the hold.
+ * 2. The hold time gives the hold, also with another key down.
+ * 3. A media key as the hold comes at the hold time.
+ * 4. A media key is no modifier and no layer, so another key gives the tap at once.
+ */
+
+/ {
+    hold_tap_options {
+        compatible = "zmk,hold-tap-options";
+        decision-mode = "timeout-only";
+    };
+};
+
+&kscan {
+    events = <
+        KD(0, 10) KD(3, 10) KU(3, 10) KU(0, 500)
+        KD(0, 10) KD(3, 250) KU(3, 10) KU(0, 500)
+        KD(7, 250) KU(7, 500)
+        KD(7, 10) KD(3, 10) KU(3, 10) KU(7, 100)
+    >;
+};

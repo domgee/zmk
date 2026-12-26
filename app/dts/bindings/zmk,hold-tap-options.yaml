@@ -1,0 +1,72 @@
+# Copyright (c) 2026 The ZMK Contributors
+# SPDX-License-Identifier: MIT
+
+description: |
+  Defaults of the hold-tap options that change at runtime. The node holds the
+  global values, and each child the values of some key positions. A property
+  that a child leaves out uses the global value.
+
+compatible: "zmk,hold-tap-options"
+
+properties:
+  decision-mode:
+    type: string
+    default: "permissive"
+    enum:
+      - "permissive"
+      - "hold-on-other-key-press"
+      - "timeout-only"
+  hold-time-ms:
+    type: int
+    default: 200
+  quick-tap-ms:
+    type: int
+    default: 0
+  prior-idle-ms:
+    type: int
+    default: 0
+  flow-term-ms:
+    type: int
+    default: 0
+    description: Time since the key before, below which Speculative Hold stays off
+  chordal-hold:
+    type: boolean
+  speculative-hold:
+    type: boolean
+  retro-tapping:
+    type: boolean
+
+child-binding:
+  description: Values of some key positions, on every layer
+
+  properties:
+    positions:
+      type: array
+      required: true
+    decision-mode:
+      type: string
+      enum:
+        - "permissive"
+        - "hold-on-other-key-press"
+        - "timeout-only"
+    hold-time-ms:
+      type: int
+    quick-tap-ms:
+      type: int
+    prior-idle-ms:
+      type: int
+    chordal-hold:
+      type: string
+      enum:
+        - "off"
+        - "on"
+    speculative-hold:
+      type: string
+      enum:
+        - "off"
+        - "on"
+    retro-tapping:
+      type: string
+      enum:
+        - "off"
+        - "on"

@@ -1,0 +1,24 @@
+decide: 0 decided tap (balanced decision moment key-up)
+pressed: usage_page 0x07 keycode 0x04 implicit_mods 0x00 explicit_mods 0x00
+pressed: usage_page 0x07 keycode 0x1B implicit_mods 0x00 explicit_mods 0x00
+released: usage_page 0x07 keycode 0x04 implicit_mods 0x00 explicit_mods 0x00
+released: usage_page 0x07 keycode 0x1B implicit_mods 0x00 explicit_mods 0x00
+decide: 0 decided hold-interrupt (balanced decision moment other-key-up)
+pressed: usage_page 0x07 keycode 0xE1 implicit_mods 0x00 explicit_mods 0x00
+pressed: usage_page 0x07 keycode 0x1B implicit_mods 0x00 explicit_mods 0x00
+released: usage_page 0x07 keycode 0x1B implicit_mods 0x00 explicit_mods 0x00
+released: usage_page 0x07 keycode 0xE1 implicit_mods 0x00 explicit_mods 0x00
+decide: 0 decided hold-timer (balanced decision moment timer)
+pressed: usage_page 0x07 keycode 0xE1 implicit_mods 0x00 explicit_mods 0x00
+released: usage_page 0x07 keycode 0xE1 implicit_mods 0x00 explicit_mods 0x00
+decide: 6 decided hold-interrupt (balanced decision moment other-key-up)
+pressed: usage_page 0x07 keycode 0x21 implicit_mods 0x00 explicit_mods 0x00
+released: usage_page 0x07 keycode 0x21 implicit_mods 0x00 explicit_mods 0x00
+decide: 8 decided tap (balanced decision moment interrupt-tap)
+pressed: usage_page 0x07 keycode 0x0A implicit_mods 0x00 explicit_mods 0x00
+pressed: usage_page 0x07 keycode 0x1B implicit_mods 0x00 explicit_mods 0x00
+released: usage_page 0x07 keycode 0x1B implicit_mods 0x00 explicit_mods 0x00
+released: usage_page 0x07 keycode 0x0A implicit_mods 0x00 explicit_mods 0x00
+decide: 8 decided hold-timer (balanced decision moment timer)
+pressed: usage_page 0x07 keycode 0x09 implicit_mods 0x01 explicit_mods 0x00
+released: usage_page 0x07 keycode 0x09 implicit_mods 0x01 explicit_mods 0x00

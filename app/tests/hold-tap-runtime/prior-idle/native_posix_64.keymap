@@ -1,0 +1,22 @@
+#include "../runtime_keymap.dtsi"
+
+/*
+ * The prior idle time is 150 ms.
+ *
+ * 1. Position 0 is pressed 100 ms after X, so it is the tap, also when it is held for 300 ms.
+ * 2. Much later the same press gives the hold.
+ */
+
+/ {
+    hold_tap_options {
+        compatible = "zmk,hold-tap-options";
+        prior-idle-ms = <150>;
+    };
+};
+
+&kscan {
+    events = <
+        KD(3, 10) KU(3, 90) KD(0, 300) KU(0, 500)
+        KD(0, 300) KU(0, 100)
+    >;
+};

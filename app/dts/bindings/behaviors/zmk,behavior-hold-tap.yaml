@@ -49,3 +49,6 @@ properties:
     default: []
   hold-trigger-on-release:
     type: boolean
+  runtime-options:
+    type: boolean
+    description: Take the timing and decision options from the tables that the app changes

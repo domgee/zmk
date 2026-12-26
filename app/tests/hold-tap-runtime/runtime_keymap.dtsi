@@ -1,0 +1,86 @@
+/*
+ * Copyright (c) 2026 The ZMK Contributors
+ *
+ * SPDX-License-Identifier: MIT
+ */
+
+/*
+ * Two rows of six keys for the tests of the hold-tap options. The left hand has the positions
+ * 0 1 2 6 7 8, the right hand 3 4 5 9 10, and 11 is a thumb key without a hand.
+ *
+ *    0 Shift/A   1 Ctrl/B   2 C      3 X   4 Y    5 RShift/Z
+ *    6 layer 1/D 7 E        8 ^F/G   9 J   10 K   11 Alt/Space
+ *
+ * A test replaces a key by defining KEY_<position> before the include, and sets the options in a
+ * zmk,hold-tap-options node. KD and KU press and release a position. The time of an event is the
+ * wait after it, and the first one also waits that long before it.
+ */
+
+#include <dt-bindings/zmk/keys.h>
+#include <behaviors.dtsi>
+#include <dt-bindings/zmk/kscan_mock.h>
+
+#define KD(position, ms) ZMK_MOCK_PRESS(((position) / 6), ((position) % 6), ms)
+#define KU(position, ms) ZMK_MOCK_RELEASE(((position) / 6), ((position) % 6), ms)
+
+#ifndef KEY_0
+#define KEY_0 &mt LSHFT A
+#endif
+#ifndef KEY_1
+#define KEY_1 &mt LCTRL B
+#endif
+#ifndef KEY_2
+#define KEY_2 &kp C
+#endif
+#ifndef KEY_3
+#define KEY_3 &kp X
+#endif
+#ifndef KEY_4
+#define KEY_4 &kp Y
+#endif
+#ifndef KEY_5
+#define KEY_5 &mt RSHFT Z
+#endif
+#ifndef KEY_6
+#define KEY_6 &lt 1 D
+#endif
+#ifndef KEY_7
+#define KEY_7 &kp E
+#endif
+#ifndef KEY_8
+#define KEY_8 &mt LC(F) G
+#endif
+#ifndef KEY_9
+#define KEY_9 &kp J
+#endif
+#ifndef KEY_10
+#define KEY_10 &kp K
+#endif
+#ifndef KEY_11
+#define KEY_11 &mt LALT SPACE
+#endif
+
+/ {
+    keymap {
+        compatible = "zmk,keymap";
+
+        default_layer {
+            bindings = <
+                KEY_0 KEY_1 KEY_2 KEY_3 KEY_4  KEY_5
+                KEY_6 KEY_7 KEY_8 KEY_9 KEY_10 KEY_11
+            >;
+        };
+
+        digit_layer {
+            bindings = <
+                &kp N1 &kp N2 &kp N3 &kp N4 &kp N5  &kp N6
+                &trans &kp N7 &kp N8 &kp N9 &kp N0  &trans
+            >;
+        };
+    };
+};
+
+&kscan {
+    rows = <2>;
+    columns = <6>;
+};

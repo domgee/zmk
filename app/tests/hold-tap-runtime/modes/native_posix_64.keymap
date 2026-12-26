@@ -1,0 +1,24 @@
+#include "../runtime_keymap.dtsi"
+
+/*
+ * Without an options node Mod-Tap and Layer-Tap are Permissive with 200 ms, so the flavor and the
+ * time of their own nodes do not count.
+ *
+ * 1. A roll over the next key gives the tap.
+ * 2. A key that is pressed and released inside gives the hold.
+ * 3. The hold time gives the hold.
+ * 4. Layer-Tap follows the mode too, so the nested key comes from layer 1.
+ * 5. A hold that is no modifier and no layer gives the tap when another key interrupts it.
+ * 6. Such a hold still comes at the hold time.
+ */
+
+&kscan {
+    events = <
+        KD(0, 10) KD(3, 10) KU(0, 10) KU(3, 500)
+        KD(0, 10) KD(3, 10) KU(3, 10) KU(0, 500)
+        KD(0, 250) KU(0, 500)
+        KD(6, 10) KD(3, 10) KU(3, 10) KU(6, 500)
+        KD(8, 10) KD(3, 10) KU(3, 10) KU(8, 500)
+        KD(8, 250) KU(8, 100)
+    >;
+};
