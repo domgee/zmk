@@ -593,7 +593,7 @@ static inline void grant_speculation(struct active_hold_tap *hold_tap) {}
 #if IS_ENABLED(CONFIG_ZMK_BEHAVIOR_KEY_ACTIONS)
 
 // Take the actions from a slot. Kept out of line, so they are not on the stack of a nested replay.
-static __attribute__((noinline)) bool load_key_actions(uint16_t slot,
+static __attribute__((noinline)) bool load_key_actions(uint32_t slot,
                                                        struct hold_tap_press *press) {
     struct zmk_key_actions key;
     if (zmk_key_actions_get(slot, &key) < 0) {
@@ -1145,7 +1145,10 @@ static __attribute__((noinline)) int next_unresolved_moment(struct active_hold_t
     drop_unresolved(1);
 
     const struct zmk_behavior_binding *binding = zmk_keymap_peek_binding(front.position);
-    if (is_typed_key(binding)) {
+    bool is_dual = is_dual_function(binding);
+
+    // A dual-function key waits undecided behind this key, so it types nothing yet
+    if (!is_dual && is_typed_key(binding)) {
         unresolved_typed_at = MAX(unresolved_typed_at, front.timestamp);
     }
 
@@ -1154,7 +1157,7 @@ static __attribute__((noinline)) int next_unresolved_moment(struct active_hold_t
     }
 
     // A dual-function key of the same hand stacks behind this key
-    if (is_dual_function(binding)) {
+    if (is_dual) {
         return UNRESOLVED_NEXT;
     }
 

@@ -27,10 +27,11 @@ struct zmk_key_actions {
 };
 
 /**
+ * @param slot The full parameter of a binding, so a number out of range never names another slot.
  * @retval -ENOENT if the slot is empty.
  * @retval -EINVAL if there is no such slot.
  */
-int zmk_key_actions_get(uint16_t slot, struct zmk_key_actions *actions);
+int zmk_key_actions_get(uint32_t slot, struct zmk_key_actions *actions);
 
 /**
  * @brief Replace a slot. Pending combo keys are settled with the old actions first, and a held key
@@ -39,6 +40,7 @@ int zmk_key_actions_get(uint16_t slot, struct zmk_key_actions *actions);
  * @retval -EINVAL if there is no such slot.
  * @retval -ENOTSUP if a slot refuses a behavior, or if a behavior is missing and is not the one the
  *         action had since the last load.
+ * @retval -EACCES if the last load could not read the record of the slot. A save would replace it.
  * @retval -EBUSY if the pending keys could not be settled. Nothing changed.
  */
 int zmk_key_actions_set(uint16_t slot, const struct zmk_key_actions *actions);

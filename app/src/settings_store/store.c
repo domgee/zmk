@@ -1130,7 +1130,8 @@ static void load_at_boot(void) {
         apply_at_boot();
     }
 
-    notified_unsaved = false;
+    // A slot that nothing refers to is unsaved from the start, and its save has to be told
+    notified_unsaved = zmk_settings_store_unsaved();
     LOG_INF("zss: boot state %d, interrupted %d, unreadable %d, saves %d", state, save_interrupted,
             unreadable_records, get_sequence(&live_commit));
 }

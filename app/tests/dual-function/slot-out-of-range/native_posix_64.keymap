@@ -1,0 +1,77 @@
+#include "../dual_keymap.dtsi"
+
+/*
+ * The restored records have the slot numbers 65536 and 65537 on a key and a combo, beside keys of the slots
+ * 0 and 1. The numbers end in the same 16 bits, but no such slot exists, so only the keys of the two
+ * slots type.
+ */
+
+&kscan {
+    events = <
+        /* 14 ms */ ZMK_MOCK_PRESS(0,3,9)
+        /* 24 ms */ ZMK_MOCK_RELEASE(0,3,175)
+        /* 200 ms */ ZMK_MOCK_PRESS(0,0,9)
+        /* 210 ms */ ZMK_MOCK_RELEASE(0,0,89)
+        /* 300 ms */ ZMK_MOCK_PRESS(0,0,299)
+        /* 600 ms */ ZMK_MOCK_RELEASE(0,0,99)
+        /* 700 ms */ ZMK_MOCK_PRESS(0,1,9)
+        /* 710 ms */ ZMK_MOCK_RELEASE(0,1,89)
+        /* 800 ms */ ZMK_MOCK_PRESS(0,2,9)
+        /* 810 ms */ ZMK_MOCK_RELEASE(0,2,89)
+        /* 900 ms */ ZMK_MOCK_PRESS(1,1,4)
+        /* 905 ms */ ZMK_MOCK_PRESS(1,2,44)
+        /* 950 ms */ ZMK_MOCK_RELEASE(1,1,4)
+        /* 955 ms */ ZMK_MOCK_RELEASE(1,2,144)
+        /* 1100 ms */ ZMK_MOCK_PRESS(0,3,9)
+        /* 1110 ms */ ZMK_MOCK_RELEASE(0,3,10)
+    >;
+};
+
+&studio_test {
+    /* request_id: 1 settings { restore_begin: true } */
+    request_60_boot_0 {
+        at-ms = <60>;
+        frame = [ab 08 01 aa 06 02 40 01 ad];
+    };
+
+    /* request_id: 2 settings { restore_write { feature: FEATURE_KEYMAP slot: 0 data: "\001\000\000\012\010\000\000\000\015\333\000\000\001\000\000\000\000\000\015\333\000\000\000\000\000\000\000\000\015\333\001\000\000\000\000\000\000\000\335\304\007\000\007\000\000\000\000\000\047\325\001\000\000\000\000\000\000\000\335\304\011\000\007\000\000\000\000\000\335\304\012\000\007\000\000\000\000\000\175\017\000\000\000\000\000\000\000\000\016\350\170\132" } } */
+    request_62_boot_0 {
+        at-ms = <62>;
+        frame = [ab 08 02 aa 06 62 4a 60 08 01 22 5c 01 00 00 0a 08 00 00 00 0d db 00 00 01 00 00 00 00 00 0d db 00 00 00 00 00 00 00 00 0d db 01 00 00 00 00 00 00 00 dd c4 07 00 07 00 00 00 00 00 27 d5 01 00 00 00 00 00 00 00 dd c4 09 00 07 00 00 00 00 00 dd c4 0a 00 07 00 00 00 00 00 7d 0f 00 00 00 00 00 00 00 00 0e e8 78 5a ad];
+    };
+
+    /* request_id: 3 settings { restore_write { feature: FEATURE_KEYMAP slot: 1 data: "\001\000\000\012\010\000\000\000\335\304\036\000\007\000\000\000\000\000\335\304\037\000\007\000\000\000\000\000\335\304\040\000\007\000\000\000\000\000\335\304\041\000\007\000\000\000\000\000\353\335\000\000\000\000\000\000\000\000\353\335\000\000\000\000\000\000\000\000\353\335\000\000\000\000\000\000\000\000\353\335\000\000\000\000\000\000\000\000\252\376\140\203" } } */
+    request_64_boot_0 {
+        at-ms = <64>;
+        frame = [ab 08 03 aa 06 64 4a 62 08 01 10 01 22 5c 01 00 00 0a 08 00 00 00 dd c4 1e 00 07 00 00 00 00 00 dd c4 1f 00 07 00 00 00 00 00 dd c4 20 00 07 00 00 00 00 00 dd c4 21 00 07 00 00 00 00 00 eb dd 00 00 00 00 00 00 00 00 eb dd 00 00 00 00 00 00 00 00 eb dd 00 00 00 00 00 00 00 00 eb dd 00 00 00 00 00 00 00 00 aa fe 60 83 ad];
+    };
+
+    /* request_id: 4 settings { restore_write { feature: FEATURE_COMBOS slot: 0 data: "\001\001\002\000\036\000\000\000\001\000\000\000\015\333\001\000\001\000\000\000\000\000\005\000\006\000\377\151\146\125" } } */
+    request_66_boot_0 {
+        at-ms = <66>;
+        frame = [ab 08 04 aa 06 24 4a 22 08 02 22 1e 01 01 02 00 1e 00 00 00 01 00 00 00 0d db 01 00 01 00 00 00 00 00 05 00 06 00 ff 69 66 55 ad];
+    };
+
+    /* request_id: 5 settings { restore_write { feature: FEATURE_KEY_ACTIONS slot: 0 data: "\001\003\000\000\335\304\033\000\007\000\000\000\000\000\335\304\340\000\007\000\000\000\000\000\165\166\162\235" } } */
+    request_68_boot_0 {
+        at-ms = <68>;
+        frame = [ab 08 05 aa 06 22 4a 20 08 03 22 1c 01 03 00 00 dd c4 1b 00 07 00 00 00 00 00 dd c4 e0 00 07 00 00 00 00 00 75 76 72 9d ad];
+    };
+
+    /* request_id: 6 settings { restore_write { feature: FEATURE_KEY_ACTIONS slot: 1 data: "\001\003\000\000\335\304\034\000\007\000\000\000\000\000\335\304\341\000\007\000\000\000\000\000\217\174\366\260" } } */
+    request_70_boot_0 {
+        at-ms = <70>;
+        frame = [ab 08 06 aa 06 24 4a 22 08 03 10 01 22 1c 01 03 00 00 dd c4 1c 00 07 00 00 00 00 00 dd c4 e1 00 07 00 00 00 00 00 8f 7c f6 b0 ad];
+    };
+
+    /* request_id: 7 settings { restore_commit { layer_order: "\000\001\377\377\377\377\377\377\377\377\377\377\377\377\377\377\377\377\377\377\377\377\377\377\377\377\377\377\377\377\377\377" } } */
+    request_72_boot_0 {
+        at-ms = <72>;
+        frame = [ab 08 07 aa 06 24 52 22 0a 20 00 01 ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ad];
+    };
+
+    exit_1160_boot_0 {
+        at-ms = <1160>;
+        command = "exit";
+    };
+};

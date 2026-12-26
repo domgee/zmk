@@ -3,7 +3,9 @@
 /*
  * The record of the slot is damaged, so the key does nothing after the restart. That is not an
  * unsaved change, and a save of another change keeps the record. The third boot has a slot that no key
- * refers to, but the damaged record of a layer could, so its record stays too.
+ * refers to, but the damaged record of a layer could, so its record stays too. A write to the slot that
+ * cannot be read is refused, also after a clear, since a save would replace the record. The other slot
+ * can be cleared and written again.
  */
 
 &kscan {
@@ -169,8 +171,77 @@
         command = "log-store";
     };
 
-    exit_362_boot_2 {
-        at-ms = <362>;
+    /* request_id: 16 settings { write_slot { feature: FEATURE_KEY_ACTIONS slot: 0 key_actions { tap { behavior_id: 50397 param1: 458779 } hold { behavior_id: 50397 param1: 458779 } } } } */
+    request_314_boot_2 {
+        at-ms = <314>;
+        boot = <2>;
+        frame = [ab 08 10 aa 06 1a 1a 18 08 03 22 14 0a 08 08 ba 93 06 10 9b 80 1c 12 08 08 ba 93 06 10 9b 80 1c ad];
+    };
+
+    /* request_id: 17 settings { clear_slot { feature: FEATURE_KEY_ACTIONS slot: 0 } } */
+    request_316_boot_2 {
+        at-ms = <316>;
+        boot = <2>;
+        frame = [ab 08 11 aa 06 04 22 02 08 03 ad];
+    };
+
+    /* request_id: 18 settings { write_slot { feature: FEATURE_KEY_ACTIONS slot: 0 key_actions { tap { behavior_id: 50397 param1: 458779 } hold { behavior_id: 50397 param1: 458779 } } } } */
+    request_318_boot_2 {
+        at-ms = <318>;
+        boot = <2>;
+        frame = [ab 08 12 aa 06 1a 1a 18 08 03 22 14 0a 08 08 ba 93 06 10 9b 80 1c 12 08 08 ba 93 06 10 9b 80 1c ad];
+    };
+
+    /* request_id: 19 keymap { check_unsaved_changes: true } */
+    request_320_boot_2 {
+        at-ms = <320>;
+        boot = <2>;
+        frame = [ab 08 13 2a 02 18 01 ad];
+    };
+
+    /* request_id: 20 settings { clear_slot { feature: FEATURE_KEY_ACTIONS slot: 1 } } */
+    request_322_boot_2 {
+        at-ms = <322>;
+        boot = <2>;
+        frame = [ab 08 14 aa 06 06 22 04 08 03 10 01 ad];
+    };
+
+    /* request_id: 21 settings { write_slot { feature: FEATURE_KEY_ACTIONS slot: 1 key_actions { tap { behavior_id: 50397 param1: 458779 } hold { behavior_id: 50397 param1: 458779 } } } } */
+    request_324_boot_2 {
+        at-ms = <324>;
+        boot = <2>;
+        frame = [ab 08 15 aa 06 1c 1a 1a 08 03 10 01 22 14 0a 08 08 ba 93 06 10 9b 80 1c 12 08 08 ba 93 06 10 9b 80 1c ad];
+    };
+
+    /* request_id: 22 keymap { check_unsaved_changes: true } */
+    request_326_boot_2 {
+        at-ms = <326>;
+        boot = <2>;
+        frame = [ab 08 16 2a 02 18 01 ad];
+    };
+
+    /* request_id: 23 keymap { save_changes: true } */
+    request_328_boot_2 {
+        at-ms = <328>;
+        boot = <2>;
+        frame = [ab 08 17 2a 02 20 01 ad];
+    };
+
+    log_record_330_boot_2 {
+        at-ms = <330>;
+        boot = <2>;
+        command = "log-record";
+        args = <3072 0 8>;
+    };
+
+    log_store_332_boot_2 {
+        at-ms = <332>;
+        boot = <2>;
+        command = "log-store";
+    };
+
+    exit_382_boot_2 {
+        at-ms = <382>;
         boot = <2>;
         command = "exit";
     };

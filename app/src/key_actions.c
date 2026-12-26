@@ -79,7 +79,7 @@ bool zmk_key_actions_is_remembered(uint16_t slot, uint8_t action, uint16_t id, u
            remembered[slot][action].param2 == param2;
 }
 
-int zmk_key_actions_get(uint16_t slot, struct zmk_key_actions *actions) {
+int zmk_key_actions_get(uint32_t slot, struct zmk_key_actions *actions) {
     if (slot >= SLOT_COUNT) {
         return -EINVAL;
     }
@@ -115,11 +115,21 @@ static bool is_same_action(const struct zmk_behavior_binding *a,
            a->param2 == b->param2;
 }
 
+// An empty slot that nobody cleared has a record only if the last load could not read it
+static bool is_unreadable(uint16_t slot) {
+    return !is_defined[slot] && !is_changed[slot] &&
+           zmk_settings_store_has_record(ZMK_SETTINGS_FEATURE_KEY_ACTIONS, slot);
+}
+
 int zmk_key_actions_set(uint16_t slot, const struct zmk_key_actions *actions) {
     ZMK_SETTINGS_ASSERT_KEY_THREAD();
 
     if (slot >= SLOT_COUNT) {
         return -EINVAL;
+    }
+
+    if (is_unreadable(slot)) {
+        return -EACCES;
     }
 
     bool is_same = is_defined[slot];

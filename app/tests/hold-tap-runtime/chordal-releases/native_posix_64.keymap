@@ -25,6 +25,9 @@
  *    while 0 is undecided, so it ends the wait of C as in case 1.
  * 8. The same with Alt pressed after position 5, so its key event is held back and the replay takes
  *    the release through the keymap.
+ * 9. Position 1 is stacked behind position 0 and types nothing before it is decided, so C and F still
+ *    are the combo that needs the idle time. The release of F gives the hold of 0, and R comes out
+ *    with Shift and Ctrl.
  */
 
 / {
@@ -76,6 +79,7 @@
         /* 5 */ KD(5, 10) KD(2, 10) KU(2, 280) KU(5, 500)
         /* 6 */ KD(5, 10) KD(2, 100) KU(2, 190) KU(5, 500)
         /* 7 */ KD(11, 10) KD(5, 10) KD(0, 10) KD(2, 10) KU(11, 10) KD(7, 10) KU(7, 10) KU(5, 10) KU(2, 10) KU(0, 500)
-        /* 8 */ KD(5, 10) KD(11, 10) KD(0, 10) KD(2, 10) KU(11, 10) KD(7, 10) KU(7, 10) KU(5, 10) KU(2, 10) KU(0, 100)
+        /* 8 */ KD(5, 10) KD(11, 10) KD(0, 10) KD(2, 10) KU(11, 10) KD(7, 10) KU(7, 10) KU(5, 10) KU(2, 10) KU(0, 500)
+        /* 9 */ KD(0, 100) KD(1, 10) KD(2, 10) KD(8, 10) KU(8, 20) KU(0, 10) KU(2, 10) KU(1, 100)
     >;
 };

@@ -49,4 +49,17 @@ boot 2 usb reply ab12042a020800ad
 boot 2 usb reply ab0a06080f2a021800ad
 zss: boot 2 state 0, unsaved 0, interrupted 0, unreadable 2, old entries 0, checksum 6effbc65
 zss: boot 2 records 0001 0002 0400 0401 0c00 0c01
+boot 2 usb reply ab0a070810aa06021808ad
+boot 2 usb reply ab0a070811aa06022000ad
+boot 2 usb reply ab0a070812aa06021808ad
+boot 2 usb reply ab0a0608132a021800ad
+boot 2 usb reply ab0a070814aa06022000ad
+boot 2 usb reply ab12042a020801ad
+boot 2 usb reply ab0a070815aa06021800ad
+boot 2 usb reply ab0a0608162a021801ad
+boot 2 usb reply ab0a0808172a0422020801ad
+boot 2 usb reply ab12042a020800ad
+zss: boot 2 record 0c00 from 0: 01 03 00 00 dd c4 09 00
+zss: boot 2 state 0, unsaved 0, interrupted 0, unreadable 2, old entries 0, checksum 17d94abc
+zss: boot 2 records 0001 0002 0400 0401 0c00 0e01
 boot 2 exit
