@@ -1,0 +1,22 @@
+/*
+ * Copyright (c) 2026 The ZMK Contributors
+ *
+ * SPDX-License-Identifier: MIT
+ */
+
+#include <dt-bindings/zmk/behaviors.h>
+#include <dt-bindings/zmk/battery_percent.h>
+
+/ {
+    behaviors {
+#if ZMK_BEHAVIOR_OMIT(BATT_PCT)
+        /omit-if-no-ref/
+#endif
+        // Never rename the node, since the id of saved keys comes from its name
+        batt_pct: battery_percent {
+            compatible = "zmk,behavior-battery-percent";
+            #binding-cells = <1>;
+            display-name = "Battery Percentage";
+        };
+    };
+};
