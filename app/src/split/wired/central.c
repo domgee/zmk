@@ -391,10 +391,16 @@ void rx_done_cb(struct k_work *work) {
     k_sem_give(&tx_sem);
 
     // Poll for the next event data!
-    split_central_wired_send_command(0,
-                                     (struct zmk_split_transport_central_command){
-                                         .type = ZMK_SPLIT_TRANSPORT_CENTRAL_CMD_TYPE_POLL_EVENTS,
-                                     });
+    int err = split_central_wired_send_command(
+        0, (struct zmk_split_transport_central_command){
+               .type = ZMK_SPLIT_TRANSPORT_CENTRAL_CMD_TYPE_POLL_EVENTS,
+           });
+
+    // Commands that fill the buffer leave no room for the poll, and only a poll starts a transfer.
+    // Send them without it, so the next poll fits. They would stay there forever otherwise.
+    if (err == -ENOSPC && can_tx() >= 0) {
+        begin_tx();
+    }
 
     k_work_reschedule(&rx_done_work, K_MSEC(CONFIG_ZMK_SPLIT_WIRED_HALF_DUPLEX_RX_TIMEOUT));
 }
