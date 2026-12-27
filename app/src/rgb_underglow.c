@@ -125,7 +125,15 @@ static const struct device *led_strip;
 static struct led_rgb pixels[STRIP_NUM_PIXELS];
 static struct led_rgb status_pixels[STRIP_NUM_PIXELS];
 
+// Hold the lock to read or write state and restart_animation, and never over a call into a driver
+// or the settings. The tick and the save work on copies.
+static struct k_spinlock state_lock;
 static struct rgb_underglow_state state;
+static bool restart_animation;
+
+// Step of the running animation, only touched by the tick
+static uint16_t animation_step;
+
 static struct rgb_status_state status_state;
 
 enum rgb_inhibit {
@@ -146,6 +154,14 @@ static const struct device *const ext_power = DEVICE_DT_GET(DT_INST(0, zmk_ext_p
 #endif
 
 static void zmk_rgb_set_ext_power(bool wanted);
+
+static struct rgb_underglow_state get_state(void) {
+    k_spinlock_key_t key = k_spin_lock(&state_lock);
+    struct rgb_underglow_state copy = state;
+    k_spin_unlock(&state_lock, key);
+
+    return copy;
+}
 
 #if IS_ENABLED(CONFIG_ZMK_SPLIT_WIRED) && CONFIG_ZMK_RGB_UNDERGLOW_BRT_MAX_WIRED > 0 &&            \
     CONFIG_ZMK_RGB_UNDERGLOW_BRT_MAX_WIRED < CONFIG_ZMK_RGB_UNDERGLOW_BRT_MAX
@@ -224,59 +240,59 @@ static struct led_rgb hsb_to_rgb(struct zmk_led_hsb hsb) {
     return rgb;
 }
 
-static void zmk_rgb_underglow_effect_solid(void) {
+static void zmk_rgb_underglow_effect_solid(const struct rgb_underglow_state *from) {
     for (int i = 0; i < STRIP_NUM_PIXELS; i++) {
-        pixels[i] = hsb_to_rgb(hsb_scale_min_max(state.color));
+        pixels[i] = hsb_to_rgb(hsb_scale_min_max(from->color));
     }
 }
 
-static void zmk_rgb_underglow_effect_breathe(void) {
+static void zmk_rgb_underglow_effect_breathe(const struct rgb_underglow_state *from) {
     for (int i = 0; i < STRIP_NUM_PIXELS; i++) {
-        struct zmk_led_hsb hsb = state.color;
-        hsb.b = abs(state.animation_step - 1200) / 12;
+        struct zmk_led_hsb hsb = from->color;
+        hsb.b = abs(animation_step - 1200) / 12;
 
         pixels[i] = hsb_to_rgb(hsb_scale_zero_max(hsb));
     }
 
-    state.animation_step += state.animation_speed * 10;
+    animation_step += from->animation_speed * 10;
 
-    if (state.animation_step > 2400) {
-        state.animation_step = 0;
+    if (animation_step > 2400) {
+        animation_step = 0;
     }
 }
 
-static void zmk_rgb_underglow_effect_spectrum(void) {
+static void zmk_rgb_underglow_effect_spectrum(const struct rgb_underglow_state *from) {
     for (int i = 0; i < STRIP_NUM_PIXELS; i++) {
-        struct zmk_led_hsb hsb = state.color;
-        hsb.h = state.animation_step;
+        struct zmk_led_hsb hsb = from->color;
+        hsb.h = animation_step;
 
         pixels[i] = hsb_to_rgb(hsb_scale_min_max(hsb));
     }
 
-    state.animation_step += state.animation_speed;
-    state.animation_step = state.animation_step % HUE_MAX;
+    animation_step += from->animation_speed;
+    animation_step = animation_step % HUE_MAX;
 }
 
-static void zmk_rgb_underglow_effect_swirl(void) {
+static void zmk_rgb_underglow_effect_swirl(const struct rgb_underglow_state *from) {
     for (int i = 0; i < STRIP_NUM_PIXELS; i++) {
-        struct zmk_led_hsb hsb = state.color;
-        hsb.h = (HUE_MAX / STRIP_NUM_PIXELS * i + state.animation_step) % HUE_MAX;
+        struct zmk_led_hsb hsb = from->color;
+        hsb.h = (HUE_MAX / STRIP_NUM_PIXELS * i + animation_step) % HUE_MAX;
 
         pixels[i] = hsb_to_rgb(hsb_scale_min_max(hsb));
     }
 
-    state.animation_step += state.animation_speed * 2;
-    state.animation_step = state.animation_step % HUE_MAX;
+    animation_step += from->animation_speed * 2;
+    animation_step = animation_step % HUE_MAX;
 }
 
 #if IS_ENABLED(CONFIG_ZMK_BATTERY_REPORTING)
-static bool zmk_rgb_underglow_update_low_battery_warning(int64_t *elapsed) {
+static bool zmk_rgb_underglow_update_low_battery_warning(bool is_wanted, int64_t *elapsed) {
     static int64_t started_at = -1;
 
     // Automatic recovery and settings restoration must not start a warning.
     bool requested = atomic_set(&low_battery_warning_requested, 0);
     int64_t now = k_uptime_get();
-    if (!state.on || !atomic_test_bit(&inhibit, RGB_INHIBIT_LOW_BATTERY)) {
+    if (!is_wanted || !atomic_test_bit(&inhibit, RGB_INHIBIT_LOW_BATTERY)) {
         started_at = -1;
     } else if (requested && started_at < 0) {
         started_at = now;
@@ -531,6 +547,14 @@ static void zmk_rgb_underglow_tick(struct k_work *work) {
 
     zmk_led_update_brt_max();
 
+    k_spinlock_key_t key = k_spin_lock(&state_lock);
+    struct rgb_underglow_state current = state;
+    if (restart_animation) {
+        restart_animation = false;
+        animation_step = 0;
+    }
+    k_spin_unlock(&state_lock, key);
+
     if (status_state.active) {
         // Submissions to the work queue can be coalesced: recalculate the
         // current status animation step based on uptime.
@@ -552,26 +576,26 @@ static void zmk_rgb_underglow_tick(struct k_work *work) {
     // If the underglow is inhibited by low battery but the user tried to
     // re-enable it, display a warning.
     int64_t warning_elapsed;
-    warning_active = zmk_rgb_underglow_update_low_battery_warning(&warning_elapsed);
+    warning_active = zmk_rgb_underglow_update_low_battery_warning(current.on, &warning_elapsed);
 #endif
 
-    bool underglow_active = state.on && atomic_get(&inhibit) == 0;
+    bool underglow_active = current.on && atomic_get(&inhibit) == 0;
     bool leds_active = underglow_active || warning_active || status_state.active;
 
     static bool pixels_dirty = false;
     if (underglow_active) {
-        switch (state.current_effect) {
+        switch (current.current_effect) {
         case UNDERGLOW_EFFECT_SOLID:
-            zmk_rgb_underglow_effect_solid();
+            zmk_rgb_underglow_effect_solid(&current);
             break;
         case UNDERGLOW_EFFECT_BREATHE:
-            zmk_rgb_underglow_effect_breathe();
+            zmk_rgb_underglow_effect_breathe(&current);
             break;
         case UNDERGLOW_EFFECT_SPECTRUM:
-            zmk_rgb_underglow_effect_spectrum();
+            zmk_rgb_underglow_effect_spectrum(&current);
             break;
         case UNDERGLOW_EFFECT_SWIRL:
-            zmk_rgb_underglow_effect_swirl();
+            zmk_rgb_underglow_effect_swirl(&current);
             break;
         }
         pixels_dirty = true;
@@ -625,7 +649,7 @@ static void zmk_rgb_underglow_update_timer(bool needed) {
 // so we need to manually wake it up by scheduling a tick if the battery level
 // changes.
 static int rgb_underglow_battery_listener(const zmk_event_t *eh) {
-    if (state.on && atomic_test_bit(&inhibit, RGB_INHIBIT_LOW_BATTERY)) {
+    if (get_state().on && atomic_test_bit(&inhibit, RGB_INHIBIT_LOW_BATTERY)) {
         k_work_submit_to_queue(zmk_workqueue_lowprio_work_q(), &underglow_tick_work);
     }
     return ZMK_EV_EVENT_BUBBLE;
@@ -738,8 +762,14 @@ static int rgb_settings_set(const char *name, size_t len, settings_read_cb read_
             return rc < 0 ? rc : -EINVAL;
         }
 
+        // Start animations from the beginning, whatever earlier firmware saved
+        loaded_state.animation_step = 0;
+
+        k_spinlock_key_t key = k_spin_lock(&state_lock);
         state = loaded_state;
-        if (state.on) {
+        k_spin_unlock(&state_lock, key);
+
+        if (loaded_state.on) {
             k_work_submit_to_queue(zmk_workqueue_lowprio_work_q(), &underglow_tick_work);
         }
 
@@ -752,7 +782,9 @@ static int rgb_settings_set(const char *name, size_t len, settings_read_cb read_
 SETTINGS_STATIC_HANDLER_DEFINE(rgb_underglow, "rgb/underglow", NULL, rgb_settings_set, NULL, NULL);
 
 static void zmk_rgb_underglow_save_state_work(struct k_work *_work) {
-    settings_save_one("rgb/underglow/state", &state, sizeof(state));
+    struct rgb_underglow_state saved_state = get_state();
+
+    settings_save_one("rgb/underglow/state", &saved_state, sizeof(saved_state));
 }
 
 static struct k_work_delayable underglow_save_work;
@@ -810,7 +842,7 @@ int zmk_rgb_underglow_get_state(bool *on_off) {
     if (!led_strip)
         return -ENODEV;
 
-    *on_off = state.on;
+    *on_off = get_state().on;
     return 0;
 }
 
@@ -848,10 +880,12 @@ int zmk_rgb_underglow_on(void) {
     if (!led_strip)
         return -ENODEV;
 
-#if IS_ENABLED(CONFIG_ZMK_BATTERY_REPORTING)
-    bool was_on = state.on;
-#endif
+    k_spinlock_key_t key = k_spin_lock(&state_lock);
+    __maybe_unused const bool was_on = state.on;
     state.on = true;
+    restart_animation = true;
+    k_spin_unlock(&state_lock, key);
+
 #if IS_ENABLED(CONFIG_ZMK_BATTERY_REPORTING)
     if (!was_on) {
         atomic_set(&low_battery_warning_requested, 1);
@@ -860,7 +894,6 @@ int zmk_rgb_underglow_on(void) {
     // Turning underglow on manually overrides USB auto-off until the next USB change.
     atomic_clear_bit(&inhibit, RGB_INHIBIT_USB);
 
-    state.animation_step = 0;
     k_work_submit_to_queue(zmk_workqueue_lowprio_work_q(), &underglow_tick_work);
 
     return zmk_rgb_underglow_save_state();
@@ -870,7 +903,10 @@ int zmk_rgb_underglow_off(void) {
     if (!led_strip)
         return -ENODEV;
 
+    k_spinlock_key_t key = k_spin_lock(&state_lock);
     state.on = false;
+    k_spin_unlock(&state_lock, key);
+
 #if IS_ENABLED(CONFIG_ZMK_BATTERY_REPORTING)
     atomic_clear(&low_battery_warning_requested);
 #endif
@@ -880,7 +916,8 @@ int zmk_rgb_underglow_off(void) {
 }
 
 int zmk_rgb_underglow_calc_effect(int direction) {
-    return (state.current_effect + UNDERGLOW_EFFECT_NUMBER + direction) % UNDERGLOW_EFFECT_NUMBER;
+    return (get_state().current_effect + UNDERGLOW_EFFECT_NUMBER + direction) %
+           UNDERGLOW_EFFECT_NUMBER;
 }
 
 int zmk_rgb_underglow_select_effect(int effect) {
@@ -891,8 +928,10 @@ int zmk_rgb_underglow_select_effect(int effect) {
         return -EINVAL;
     }
 
+    k_spinlock_key_t key = k_spin_lock(&state_lock);
     state.current_effect = effect;
-    state.animation_step = 0;
+    restart_animation = true;
+    k_spin_unlock(&state_lock, key);
 
     return zmk_rgb_underglow_save_state();
 }
@@ -906,7 +945,7 @@ int zmk_rgb_underglow_calc_toggle(bool *turn_on) {
     if (!led_strip)
         return -ENODEV;
 
-    *turn_on = !state.on || atomic_test_bit(&inhibit, RGB_INHIBIT_USB);
+    *turn_on = !get_state().on || atomic_test_bit(&inhibit, RGB_INHIBIT_USB);
     return 0;
 }
 
@@ -949,18 +988,24 @@ int zmk_rgb_underglow_status(void) {
     return MIN(ret, 0);
 }
 
+static void set_color(struct zmk_led_hsb color) {
+    k_spinlock_key_t key = k_spin_lock(&state_lock);
+    state.color = color;
+    k_spin_unlock(&state_lock, key);
+}
+
 int zmk_rgb_underglow_set_hsb(struct zmk_led_hsb color) {
     if (color.h > HUE_MAX || color.s > SAT_MAX || color.b > BRT_MAX) {
         return -ENOTSUP;
     }
 
-    state.color = color;
+    set_color(color);
 
     return 0;
 }
 
 struct zmk_led_hsb zmk_rgb_underglow_calc_hue(int direction) {
-    struct zmk_led_hsb color = state.color;
+    struct zmk_led_hsb color = get_state().color;
 
     color.h += HUE_MAX + (direction * CONFIG_ZMK_RGB_UNDERGLOW_HUE_STEP);
     color.h %= HUE_MAX;
@@ -969,7 +1014,7 @@ struct zmk_led_hsb zmk_rgb_underglow_calc_hue(int direction) {
 }
 
 struct zmk_led_hsb zmk_rgb_underglow_calc_sat(int direction) {
-    struct zmk_led_hsb color = state.color;
+    struct zmk_led_hsb color = get_state().color;
 
     int s = color.s + (direction * CONFIG_ZMK_RGB_UNDERGLOW_SAT_STEP);
     if (s < 0) {
@@ -983,7 +1028,7 @@ struct zmk_led_hsb zmk_rgb_underglow_calc_sat(int direction) {
 }
 
 struct zmk_led_hsb zmk_rgb_underglow_calc_brt(int direction) {
-    struct zmk_led_hsb color = state.color;
+    struct zmk_led_hsb color = get_state().color;
 
     int b = color.b + (direction * CONFIG_ZMK_RGB_UNDERGLOW_BRT_STEP);
     color.b = CLAMP(b, 0, BRT_MAX);
@@ -995,7 +1040,7 @@ int zmk_rgb_underglow_change_hue(int direction) {
     if (!led_strip)
         return -ENODEV;
 
-    state.color = zmk_rgb_underglow_calc_hue(direction);
+    set_color(zmk_rgb_underglow_calc_hue(direction));
 
     return zmk_rgb_underglow_save_state();
 }
@@ -1004,7 +1049,7 @@ int zmk_rgb_underglow_change_sat(int direction) {
     if (!led_strip)
         return -ENODEV;
 
-    state.color = zmk_rgb_underglow_calc_sat(direction);
+    set_color(zmk_rgb_underglow_calc_sat(direction));
 
     return zmk_rgb_underglow_save_state();
 }
@@ -1013,7 +1058,7 @@ int zmk_rgb_underglow_change_brt(int direction) {
     if (!led_strip)
         return -ENODEV;
 
-    state.color = zmk_rgb_underglow_calc_brt(direction);
+    set_color(zmk_rgb_underglow_calc_brt(direction));
 
     return zmk_rgb_underglow_save_state();
 }
@@ -1022,7 +1067,9 @@ int zmk_rgb_underglow_change_spd(int direction) {
     if (!led_strip)
         return -ENODEV;
 
+    k_spinlock_key_t key = k_spin_lock(&state_lock);
     if (state.animation_speed == 1 && direction < 0) {
+        k_spin_unlock(&state_lock, key);
         return 0;
     }
 
@@ -1031,6 +1078,7 @@ int zmk_rgb_underglow_change_spd(int direction) {
     if (state.animation_speed > 5) {
         state.animation_speed = 5;
     }
+    k_spin_unlock(&state_lock, key);
 
     return zmk_rgb_underglow_save_state();
 }
