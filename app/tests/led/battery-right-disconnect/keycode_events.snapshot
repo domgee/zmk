@@ -1,0 +1,48 @@
+power is off
+power is off
+display dark
+right state: effect 0, color 0 100 16, speed 3
+right dark
+display dark
+bus off
+display dark
+battery event 100
+display layers
+right palette 0,0,0 255,255,255 255,0,0 255,96,0 255,200,0 128,255,0 0,255,0 0,255,128 0,255,255 0,128,255 0,0,255 128,0,255 255,0,255 255,0,128 255,160,64 64,64,64
+right picture 8x2
+bus on
+power is on
+frame 8x20,0,0
+boot 0 usb reply ab0a070801aa06021800ad
+boot 0 usb reply ab12042a020801ad
+boot 0 split cable in
+boot 0 split battery 47
+display layers
+display battery
+right picture 1x10 2x- 1x6 4x-, forced
+same frame 3 more times
+frame 8x0,0,0
+power is off
+bus off
+display layers
+right picture 8x2
+bus on
+power is on
+frame 8x20,0,0
+boot 0 split cable out
+display layers
+display layers
+display layers
+boot 0 split cable in
+display layers
+display layers
+boot 0 split battery 12
+display layers
+display battery
+right picture 8x-, forced
+same frame 2 more times
+frame 1x0,0,0 1x0,0,20 1x0,20,0 5x0,0,0
+display layers
+right picture 8x2
+frame 8x20,0,0
+boot 0 exit

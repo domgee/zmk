@@ -1,0 +1,30 @@
+power is off
+power is off
+display dark
+right state: effect 0, color 0 100 16, speed 3
+right dark
+display dark
+bus off
+display dark
+battery event 100
+boot 0 usb reply ab0a070801aa06023200ad
+boot 0 usb reply ab0a070802aa06023200ad
+boot 0 usb reply ab0a070803aa06023200ad
+display layers
+right palette 0,0,0 255,255,255 255,0,0 255,96,0 255,200,0 128,255,0 0,255,0 0,255,128 0,255,255 0,128,255 0,0,255 128,0,255 255,0,255 255,0,128 255,160,64 64,64,64
+right picture 8x-
+boot 0 usb reply ab0a070804aa06021800ad
+boot 0 usb reply ab12042a020801ad
+display layers
+right palette 0,0,0 255,255,255 255,0,0 255,96,0 255,200,0 128,255,0 0,255,0 0,255,128 0,255,255 0,128,255 0,0,255 128,0,255 255,0,255 255,0,128 255,160,64 1,2,3
+right picture 8x-
+boot 0 usb reply ab0a070805aa06021800ad
+display layers
+boot 0 usb reply ab0a070806aa06021800ad
+boot 0 usb reply ab0a070807aa06023200ad
+boot 0 usb reply ab0a210808aa061c321a10161a16011006ffffffffffffffffffffffffffff0020d2f23fad
+boot 0 usb reply ab0a400809aa063b323910351a3501000000ffffffff0000ff6000ffc80080ff0000ff0000ff8000ffff0080ff0000ff8000ffff00ffff0080ffa04001020357
+boot 0 usb more 33343fad
+boot 0 usb reply ab0a23080aaa061e321c10181a1801100e0f0e0d0c0b0a09080706010203000000008532533bad
+boot 0 usb reply ab0a09080baa060432020802ad
+boot 0 exit

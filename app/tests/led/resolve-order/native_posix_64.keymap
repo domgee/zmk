@@ -1,0 +1,74 @@
+#include "../colors_keymap.dtsi"
+
+/*
+ * Each key shows the color of the highest active layer in the order of the user that gives it one. The second and
+ * the third layer both color the first key. The third one wins while both are on, until it is moved below the
+ * second one. Nothing is lit before a layer has a color, and the LEDs of the other half get their part of the same
+ * picture.
+ */
+
+&kscan {
+    events = <
+        /* The first event waits its time twice, so start with releases that do nothing */
+        /* 10 ms */ RELEASE(KEY_UNLOCK, 10)
+        /* 20 ms */ RELEASE(KEY_UNLOCK, 280)
+        /* 300 ms */ PRESS(KEY_LAYER_1, 300)
+        /* 600 ms */ PRESS(KEY_LAYER_2, 10)
+        /* 610 ms */ RELEASE(KEY_LAYER_2, 390)
+        /* 1000 ms */ RELEASE(KEY_LAYER_1, 100)
+        /* 1100 ms */ PRESS(KEY_LAYER_2, 10)
+        /* 1110 ms */ RELEASE(KEY_LAYER_2, 10)
+    >;
+};
+
+&studio_test {
+    log_leds_50 {
+        at-ms = <50>;
+        command = "log-leds";
+    };
+
+    /* request_id: 1 settings { write_slot { feature: FEATURE_LED_COLORS slot: 0 led_layer_colors { colors: "\001\002\003\004\005\006\007\010\011\012\013\014\015\016\017\000" } } } */
+    request_100 {
+        at-ms = <100>;
+        frame = [ab 08 01 aa 06 18 1a 16 08 06 32 12 0a 10 01 02 03 04 05 06 07 08 09 0a 0b 0c 0d 0e 0f 00 ad];
+    };
+
+    /* request_id: 2 settings { write_slot { feature: FEATURE_LED_COLORS slot: 1 led_layer_colors { colors: "\002\377\377\377\003\377\377\377\377\377\377\377\377\377\377\377" } } } */
+    request_150 {
+        at-ms = <150>;
+        frame = [ab 08 02 aa 06 1a 1a 18 08 06 10 01 32 12 0a 10 02 ff ff ff 03 ff ff ff ff ff ff ff ff ff ff ff ad];
+    };
+
+    /* request_id: 3 settings { write_slot { feature: FEATURE_LED_COLORS slot: 2 led_layer_colors { colors: "\006\010\377\377\377\011\377\377\377\377\377\377\377\377\377\377" } } } */
+    request_200 {
+        at-ms = <200>;
+        frame = [ab 08 03 aa 06 1a 1a 18 08 06 10 02 32 12 0a 10 06 08 ff ff ff 09 ff ff ff ff ff ff ff ff ff ff ad];
+    };
+
+    log_leds_250 {
+        at-ms = <250>;
+        command = "log-leds";
+    };
+
+    /* request_id: 4 keymap { move_layer { start_index: 2 dest_index: 1 } } */
+    request_700 {
+        at-ms = <700>;
+        frame = [ab 08 04 2a 06 42 04 08 02 10 01 ad];
+    };
+
+    /* request_id: 5 keymap { move_layer { start_index: 1 dest_index: 2 } } */
+    request_800 {
+        at-ms = <800>;
+        frame = [ab 08 05 2a 06 42 04 08 01 10 02 ad];
+    };
+
+    log_leds_1200 {
+        at-ms = <1200>;
+        command = "log-leds";
+    };
+
+    exit_1300 {
+        at-ms = <1300>;
+        command = "exit";
+    };
+};

@@ -1,0 +1,66 @@
+#include "../colors_keymap.dtsi"
+
+/*
+ * One decision gives both halves their display. The other half gets its keys of the picture, the values of the RGB
+ * keys whatever it shows, and is told to run the effect or to go dark when this half does. The effect key steps
+ * from the layer colors to the first effect, and the brightness key also changes the layer colors.
+ */
+
+&kscan {
+    events = <
+        /* The first event waits its time twice, so start with releases that do nothing */
+        /* 10 ms */ RELEASE(KEY_UNLOCK, 10)
+        /* 20 ms */ RELEASE(KEY_UNLOCK, 280)
+        /* 300 ms */ PRESS(KEY_BRIGHTER, 10)
+        /* 310 ms */ RELEASE(KEY_BRIGHTER, 90)
+        /* 400 ms */ PRESS(KEY_NEXT_EFFECT, 10)
+        /* 410 ms */ RELEASE(KEY_NEXT_EFFECT, 90)
+        /* 500 ms */ PRESS(KEY_BRIGHTER, 10)
+        /* 510 ms */ RELEASE(KEY_BRIGHTER, 90)
+        /* 600 ms */ PRESS(KEY_TOGGLE, 10)
+        /* 610 ms */ RELEASE(KEY_TOGGLE, 90)
+        /* 700 ms */ PRESS(KEY_TOGGLE, 10)
+        /* 710 ms */ RELEASE(KEY_TOGGLE, 90)
+        /* 800 ms */ PRESS(KEY_NEXT_EFFECT, 10)
+        /* 810 ms */ RELEASE(KEY_NEXT_EFFECT, 90)
+        /* 900 ms */ PRESS(KEY_NEXT_EFFECT, 10)
+        /* 910 ms */ RELEASE(KEY_NEXT_EFFECT, 90)
+        /* 1000 ms */ PRESS(KEY_NEXT_EFFECT, 10)
+        /* 1010 ms */ RELEASE(KEY_NEXT_EFFECT, 90)
+        /* 1100 ms */ PRESS(KEY_NEXT_EFFECT, 10)
+        /* 1110 ms */ RELEASE(KEY_NEXT_EFFECT, 10)
+    >;
+};
+
+&studio_test {
+    /* request_id: 1 settings { write_slot { feature: FEATURE_LED_COLORS slot: 0 led_layer_colors { colors: "\001\002\003\004\005\006\007\010\011\012\013\014\015\016\017\000" } } } */
+    request_100 {
+        at-ms = <100>;
+        frame = [ab 08 01 aa 06 18 1a 16 08 06 32 12 0a 10 01 02 03 04 05 06 07 08 09 0a 0b 0c 0d 0e 0f 00 ad];
+    };
+
+    log_leds_350 {
+        at-ms = <350>;
+        command = "log-leds";
+    };
+
+    log_leds_450 {
+        at-ms = <450>;
+        command = "log-leds";
+    };
+
+    log_leds_650 {
+        at-ms = <650>;
+        command = "log-leds";
+    };
+
+    log_leds_1200 {
+        at-ms = <1200>;
+        command = "log-leds";
+    };
+
+    exit_1300 {
+        at-ms = <1300>;
+        command = "exit";
+    };
+};

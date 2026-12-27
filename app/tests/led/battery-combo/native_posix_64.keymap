@@ -1,0 +1,93 @@
+#include "../colors_keymap.dtsi"
+
+/*
+ * A battery key as a combo. Its first key turns the timed-out LEDs on for the moment until the combo is complete,
+ * and they are dark again at the release, since both keys were the battery key. The same holds with a second
+ * battery key held before or after the combo, in both orders of release. A combo for a letter during the hold is
+ * another key, so the LEDs stay on.
+ */
+
+&kscan {
+    events = <
+        /* The first event waits its time twice, so start with releases that do nothing */
+        /* 10 ms */ RELEASE(KEY_UNLOCK, 10)
+        /* 20 ms */ RELEASE(KEY_UNLOCK, 6980)
+        /* 7000 ms */ PRESS(KEY_C, 20)
+        /* 7020 ms */ PRESS(KEY_D, 480)
+        /* 7500 ms */ RELEASE(KEY_C, 20)
+        /* 7520 ms */ RELEASE(KEY_D, 1480)
+        /* 9000 ms */ PRESS(KEY_LEFT_BATTERY, 200)
+        /* 9200 ms */ PRESS(KEY_C, 20)
+        /* 9220 ms */ PRESS(KEY_D, 180)
+        /* 9400 ms */ RELEASE(KEY_C, 20)
+        /* 9420 ms */ RELEASE(KEY_D, 180)
+        /* 9600 ms */ RELEASE(KEY_LEFT_BATTERY, 1400)
+        /* 11000 ms */ PRESS(KEY_C, 20)
+        /* 11020 ms */ PRESS(KEY_D, 180)
+        /* 11200 ms */ PRESS(KEY_LEFT_BATTERY, 200)
+        /* 11400 ms */ RELEASE(KEY_LEFT_BATTERY, 200)
+        /* 11600 ms */ RELEASE(KEY_C, 20)
+        /* 11620 ms */ RELEASE(KEY_D, 1380)
+        /* 13000 ms */ PRESS(KEY_C, 20)
+        /* 13020 ms */ PRESS(KEY_D, 180)
+        /* 13200 ms */ PRESS(KEY_LEFT_BATTERY, 200)
+        /* 13400 ms */ RELEASE(KEY_C, 20)
+        /* 13420 ms */ RELEASE(KEY_D, 180)
+        /* 13600 ms */ RELEASE(KEY_LEFT_BATTERY, 1400)
+        /* 15000 ms */ PRESS(KEY_LEFT_BATTERY, 200)
+        /* 15200 ms */ PRESS(KEY_B, 20)
+        /* 15220 ms */ PRESS(KEY_C, 180)
+        /* 15400 ms */ RELEASE(KEY_B, 20)
+        /* 15420 ms */ RELEASE(KEY_C, 180)
+        /* 15600 ms */ RELEASE(KEY_LEFT_BATTERY, 10)
+    >;
+};
+
+&studio_test {
+    /* request_id: 1 settings { write_slot { feature: FEATURE_LED_COLORS slot: 0 led_layer_colors { colors: "\002\002\002\002\002\002\002\002\002\002\002\002\002\002\002\002" } } } */
+    request_100 {
+        at-ms = <100>;
+        frame = [ab 08 01 aa 06 18 1a 16 08 06 32 12 0a 10 02 02 02 02 02 02 02 02 02 02 02 02 02 02 02 02 ad];
+    };
+
+    /* request_id: 2 settings { write_slot { feature: FEATURE_LED_OPTIONS slot: 0 led_options { timeout_s: 5 digit_positions: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9] tens_color: 10 ones_color: 6 both_color: 4 background_color: 255 } } } */
+    request_110 {
+        at-ms = <110>;
+        frame = [ab 08 02 aa 06 1d 1a 1b 08 08 42 17 08 05 12 0a 00 01 02 03 04 05 06 07 08 09 18 0a 20 06 28 04 30 ff 01 ad];
+    };
+
+    log_leds_6000 {
+        at-ms = <6000>;
+        command = "log-leds";
+    };
+
+    log_leds_7600 {
+        at-ms = <7600>;
+        command = "log-leds";
+    };
+
+    log_leds_9700 {
+        at-ms = <9700>;
+        command = "log-leds";
+    };
+
+    log_leds_11700 {
+        at-ms = <11700>;
+        command = "log-leds";
+    };
+
+    log_leds_13700 {
+        at-ms = <13700>;
+        command = "log-leds";
+    };
+
+    log_leds_15700 {
+        at-ms = <15700>;
+        command = "log-leds";
+    };
+
+    exit_15800 {
+        at-ms = <15800>;
+        command = "exit";
+    };
+};

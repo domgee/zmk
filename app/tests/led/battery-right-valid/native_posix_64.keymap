@@ -1,0 +1,89 @@
+#include "../colors_keymap.dtsi"
+
+/*
+ * The level of the other half counts once that half has reported it over the transport in use. Before the first
+ * report its key shows nothing. A reported 0 is a level and shows as two zeros, and a new report changes the digits
+ * of a held key. Pulling the cable changes the transport, which makes the level unknown until the next report.
+ */
+
+/ {
+    split_uart: split_uart {
+        compatible = "zephyr,uart-emul";
+        current-speed = <0>;
+        tx-fifo-size = <4096>;
+    };
+
+    wired_split {
+        compatible = "zmk,wired-split";
+        device = <&split_uart>;
+        half-duplex;
+        detect-gpios = <&gpio0 1 GPIO_ACTIVE_HIGH>;
+    };
+};
+
+&kscan {
+    events = <
+        /* The first event waits its time twice, so start with releases that do nothing */
+        /* 10 ms */ RELEASE(KEY_UNLOCK, 10)
+        /* 20 ms */ RELEASE(KEY_UNLOCK, 980)
+        /* 1000 ms */ PRESS(KEY_RIGHT_BATTERY, 300)
+        /* 1300 ms */ RELEASE(KEY_RIGHT_BATTERY, 700)
+        /* 2000 ms */ PRESS(KEY_RIGHT_BATTERY, 500)
+        /* 2500 ms */ RELEASE(KEY_RIGHT_BATTERY, 1000)
+        /* 3500 ms */ PRESS(KEY_RIGHT_BATTERY, 300)
+        /* 3800 ms */ RELEASE(KEY_RIGHT_BATTERY, 700)
+        /* 4500 ms */ PRESS(KEY_RIGHT_BATTERY, 300)
+        /* 4800 ms */ RELEASE(KEY_RIGHT_BATTERY, 700)
+        /* 5500 ms */ PRESS(KEY_RIGHT_BATTERY, 300)
+        /* 5800 ms */ RELEASE(KEY_RIGHT_BATTERY, 10)
+    >;
+};
+
+&studio_test {
+    /* request_id: 1 settings { write_slot { feature: FEATURE_LED_COLORS slot: 0 led_layer_colors { colors: "\002\002\002\002\002\002\002\002\002\002\002\002\002\002\002\002" } } } */
+    request_100 {
+        at-ms = <100>;
+        frame = [ab 08 01 aa 06 18 1a 16 08 06 32 12 0a 10 02 02 02 02 02 02 02 02 02 02 02 02 02 02 02 02 ad];
+    };
+
+    set_split_cable_200 {
+        at-ms = <200>;
+        command = "set-split-cable";
+        args = <1>;
+    };
+
+    send_split_battery_1500 {
+        at-ms = <1500>;
+        command = "send-split-battery";
+        args = <0>;
+    };
+
+    send_split_battery_2200 {
+        at-ms = <2200>;
+        command = "send-split-battery";
+        args = <100>;
+    };
+
+    set_split_cable_3000 {
+        at-ms = <3000>;
+        command = "set-split-cable";
+        args = <0>;
+    };
+
+    set_split_cable_4000 {
+        at-ms = <4000>;
+        command = "set-split-cable";
+        args = <1>;
+    };
+
+    send_split_battery_5000 {
+        at-ms = <5000>;
+        command = "send-split-battery";
+        args = <47>;
+    };
+
+    exit_6000 {
+        at-ms = <6000>;
+        command = "exit";
+    };
+};

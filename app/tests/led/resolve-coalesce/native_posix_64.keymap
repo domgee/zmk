@@ -1,0 +1,86 @@
+#include "../colors_keymap.dtsi"
+
+/*
+ * Several changes in one go give one picture and one frame. The key on the third layer turns off the second and the
+ * third layer in one press. A Discard brings back three layers of colors and the palette at once.
+ */
+
+&kscan {
+    events = <
+        /* The first event waits its time twice, so start with releases that do nothing */
+        /* 10 ms */ RELEASE(KEY_UNLOCK, 10)
+        /* 20 ms */ RELEASE(KEY_UNLOCK, 280)
+        /* 300 ms */ PRESS(KEY_LAYER_1, 100)
+        /* 400 ms */ PRESS(KEY_LAYER_2, 10)
+        /* 410 ms */ RELEASE(KEY_LAYER_2, 90)
+        /* 500 ms */ PRESS(KEY_TO_DEFAULT, 10)
+        /* 510 ms */ RELEASE(KEY_TO_DEFAULT, 90)
+        /* 600 ms */ RELEASE(KEY_LAYER_1, 10)
+    >;
+};
+
+&studio_test {
+    /* request_id: 1 settings { write_slot { feature: FEATURE_LED_COLORS slot: 0 led_layer_colors { colors: "\002\002\002\002\002\002\002\002\002\002\002\002\002\002\002\002" } } } */
+    request_100 {
+        at-ms = <100>;
+        frame = [ab 08 01 aa 06 18 1a 16 08 06 32 12 0a 10 02 02 02 02 02 02 02 02 02 02 02 02 02 02 02 02 ad];
+    };
+
+    /* request_id: 2 settings { write_slot { feature: FEATURE_LED_COLORS slot: 1 led_layer_colors { colors: "\006\377\377\377\377\377\377\377\377\377\377\377\377\377\377\377" } } } */
+    request_110 {
+        at-ms = <110>;
+        frame = [ab 08 02 aa 06 1a 1a 18 08 06 10 01 32 12 0a 10 06 ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ad];
+    };
+
+    /* request_id: 3 settings { write_slot { feature: FEATURE_LED_COLORS slot: 2 led_layer_colors { colors: "\377\012\377\377\377\377\377\377\377\377\377\377\377\377\377\377" } } } */
+    request_120 {
+        at-ms = <120>;
+        frame = [ab 08 03 aa 06 1a 1a 18 08 06 10 02 32 12 0a 10 ff 0a ff ff ff ff ff ff ff ff ff ff ff ff ff ff ad];
+    };
+
+    /* request_id: 4 keymap { save_changes: true } */
+    request_130 {
+        at-ms = <130>;
+        frame = [ab 08 04 2a 02 20 01 ad];
+    };
+
+    /* request_id: 5 settings { write_slot { feature: FEATURE_LED_COLORS slot: 0 led_layer_colors { colors: "\006\006\006\006\006\006\006\006\006\006\006\006\006\006\006\006" } } } */
+    request_700 {
+        at-ms = <700>;
+        frame = [ab 08 05 aa 06 18 1a 16 08 06 32 12 0a 10 06 06 06 06 06 06 06 06 06 06 06 06 06 06 06 06 ad];
+    };
+
+    /* request_id: 6 settings { write_slot { feature: FEATURE_LED_COLORS slot: 1 led_layer_colors { colors: "\006\006\006\006\006\006\006\006\006\006\006\006\006\006\006\006" } } } */
+    request_710 {
+        at-ms = <710>;
+        frame = [ab 08 06 aa 06 1a 1a 18 08 06 10 01 32 12 0a 10 06 06 06 06 06 06 06 06 06 06 06 06 06 06 06 06 ad];
+    };
+
+    /* request_id: 7 settings { write_slot { feature: FEATURE_LED_COLORS slot: 2 led_layer_colors { colors: "\006\006\006\006\006\006\006\006\006\006\006\006\006\006\006\006" } } } */
+    request_720 {
+        at-ms = <720>;
+        frame = [ab 08 07 aa 06 1a 1a 18 08 06 10 02 32 12 0a 10 06 06 06 06 06 06 06 06 06 06 06 06 06 06 06 06 ad];
+    };
+
+    /* request_id: 8 settings { write_slot { feature: FEATURE_LED_PALETTE slot: 0 led_palette { rgb: "\000\000\000\377\377\377\377\000\000\377\140\000\377\310\000\200\377\000\000\000\377\000\377\200\000\377\377\000\200\377\000\000\377\200\000\377\377\000\377\377\000\200\377\240\100\100\100\100" } } } */
+    request_730 {
+        at-ms = <730>;
+        frame = [ab 08 08 aa 06 38 1a 36 08 07 3a 32 0a 30 00 00 00 ff ff ff ff 00 00 ff 60 00 ff c8 00 80 ff 00 00 00 ff 00 ff 80 00 ff ff 00 80 ff 00 00 ff 80 00 ff ff 00 ff ff 00 80 ff a0 40 40 40 40 ad];
+    };
+
+    /* request_id: 9 keymap { discard_changes: true } */
+    request_800 {
+        at-ms = <800>;
+        frame = [ab 08 09 2a 02 28 01 ad];
+    };
+
+    log_leds_900 {
+        at-ms = <900>;
+        command = "log-leds";
+    };
+
+    exit_1000 {
+        at-ms = <1000>;
+        command = "exit";
+    };
+};

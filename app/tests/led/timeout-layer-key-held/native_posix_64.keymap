@@ -1,0 +1,58 @@
+#include "../colors_keymap.dtsi"
+
+/*
+ * A held key does not keep the LEDs on. They go dark 5 s after the press of the layer key, stay dark at its
+ * release, and the next key press shows the default layer.
+ */
+
+&kscan {
+    events = <
+        /* The first event waits its time twice, so start with releases that do nothing */
+        /* 10 ms */ RELEASE(KEY_UNLOCK, 10)
+        /* 20 ms */ RELEASE(KEY_UNLOCK, 980)
+        /* 1000 ms */ PRESS(KEY_LAYER_1, 8000)
+        /* 9000 ms */ RELEASE(KEY_LAYER_1, 1000)
+        /* 10000 ms */ PRESS(KEY_A, 10)
+        /* 10010 ms */ RELEASE(KEY_A, 10)
+    >;
+};
+
+&studio_test {
+    /* request_id: 1 settings { write_slot { feature: FEATURE_LED_COLORS slot: 0 led_layer_colors { colors: "\002\002\002\002\002\002\002\002\002\002\002\002\002\002\002\002" } } } */
+    request_100 {
+        at-ms = <100>;
+        frame = [ab 08 01 aa 06 18 1a 16 08 06 32 12 0a 10 02 02 02 02 02 02 02 02 02 02 02 02 02 02 02 02 ad];
+    };
+
+    /* request_id: 2 settings { write_slot { feature: FEATURE_LED_COLORS slot: 1 led_layer_colors { colors: "\006\377\377\377\377\377\377\377\377\377\377\377\377\377\377\377" } } } */
+    request_110 {
+        at-ms = <110>;
+        frame = [ab 08 02 aa 06 1a 1a 18 08 06 10 01 32 12 0a 10 06 ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ad];
+    };
+
+    /* request_id: 3 settings { write_slot { feature: FEATURE_LED_OPTIONS slot: 0 led_options { timeout_s: 5 digit_positions: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9] tens_color: 10 ones_color: 6 both_color: 4 background_color: 255 } } } */
+    request_120 {
+        at-ms = <120>;
+        frame = [ab 08 03 aa 06 1d 1a 1b 08 08 42 17 08 05 12 0a 00 01 02 03 04 05 06 07 08 09 18 0a 20 06 28 04 30 ff 01 ad];
+    };
+
+    log_leds_5900 {
+        at-ms = <5900>;
+        command = "log-leds";
+    };
+
+    log_leds_6100 {
+        at-ms = <6100>;
+        command = "log-leds";
+    };
+
+    log_leds_9100 {
+        at-ms = <9100>;
+        command = "log-leds";
+    };
+
+    exit_10500 {
+        at-ms = <10500>;
+        command = "exit";
+    };
+};

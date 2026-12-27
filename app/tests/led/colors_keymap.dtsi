@@ -1,0 +1,120 @@
+/*
+ * Copyright (c) 2026 The ZMK Contributors
+ *
+ * SPDX-License-Identifier: MIT
+ */
+
+/*
+ * The test board with three layers to color, battery keys as a key, as combos and as the hold of a
+ * dual-function key, and the keys that switch the LEDs.
+ */
+
+#include "led_board.dtsi"
+#include <dt-bindings/zmk/battery_percent.h>
+
+/ {
+    behaviors {
+        /* The hold comes only with the time */
+        ht_batt: ht_batt {
+            compatible = "zmk,behavior-hold-tap";
+            #binding-cells = <2>;
+            flavor = "tap-preferred";
+            tapping-term-ms = <200>;
+            bindings = <&batt_pct>, <&kp>;
+        };
+
+        /* The hold comes also with another key */
+        ht_other: ht_other {
+            compatible = "zmk,behavior-hold-tap";
+            #binding-cells = <2>;
+            flavor = "hold-preferred";
+            tapping-term-ms = <200>;
+            bindings = <&batt_pct>, <&kp>;
+        };
+    };
+
+    combos {
+        compatible = "zmk,combos";
+
+        /* Pressed as soon as both keys are down */
+        combo_battery {
+            timeout-ms = <50>;
+            key-positions = <9 10>;
+            bindings = <&batt_pct BATT_PCT_CENTRAL>;
+        };
+
+        /* Waits for its time or a release, since the combo below can still follow */
+        combo_late_battery {
+            timeout-ms = <50>;
+            key-positions = <12 13>;
+            bindings = <&batt_pct BATT_PCT_CENTRAL>;
+        };
+
+        combo_three_keys {
+            timeout-ms = <50>;
+            key-positions = <12 13 15>;
+            bindings = <&kp X>;
+        };
+
+        /* When D follows B, B is typed and D waits again for C */
+        combo_letters {
+            timeout-ms = <50>;
+            key-positions = <1 9>;
+            bindings = <&kp Y>;
+        };
+    };
+
+    keymap {
+        compatible = "zmk,keymap";
+
+        default_layer {
+            bindings = <
+                &kp A &kp B &mo 1 &tog 2 &rgb_ug RGB_TOG &rgb_ug RGB_EFF &rgb_ug RGB_BRI &batt_pct BATT_PCT_CENTRAL
+                &batt_pct BATT_PCT_PERIPHERAL &kp C &kp D &ht_batt BATT_PCT_CENTRAL E &kp F &kp G &ht_other BATT_PCT_CENTRAL H &studio_unlock
+            >;
+        };
+
+        second_layer {
+            bindings = <
+                &trans &kp N1 &trans &trans &trans &trans &trans &trans
+                &none &trans &kp N2 &trans &rgb_ug RGB_STATUS &kp N3 &trans &trans
+            >;
+        };
+
+        third_layer {
+            bindings = <
+                &kp N4 &trans &trans &trans &trans &trans &trans &trans
+                &trans &trans &trans &trans &trans &trans &to 0 &trans
+            >;
+        };
+    };
+};
+
+#define KEY_A 0, 0
+#define KEY_B 0, 1
+#define KEY_LAYER_1 0, 2
+#define KEY_LAYER_2 0, 3
+#define KEY_TOGGLE 0, 4
+#define KEY_NEXT_EFFECT 0, 5
+#define KEY_BRIGHTER 0, 6
+#define KEY_LEFT_BATTERY 0, 7
+#define KEY_RIGHT_BATTERY 1, 0
+#define KEY_C 1, 1
+#define KEY_D 1, 2
+/* The battery level when held, a letter when tapped */
+#define KEY_DUAL 1, 3
+#define KEY_F 1, 4
+#define KEY_G 1, 5
+/* The same, and another key that is pressed meanwhile also decides for the battery level */
+#define KEY_DUAL_OTHER 1, 6
+#define KEY_UNLOCK 1, 7
+
+/* On the second layer */
+#define KEY_STATUS 1, 4
+/* On the third layer */
+#define KEY_TO_DEFAULT 1, 6
+
+#define PRESS(key, ms) PRESS_AT(key, ms)
+#define PRESS_AT(row, column, ms) ZMK_MOCK_PRESS(row, column, ms)
+#define RELEASE(key, ms) RELEASE_AT(key, ms)
+#define RELEASE_AT(row, column, ms) ZMK_MOCK_RELEASE(row, column, ms)

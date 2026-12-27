@@ -1,0 +1,56 @@
+#include "../colors_keymap.dtsi"
+
+/*
+ * A changed palette color changes every key that uses it, on both halves, with one frame. Clearing the palette
+ * brings the first colors back.
+ */
+
+&kscan {
+    events = <
+        /* The first event waits its time twice, so start with releases that do nothing */
+        /* 10 ms */ RELEASE(KEY_UNLOCK, 10)
+        /* 20 ms */ RELEASE(KEY_UNLOCK, 10)
+    >;
+};
+
+&studio_test {
+    /* request_id: 1 settings { write_slot { feature: FEATURE_LED_COLORS slot: 0 led_layer_colors { colors: "\002\006\002\006\002\006\002\006\002\006\002\006\002\006\002\006" } } } */
+    request_100 {
+        at-ms = <100>;
+        frame = [ab 08 01 aa 06 18 1a 16 08 06 32 12 0a 10 02 06 02 06 02 06 02 06 02 06 02 06 02 06 02 06 ad];
+    };
+
+    /* request_id: 2 settings { write_slot { feature: FEATURE_LED_PALETTE slot: 0 led_palette { rgb: "\000\000\000\377\377\377\000\000\377\377\140\000\377\310\000\200\377\000\000\377\000\000\377\200\000\377\377\000\200\377\000\000\377\200\000\377\377\000\377\377\000\200\377\240\100\100\100\100" } } } */
+    request_200 {
+        at-ms = <200>;
+        frame = [ab 08 02 aa 06 38 1a 36 08 07 3a 32 0a 30 00 00 00 ff ff ff 00 00 ff ff 60 00 ff c8 00 80 ff 00 00 ff 00 00 ff 80 00 ff ff 00 80 ff 00 00 ff 80 00 ff ff 00 ff ff 00 80 ff a0 40 40 40 40 ad];
+    };
+
+    /* request_id: 3 settings { write_slot { feature: FEATURE_LED_PALETTE slot: 0 led_palette { rgb: "\000\000\000\377\377\377\000\000\377\377\140\000\377\310\000\200\377\000\377\377\377\000\377\200\000\377\377\000\200\377\000\000\377\200\000\377\377\000\377\377\000\200\377\240\100\100\100\100" } } } */
+    request_300 {
+        at-ms = <300>;
+        frame = [ab 08 03 aa 06 38 1a 36 08 07 3a 32 0a 30 00 00 00 ff ff ff 00 00 ff ff 60 00 ff c8 00 80 ff 00 ff ff ff 00 ff 80 00 ff ff 00 80 ff 00 00 ff 80 00 ff ff 00 ff ff 00 80 ff a0 40 40 40 40 ad];
+    };
+
+    /* request_id: 4 settings { clear_slot { feature: FEATURE_LED_PALETTE slot: 0 } } */
+    request_400 {
+        at-ms = <400>;
+        frame = [ab 08 04 aa 06 04 22 02 08 07 ad];
+    };
+
+    /* request_id: 5 settings { read_slots { feature: FEATURE_LED_PALETTE start: 0 count: 1 } } */
+    request_500 {
+        at-ms = <500>;
+        frame = [ab 08 05 aa 06 06 12 04 08 07 18 01 ad];
+    };
+
+    log_leds_600 {
+        at-ms = <600>;
+        command = "log-leds";
+    };
+
+    exit_700 {
+        at-ms = <700>;
+        command = "exit";
+    };
+};

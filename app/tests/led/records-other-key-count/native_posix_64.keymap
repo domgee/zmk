@@ -1,0 +1,253 @@
+#include "../colors_keymap.dtsi"
+
+/*
+ * Colors stored by a keyboard with fewer keys load for the keys they have. The record of 12 keys colors the first
+ * 12, and the next Save writes all 16. A record with more keys than this keyboard has, one whose length does not
+ * match its key count, one of a newer version and one with a value that is no color are refused, each with the
+ * feature and the slot, and change nothing. So are a palette and options of a wrong length or with a wrong value. A
+ * saved record whose key count no longer matches its length is not used after a restart. The layer has no colors
+ * then, and the info counts one unreadable record.
+ */
+
+&kscan {
+    events = <
+        /* The first event waits its time twice, so start with releases that do nothing */
+        /* 10 ms */ RELEASE(KEY_UNLOCK, 10)
+        /* 20 ms */ RELEASE(KEY_UNLOCK, 10)
+    >;
+};
+
+&studio_test {
+    /* request_id: 1 settings { restore_begin: true } */
+    request_100_boot_0 {
+        at-ms = <100>;
+        frame = [ab 08 01 aa 06 02 40 01 ad];
+    };
+
+    /* request_id: 2 settings { restore_write { feature: FEATURE_LED_COLORS slot: 0 offset: 0 data: "\001\014\006\006\006\006\006\006\006\006\006\006\006\006\371\114\373\315" } } */
+    request_110_boot_0 {
+        at-ms = <110>;
+        frame = [ab 08 02 aa 06 18 4a 16 08 06 22 12 01 0c 06 06 06 06 06 06 06 06 06 06 06 06 f9 4c fb cd ad];
+    };
+
+    /* request_id: 3 settings { restore_commit { layer_order: "\000\001\002\377\377\377\377\377\377\377\377\377\377\377\377\377\377\377\377\377\377\377\377\377\377\377\377\377\377\377\377\377" } } */
+    request_120_boot_0 {
+        at-ms = <120>;
+        frame = [ab 08 03 aa 06 24 52 22 0a 20 00 01 02 ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ad];
+    };
+
+    /* request_id: 4 settings { read_slots { feature: FEATURE_LED_COLORS start: 0 count: 1 } } */
+    request_130_boot_0 {
+        at-ms = <130>;
+        frame = [ab 08 04 aa 06 06 12 04 08 06 18 01 ad];
+    };
+
+    /* request_id: 5 settings { backup_read { feature: FEATURE_LED_COLORS slot: 0 offset: 0 } } */
+    request_140_boot_0 {
+        at-ms = <140>;
+        frame = [ab 08 05 aa 06 04 32 02 08 06 ad];
+    };
+
+    log_leds_150_boot_0 {
+        at-ms = <150>;
+        command = "log-leds";
+    };
+
+    /* request_id: 6 settings { restore_begin: true } */
+    request_200_boot_0 {
+        at-ms = <200>;
+        frame = [ab 08 06 aa 06 02 40 01 ad];
+    };
+
+    /* request_id: 7 settings { restore_write { feature: FEATURE_LED_COLORS slot: 0 offset: 0 data: "\001\024\006\006\006\006\006\006\006\006\006\006\006\006\006\006\006\006\006\006\006\006\362\032\022\144" } } */
+    request_210_boot_0 {
+        at-ms = <210>;
+        frame = [ab 08 07 aa 06 20 4a 1e 08 06 22 1a 01 14 06 06 06 06 06 06 06 06 06 06 06 06 06 06 06 06 06 06 06 06 f2 1a 12 64 ad];
+    };
+
+    /* request_id: 8 settings { restore_commit { layer_order: "\000\001\002\377\377\377\377\377\377\377\377\377\377\377\377\377\377\377\377\377\377\377\377\377\377\377\377\377\377\377\377\377" } } */
+    request_220_boot_0 {
+        at-ms = <220>;
+        frame = [ab 08 08 aa 06 24 52 22 0a 20 00 01 02 ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ad];
+    };
+
+    /* request_id: 9 settings { restore_begin: true } */
+    request_300_boot_0 {
+        at-ms = <300>;
+        frame = [ab 08 09 aa 06 02 40 01 ad];
+    };
+
+    /* request_id: 10 settings { restore_write { feature: FEATURE_LED_COLORS slot: 0 offset: 0 data: "\001\020\006\006\006\006\006\006\006\006\006\006\006\006\006\006\006\112\051\106\311" } } */
+    request_310_boot_0 {
+        at-ms = <310>;
+        frame = [ab 08 0a aa 06 1b 4a 19 08 06 22 15 01 10 06 06 06 06 06 06 06 06 06 06 06 06 06 06 06 4a 29 46 c9 ad];
+    };
+
+    /* request_id: 11 settings { restore_commit { layer_order: "\000\001\002\377\377\377\377\377\377\377\377\377\377\377\377\377\377\377\377\377\377\377\377\377\377\377\377\377\377\377\377\377" } } */
+    request_320_boot_0 {
+        at-ms = <320>;
+        frame = [ab 08 0b aa 06 24 52 22 0a 20 00 01 02 ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ad];
+    };
+
+    /* request_id: 12 settings { restore_begin: true } */
+    request_400_boot_0 {
+        at-ms = <400>;
+        frame = [ab 08 0c aa 06 02 40 01 ad];
+    };
+
+    /* request_id: 13 settings { restore_write { feature: FEATURE_LED_COLORS slot: 1 offset: 0 data: "\002\020\006\006\006\006\006\006\006\006\006\006\006\006\006\006\006\006\175\171\047\107" } } */
+    request_410_boot_0 {
+        at-ms = <410>;
+        frame = [ab 08 0d aa 06 1e 4a 1c 08 06 10 01 22 16 02 10 06 06 06 06 06 06 06 06 06 06 06 06 06 06 06 06 7d 79 27 47 ad];
+    };
+
+    /* request_id: 14 settings { restore_commit { layer_order: "\000\001\002\377\377\377\377\377\377\377\377\377\377\377\377\377\377\377\377\377\377\377\377\377\377\377\377\377\377\377\377\377" } } */
+    request_420_boot_0 {
+        at-ms = <420>;
+        frame = [ab 08 0e aa 06 24 52 22 0a 20 00 01 02 ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ad];
+    };
+
+    /* request_id: 15 settings { restore_begin: true } */
+    request_500_boot_0 {
+        at-ms = <500>;
+        frame = [ab 08 0f aa 06 02 40 01 ad];
+    };
+
+    /* request_id: 16 settings { restore_write { feature: FEATURE_LED_COLORS slot: 2 offset: 0 data: "\001\020\006\006\006\006\006\006\006\006\006\006\006\006\006\006\006\020\116\021\165\131" } } */
+    request_510_boot_0 {
+        at-ms = <510>;
+        frame = [ab 08 10 aa 06 1e 4a 1c 08 06 10 02 22 16 01 10 06 06 06 06 06 06 06 06 06 06 06 06 06 06 06 10 4e 11 75 59 ad];
+    };
+
+    /* request_id: 17 settings { restore_commit { layer_order: "\000\001\002\377\377\377\377\377\377\377\377\377\377\377\377\377\377\377\377\377\377\377\377\377\377\377\377\377\377\377\377\377" } } */
+    request_520_boot_0 {
+        at-ms = <520>;
+        frame = [ab 08 11 aa 06 24 52 22 0a 20 00 01 02 ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ad];
+    };
+
+    /* request_id: 18 settings { restore_begin: true } */
+    request_600_boot_0 {
+        at-ms = <600>;
+        frame = [ab 08 12 aa 06 02 40 01 ad];
+    };
+
+    /* request_id: 19 settings { restore_write { feature: FEATURE_LED_PALETTE slot: 0 offset: 0 data: "\001\000\000\000\377\377\377\377\000\000\377\140\000\377\310\000\200\377\000\000\377\000\000\377\200\000\377\377\000\200\377\000\000\377\200\000\377\377\000\377\377\000\200\377\240\100\045\345\001\176" } } */
+    request_610_boot_0 {
+        at-ms = <610>;
+        frame = [ab 08 13 aa 06 38 4a 36 08 07 22 32 01 00 00 00 ff ff ff ff 00 00 ff 60 00 ff c8 00 80 ff 00 00 ff 00 00 ff 80 00 ff ff 00 80 ff 00 00 ff 80 00 ff ff 00 ff ff 00 80 ff a0 40 25 e5 01 7e ad];
+    };
+
+    /* request_id: 20 settings { restore_commit { layer_order: "\000\001\002\377\377\377\377\377\377\377\377\377\377\377\377\377\377\377\377\377\377\377\377\377\377\377\377\377\377\377\377\377" } } */
+    request_620_boot_0 {
+        at-ms = <620>;
+        frame = [ab 08 14 aa 06 24 52 22 0a 20 00 01 02 ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ad];
+    };
+
+    /* request_id: 21 settings { restore_begin: true } */
+    request_700_boot_0 {
+        at-ms = <700>;
+        frame = [ab 08 15 aa 06 02 40 01 ad];
+    };
+
+    /* request_id: 22 settings { restore_write { feature: FEATURE_LED_OPTIONS slot: 0 offset: 0 data: "\001\004\000\000\001\002\003\004\005\006\007\010\011\012\006\004\377\000\000\000\037\301\035\126" } } */
+    request_710_boot_0 {
+        at-ms = <710>;
+        frame = [ab 08 16 aa 06 1e 4a 1c 08 08 22 18 01 04 00 00 01 02 03 04 05 06 07 08 09 0a 06 04 ff 00 00 00 1f c1 1d 56 ad];
+    };
+
+    /* request_id: 23 settings { restore_commit { layer_order: "\000\001\002\377\377\377\377\377\377\377\377\377\377\377\377\377\377\377\377\377\377\377\377\377\377\377\377\377\377\377\377\377" } } */
+    request_720_boot_0 {
+        at-ms = <720>;
+        frame = [ab 08 17 aa 06 24 52 22 0a 20 00 01 02 ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ad];
+    };
+
+    /* request_id: 24 settings { restore_begin: true } */
+    request_800_boot_0 {
+        at-ms = <800>;
+        frame = [ab 08 18 aa 06 02 40 01 ad];
+    };
+
+    /* request_id: 25 settings { restore_write { feature: FEATURE_LED_OPTIONS slot: 0 offset: 0 data: "\001\036\000\000\001\002\003\004\005\006\007\010\010\012\006\004\377\000\000\000\377\341\340\364" } } */
+    request_810_boot_0 {
+        at-ms = <810>;
+        frame = [ab 08 19 aa 06 1e 4a 1c 08 08 22 18 01 1e 00 00 01 02 03 04 05 06 07 08 08 0a 06 04 ff 00 00 00 ff e1 e0 f4 ad];
+    };
+
+    /* request_id: 26 settings { restore_commit { layer_order: "\000\001\002\377\377\377\377\377\377\377\377\377\377\377\377\377\377\377\377\377\377\377\377\377\377\377\377\377\377\377\377\377" } } */
+    request_820_boot_0 {
+        at-ms = <820>;
+        frame = [ab 08 1a aa 06 24 52 22 0a 20 00 01 02 ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ad];
+    };
+
+    /* request_id: 27 settings { restore_begin: true } */
+    request_900_boot_0 {
+        at-ms = <900>;
+        frame = [ab 08 1b aa 06 02 40 01 ad];
+    };
+
+    /* request_id: 28 settings { restore_write { feature: FEATURE_LED_OPTIONS slot: 0 offset: 0 data: "\001\036\000\000\001\002\003\004\005\006\007\010\011\012\006\004\377\000\000\204\325\111\235" } } */
+    request_910_boot_0 {
+        at-ms = <910>;
+        frame = [ab 08 1c aa 06 1d 4a 1b 08 08 22 17 01 1e 00 00 01 02 03 04 05 06 07 08 09 0a 06 04 ff 00 00 84 d5 49 9d ad];
+    };
+
+    /* request_id: 29 settings { restore_commit { layer_order: "\000\001\002\377\377\377\377\377\377\377\377\377\377\377\377\377\377\377\377\377\377\377\377\377\377\377\377\377\377\377\377\377" } } */
+    request_920_boot_0 {
+        at-ms = <920>;
+        frame = [ab 08 1d aa 06 24 52 22 0a 20 00 01 02 ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ad];
+    };
+
+    /* request_id: 30 settings { read_slots { feature: FEATURE_LED_COLORS start: 0 count: 3 } } */
+    request_1000_boot_0 {
+        at-ms = <1000>;
+        frame = [ab 08 1e aa 06 06 12 04 08 06 18 03 ad];
+    };
+
+    /* request_id: 31 settings { get_info: true } */
+    request_1010_boot_0 {
+        at-ms = <1010>;
+        frame = [ab 08 1f aa 06 02 08 01 ad];
+    };
+
+    log_leds_1100_boot_0 {
+        at-ms = <1100>;
+        command = "log-leds";
+    };
+
+    change_record_1150_boot_0 {
+        at-ms = <1150>;
+        command = "change-record";
+        args = <6144 1 15 1>;
+    };
+
+    exit_1200_boot_0 {
+        at-ms = <1200>;
+        command = "exit";
+    };
+
+    /* request_id: 32 settings { get_info: true } */
+    request_300_boot_1 {
+        at-ms = <300>;
+        boot = <1>;
+        frame = [ab 08 20 aa 06 02 08 01 ad];
+    };
+
+    /* request_id: 33 settings { read_slots { feature: FEATURE_LED_COLORS start: 0 count: 3 } } */
+    request_310_boot_1 {
+        at-ms = <310>;
+        boot = <1>;
+        frame = [ab 08 21 aa 06 06 12 04 08 06 18 03 ad];
+    };
+
+    log_leds_400_boot_1 {
+        at-ms = <400>;
+        boot = <1>;
+        command = "log-leds";
+    };
+
+    exit_500_boot_1 {
+        at-ms = <500>;
+        boot = <1>;
+        command = "exit";
+    };
+};

@@ -1,0 +1,77 @@
+power is off
+power is off
+format
+apply took 0 us
+display dark
+right state: effect 0, color 0 100 16, speed 3
+right dark
+boot state 0, interrupted 0, unreadable 0, saves 0
+display dark
+bus off
+display dark
+battery event 100
+boot 0 usb reply ab0a070801aa06024000ad
+boot 0 usb reply ab0a070802aa06024800ad
+apply took 0 us
+display layers
+right palette 0,0,0 255,255,255 255,0,0 255,96,0 255,200,0 128,255,0 0,255,0 0,255,128 0,255,255 0,128,255 0,0,255 128,0,255 255,0,255 255,0,128 255,160,64 64,64,64
+right picture 4x6 4x-
+bus on
+power is on
+frame 8x0,20,0
+display layers
+boot 0 usb reply ab0a070803aa06025200ad
+boot 0 usb reply ab0a1d0804aa0618121612142a120a10060606060606060606060606ffffffffad
+boot 0 usb reply ab0a210805aa061c321a10161a160110060606060606060606060606ffffffff21a5c5edad
+power on, bus on, timer stopped, tick pending, timeout pending
+boot 0 usb reply ab0a070806aa06024000ad
+boot 0 usb reply ab0a070807aa06024805ad
+boot 0 usb reply ab0a090808aa060452020801ad
+boot 0 usb reply ab0a070809aa06024000ad
+boot 0 usb reply ab0a07080aaa06024800ad
+boot 0 usb reply ab0a0b080baa0606520408061006ad
+boot 0 usb reply ab0a07080caa06024000ad
+boot 0 usb reply ab0a07080daa06024800ad
+boot 0 usb reply ab0a0d080eaa06085206080610061801ad
+boot 0 usb reply ab0a07080faa06024000ad
+boot 0 usb reply ab0a070810aa06024800ad
+boot 0 usb reply ab0a0d0811aa06085206080610061802ad
+boot 0 usb reply ab0a070812aa06024000ad
+boot 0 usb reply ab0a070813aa06024800ad
+boot 0 usb reply ab0a0b0814aa0606520408061007ad
+boot 0 usb reply ab0a070815aa06024000ad
+boot 0 usb reply ab0a070816aa06024800ad
+boot 0 usb reply ab0a0b0817aa0606520408061008ad
+boot 0 usb reply ab0a070818aa06024000ad
+boot 0 usb reply ab0a070819aa06024800ad
+boot 0 usb reply ab0a0b081aaa0606520408061008ad
+boot 0 usb reply ab0a07081baa06024000ad
+boot 0 usb reply ab0a07081caa06024800ad
+boot 0 usb reply ab0a0b081daa0606520408061008ad
+boot 0 usb reply ab0a4d081eaa0648124612142a120a10060606060606060606060606ffffffff121608012a120a10ffffffffffffffffffffffffffffffff121608022a120a10
+boot 0 usb more ffffffffffffffffffffffffffffffffad
+boot 0 usb reply ab0a7d081faa06780a76080112060802100118201206080410011801120608051001181012060801100118031206080610011803120608081001180112060807
+boot 0 usb more 100118011a2b08c10110031806200128f40330e80738a001480150d00f58e80760e80768fa01701078108001058801901c220d120743656e7472616c18012001
+boot 0 usb more ad
+same frame 2 more times
+power on, bus on, timer stopped, tick none, timeout pending
+boot 0 exit
+power is off
+power is off
+record 0x1800 is not readable
+apply took 0 us
+display dark
+right state: effect 0, color 0 100 16, speed 3
+right dark
+boot state 0, interrupted 0, unreadable 1, saves 1
+display dark
+bus off
+display dark
+battery event 100
+boot 1 usb reply ab0a7f0820aa067a0a78080112060802100118201206080410011801120608051001181012060801100118031206080610011803120608081001180112060807
+boot 1 usb more 100118011a2b08c10110031806200128f40330e80738a001480150d00f58e80760e80768fa01701078108001058801901c220d120743656e7472616c18012001
+boot 1 usb more 4001ad
+boot 1 usb reply ab0a4d0821aa0648124612142a120a10ffffffffffffffffffffffffffffffff121608012a120a10ffffffffffffffffffffffffffffffff121608022a120a10
+boot 1 usb more ffffffffffffffffffffffffffffffffad
+power off, bus off, timer stopped, tick none, timeout none
+boot 1 exit

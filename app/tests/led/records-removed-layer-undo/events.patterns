@@ -1,0 +1,6 @@
+s/.*led_test: //p
+s/.*studio_test: //p
+s/.*External power is/power is/p
+s/.*LED display: /display /p
+s/.*hid_listener_keycode_//p
+s/.*zss: //p

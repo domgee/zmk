@@ -1,0 +1,161 @@
+#include "../colors_keymap.dtsi"
+
+/*
+ * A restore without LED records, as from a backup of older firmware, returns the colors, the palette and the
+ * options to their defaults and saves that. A restore with the records brings them back, and they are in use after
+ * a restart.
+ */
+
+&kscan {
+    events = <
+        /* The first event waits its time twice, so start with releases that do nothing */
+        /* 10 ms */ RELEASE(KEY_UNLOCK, 10)
+        /* 20 ms */ RELEASE(KEY_UNLOCK, 10)
+    >;
+};
+
+&studio_test {
+    /* request_id: 1 settings { write_slot { feature: FEATURE_LED_COLORS slot: 0 led_layer_colors { colors: "\002\002\002\002\002\002\002\002\002\002\002\002\002\002\002\002" } } } */
+    request_100_boot_0 {
+        at-ms = <100>;
+        frame = [ab 08 01 aa 06 18 1a 16 08 06 32 12 0a 10 02 02 02 02 02 02 02 02 02 02 02 02 02 02 02 02 ad];
+    };
+
+    /* request_id: 2 settings { write_slot { feature: FEATURE_LED_PALETTE slot: 0 led_palette { rgb: "\000\000\000\377\377\377\000\000\377\377\140\000\377\310\000\200\377\000\000\377\000\000\377\200\000\377\377\000\200\377\000\000\377\200\000\377\377\000\377\377\000\200\377\240\100\100\100\100" } } } */
+    request_110_boot_0 {
+        at-ms = <110>;
+        frame = [ab 08 02 aa 06 38 1a 36 08 07 3a 32 0a 30 00 00 00 ff ff ff 00 00 ff ff 60 00 ff c8 00 80 ff 00 00 ff 00 00 ff 80 00 ff ff 00 80 ff 00 00 ff 80 00 ff ff 00 ff ff 00 80 ff a0 40 40 40 40 ad];
+    };
+
+    /* request_id: 3 settings { write_slot { feature: FEATURE_LED_OPTIONS slot: 0 led_options { timeout_s: 10 digit_positions: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9] tens_color: 1 ones_color: 6 both_color: 4 background_color: 255 } } } */
+    request_120_boot_0 {
+        at-ms = <120>;
+        frame = [ab 08 03 aa 06 1d 1a 1b 08 08 42 17 08 0a 12 0a 00 01 02 03 04 05 06 07 08 09 18 01 20 06 28 04 30 ff 01 ad];
+    };
+
+    /* request_id: 4 keymap { save_changes: true } */
+    request_130_boot_0 {
+        at-ms = <130>;
+        frame = [ab 08 04 2a 02 20 01 ad];
+    };
+
+    /* request_id: 5 settings { restore_begin: true } */
+    request_200_boot_0 {
+        at-ms = <200>;
+        frame = [ab 08 05 aa 06 02 40 01 ad];
+    };
+
+    /* request_id: 6 settings { restore_commit { layer_order: "\000\001\002\377\377\377\377\377\377\377\377\377\377\377\377\377\377\377\377\377\377\377\377\377\377\377\377\377\377\377\377\377" } } */
+    request_210_boot_0 {
+        at-ms = <210>;
+        frame = [ab 08 06 aa 06 24 52 22 0a 20 00 01 02 ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ad];
+    };
+
+    /* request_id: 7 settings { read_slots { feature: FEATURE_LED_COLORS start: 0 count: 3 } } */
+    request_300_boot_0 {
+        at-ms = <300>;
+        frame = [ab 08 07 aa 06 06 12 04 08 06 18 03 ad];
+    };
+
+    /* request_id: 8 settings { read_slots { feature: FEATURE_LED_PALETTE start: 0 count: 1 } } */
+    request_310_boot_0 {
+        at-ms = <310>;
+        frame = [ab 08 08 aa 06 06 12 04 08 07 18 01 ad];
+    };
+
+    /* request_id: 9 settings { read_slots { feature: FEATURE_LED_OPTIONS start: 0 count: 1 } } */
+    request_320_boot_0 {
+        at-ms = <320>;
+        frame = [ab 08 09 aa 06 06 12 04 08 08 18 01 ad];
+    };
+
+    /* request_id: 10 settings { get_info: true } */
+    request_330_boot_0 {
+        at-ms = <330>;
+        frame = [ab 08 0a aa 06 02 08 01 ad];
+    };
+
+    log_store_350_boot_0 {
+        at-ms = <350>;
+        command = "log-store";
+    };
+
+    /* request_id: 11 settings { restore_begin: true } */
+    request_400_boot_0 {
+        at-ms = <400>;
+        frame = [ab 08 0b aa 06 02 40 01 ad];
+    };
+
+    /* request_id: 12 settings { restore_write { feature: FEATURE_LED_COLORS slot: 1 offset: 0 data: "\001\020\006\377\377\377\377\377\377\377\377\377\377\377\377\377\377\006\025\167\221\326" } } */
+    request_410_boot_0 {
+        at-ms = <410>;
+        frame = [ab 08 0c aa 06 1e 4a 1c 08 06 10 01 22 16 01 10 06 ff ff ff ff ff ff ff ff ff ff ff ff ff ff 06 15 77 91 d6 ad];
+    };
+
+    /* request_id: 13 settings { restore_write { feature: FEATURE_LED_COLORS slot: 0 offset: 0 data: "\001\020\012\012\012\012\012\012\012\012\012\012\012\012\012\012\012\012\203\055\323\310" } } */
+    request_420_boot_0 {
+        at-ms = <420>;
+        frame = [ab 08 0d aa 06 1c 4a 1a 08 06 22 16 01 10 0a 0a 0a 0a 0a 0a 0a 0a 0a 0a 0a 0a 0a 0a 0a 0a 83 2d d3 c8 ad];
+    };
+
+    /* request_id: 14 settings { restore_write { feature: FEATURE_LED_PALETTE slot: 0 offset: 0 data: "\001\000\377\000\377\377\377\377\000\000\377\140\000\377\310\000\200\377\000\000\377\000\000\377\200\000\377\377\000\200\377\000\000\377\200\000\377\377\000\377\377\000\200\377\240\100\100\100\100\137\231\146\156" } } */
+    request_430_boot_0 {
+        at-ms = <430>;
+        frame = [ab 08 0e aa 06 3b 4a 39 08 07 22 35 01 00 ff 00 ff ff ff ff 00 00 ff 60 00 ff c8 00 80 ff 00 00 ff 00 00 ff 80 00 ff ff 00 80 ff 00 00 ff 80 00 ff ff 00 ff ff 00 80 ff a0 40 40 40 40 5f 99 66 6e ad];
+    };
+
+    /* request_id: 15 settings { restore_write { feature: FEATURE_LED_OPTIONS slot: 0 offset: 0 data: "\001\020\016\000\001\002\003\004\005\006\007\010\011\012\006\004\000\000\000\000\217\343\037\153" } } */
+    request_440_boot_0 {
+        at-ms = <440>;
+        frame = [ab 08 0f aa 06 1e 4a 1c 08 08 22 18 01 10 0e 00 01 02 03 04 05 06 07 08 09 0a 06 04 00 00 00 00 8f e3 1f 6b ad];
+    };
+
+    /* request_id: 16 settings { restore_commit { layer_order: "\000\001\002\377\377\377\377\377\377\377\377\377\377\377\377\377\377\377\377\377\377\377\377\377\377\377\377\377\377\377\377\377" } } */
+    request_450_boot_0 {
+        at-ms = <450>;
+        frame = [ab 08 10 aa 06 24 52 22 0a 20 00 01 02 ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ad];
+    };
+
+    log_leds_500_boot_0 {
+        at-ms = <500>;
+        command = "log-leds";
+    };
+
+    exit_600_boot_0 {
+        at-ms = <600>;
+        command = "exit";
+    };
+
+    log_leds_300_boot_1 {
+        at-ms = <300>;
+        boot = <1>;
+        command = "log-leds";
+    };
+
+    /* request_id: 17 settings { read_slots { feature: FEATURE_LED_COLORS start: 0 count: 3 } } */
+    request_400_boot_1 {
+        at-ms = <400>;
+        boot = <1>;
+        frame = [ab 08 11 aa 06 06 12 04 08 06 18 03 ad];
+    };
+
+    /* request_id: 18 settings { read_slots { feature: FEATURE_LED_PALETTE start: 0 count: 1 } } */
+    request_410_boot_1 {
+        at-ms = <410>;
+        boot = <1>;
+        frame = [ab 08 12 aa 06 06 12 04 08 07 18 01 ad];
+    };
+
+    /* request_id: 19 settings { read_slots { feature: FEATURE_LED_OPTIONS start: 0 count: 1 } } */
+    request_420_boot_1 {
+        at-ms = <420>;
+        boot = <1>;
+        frame = [ab 08 13 aa 06 06 12 04 08 08 18 01 ad];
+    };
+
+    exit_500_boot_1 {
+        at-ms = <500>;
+        boot = <1>;
+        command = "exit";
+    };
+};

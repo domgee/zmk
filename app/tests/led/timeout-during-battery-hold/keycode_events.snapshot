@@ -1,0 +1,40 @@
+power is off
+power is off
+display dark
+right state: effect 0, color 0 100 16, speed 3
+right dark
+display dark
+bus off
+display dark
+battery event 100
+display layers
+right palette 0,0,0 255,255,255 255,0,0 255,96,0 255,200,0 128,255,0 0,255,0 0,255,128 0,255,255 0,128,255 0,0,255 128,0,255 255,0,255 255,0,128 255,160,64 64,64,64
+right picture 8x2
+bus on
+power is on
+frame 8x20,0,0
+boot 0 usb reply ab0a070801aa06021800ad
+boot 0 usb reply ab12042a020801ad
+display layers
+boot 0 usb reply ab0a070802aa06021800ad
+display battery
+right picture 8x-, forced
+same frame 2 more times
+frame 1x20,16,0 1x0,0,20 6x0,0,0
+power on, bus on, timer stopped, tick none, timeout pending
+display battery
+power on, bus on, timer stopped, tick none, timeout none
+display dark
+right dark
+frame 8x0,0,0
+power is off
+bus off
+power off, bus off, timer stopped, tick none, timeout none
+pressed: usage_page 0x07 keycode 0x04 implicit_mods 0x00 explicit_mods 0x00
+display layers
+right picture 8x2
+bus on
+power is on
+frame 8x20,0,0
+released: usage_page 0x07 keycode 0x04 implicit_mods 0x00 explicit_mods 0x00
+boot 0 exit

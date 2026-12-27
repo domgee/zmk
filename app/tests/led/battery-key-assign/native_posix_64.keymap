@@ -1,0 +1,53 @@
+#include "../colors_keymap.dtsi"
+
+/*
+ * The app lists the Battery Percentage key with one parameter that takes the two halves. Assigned to the first key
+ * for this half it shows the level when held. A parameter that names no half is refused.
+ */
+
+&kscan {
+    events = <
+        /* The first event waits its time twice, so start with releases that do nothing */
+        /* 10 ms */ RELEASE(KEY_UNLOCK, 10)
+        /* 20 ms */ RELEASE(KEY_UNLOCK, 980)
+        /* 1000 ms */ PRESS(KEY_A, 500)
+        /* 1500 ms */ RELEASE(KEY_A, 10)
+    >;
+};
+
+&studio_test {
+    /* request_id: 1 settings { write_slot { feature: FEATURE_LED_COLORS slot: 0 led_layer_colors { colors: "\002\002\002\002\002\002\002\002\002\002\002\002\002\002\002\002" } } } */
+    request_100 {
+        at-ms = <100>;
+        frame = [ab 08 01 aa 06 18 1a 16 08 06 32 12 0a 10 02 02 02 02 02 02 02 02 02 02 02 02 02 02 02 02 ad];
+    };
+
+    /* request_id: 2 behaviors { get_behavior_details { behavior_id: 54439 } } */
+    request_200 {
+        at-ms = <200>;
+        frame = [ab 08 02 22 06 12 04 08 a7 a9 03 ad];
+    };
+
+    /* request_id: 3 keymap { set_layer_binding { layer_id: 0 key_position: 0 binding { behavior_id: 54439 param1: 0 param2: 0 } } } */
+    request_300 {
+        at-ms = <300>;
+        frame = [ab 08 03 2a 08 12 06 1a 04 08 ce d2 06 ad];
+    };
+
+    /* request_id: 4 keymap { set_layer_binding { layer_id: 0 key_position: 1 binding { behavior_id: 54439 param1: 1 param2: 0 } } } */
+    request_310 {
+        at-ms = <310>;
+        frame = [ab 08 04 2a 0c 12 0a 10 01 1a 06 08 ce d2 06 10 01 ad];
+    };
+
+    /* request_id: 5 keymap { set_layer_binding { layer_id: 0 key_position: 2 binding { behavior_id: 54439 param1: 2 param2: 0 } } } */
+    request_320 {
+        at-ms = <320>;
+        frame = [ab 08 05 2a 0c 12 0a 10 02 1a 06 08 ce d2 06 10 02 ad];
+    };
+
+    exit_1600 {
+        at-ms = <1600>;
+        command = "exit";
+    };
+};

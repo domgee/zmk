@@ -1,0 +1,184 @@
+#include "../colors_keymap.dtsi"
+
+/*
+ * A write that is not valid is refused with its reason and changes nothing. Colors need one value for each key,
+ * each a palette index or 255, on a layer in the order. The palette needs 16 colors. The options need a time of 0
+ * or 5 to 3600 s, ten different keys of the keyboard and palette indexes, where only the background can be 255.
+ * Nothing is unsaved after all of them. A removed layer takes no colors either, and the LEDs never light.
+ */
+
+&kscan {
+    events = <
+        /* The first event waits its time twice, so start with releases that do nothing */
+        /* 10 ms */ RELEASE(KEY_UNLOCK, 10)
+        /* 20 ms */ RELEASE(KEY_UNLOCK, 10)
+    >;
+};
+
+&studio_test {
+    /* request_id: 1 settings { write_slot { feature: FEATURE_LED_COLORS slot: 0 led_layer_colors { colors: "\002\002\002\002\002\002\002\002\002\002\002\002\002\002\002" } } } */
+    request_100 {
+        at-ms = <100>;
+        frame = [ab 08 01 aa 06 17 1a 15 08 06 32 11 0a 0f 02 02 02 02 02 02 02 02 02 02 02 02 02 02 02 ad];
+    };
+
+    /* request_id: 2 settings { write_slot { feature: FEATURE_LED_COLORS slot: 0 led_layer_colors { colors: "\002\002\002\002\002\002\002\002\002\002\002\002\002\002\002\002\002" } } } */
+    request_110 {
+        at-ms = <110>;
+        frame = [ab 08 02 aa 06 19 1a 17 08 06 32 13 0a 11 02 02 02 02 02 02 02 02 02 02 02 02 02 02 02 02 02 ad];
+    };
+
+    /* request_id: 3 settings { write_slot { feature: FEATURE_LED_COLORS slot: 0 led_layer_colors { colors: "\002\002\002\002\002\002\002\002\002\002\002\002\002\002\002\020" } } } */
+    request_120 {
+        at-ms = <120>;
+        frame = [ab 08 03 aa 06 18 1a 16 08 06 32 12 0a 10 02 02 02 02 02 02 02 02 02 02 02 02 02 02 02 10 ad];
+    };
+
+    /* request_id: 4 settings { write_slot { feature: FEATURE_LED_COLORS slot: 3 led_layer_colors { colors: "\002\002\002\002\002\002\002\002\002\002\002\002\002\002\002\002" } } } */
+    request_130 {
+        at-ms = <130>;
+        frame = [ab 08 04 aa 06 1a 1a 18 08 06 10 03 32 12 0a 10 02 02 02 02 02 02 02 02 02 02 02 02 02 02 02 02 ad];
+    };
+
+    /* request_id: 5 settings { write_slot { feature: FEATURE_LED_COLORS slot: 0 led_palette { rgb: "\000\000\000\377\377\377\377\000\000\377\140\000\377\310\000\200\377\000\000\377\000\000\377\200\000\377\377\000\200\377\000\000\377\200\000\377\377\000\377\377\000\200\377\240\100\100\100\100" } } } */
+    request_170 {
+        at-ms = <170>;
+        frame = [ab 08 05 aa 06 38 1a 36 08 06 3a 32 0a 30 00 00 00 ff ff ff ff 00 00 ff 60 00 ff c8 00 80 ff 00 00 ff 00 00 ff 80 00 ff ff 00 80 ff 00 00 ff 80 00 ff ff 00 ff ff 00 80 ff a0 40 40 40 40 ad];
+    };
+
+    /* request_id: 6 settings { write_slot { feature: FEATURE_LED_PALETTE slot: 0 led_palette { rgb: "\001\001\001\001\001\001\001\001\001\001\001\001\001\001\001\001\001\001\001\001\001\001\001\001\001\001\001\001\001\001\001\001\001\001\001\001\001\001\001\001\001\001\001\001\001\001\001" } } } */
+    request_200 {
+        at-ms = <200>;
+        frame = [ab 08 06 aa 06 37 1a 35 08 07 3a 31 0a 2f 01 01 01 01 01 01 01 01 01 01 01 01 01 01 01 01 01 01 01 01 01 01 01 01 01 01 01 01 01 01 01 01 01 01 01 01 01 01 01 01 01 01 01 01 01 01 01 ad];
+    };
+
+    /* request_id: 7 settings { write_slot { feature: FEATURE_LED_PALETTE slot: 0 led_palette { rgb: "" } } } */
+    request_210 {
+        at-ms = <210>;
+        frame = [ab 08 07 aa 06 06 1a 04 08 07 3a 00 ad];
+    };
+
+    /* request_id: 8 settings { write_slot { feature: FEATURE_LED_OPTIONS slot: 0 led_options { timeout_s: 4 digit_positions: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9] tens_color: 10 ones_color: 6 both_color: 4 background_color: 255 } } } */
+    request_300 {
+        at-ms = <300>;
+        frame = [ab 08 08 aa 06 1d 1a 1b 08 08 42 17 08 04 12 0a 00 01 02 03 04 05 06 07 08 09 18 0a 20 06 28 04 30 ff 01 ad];
+    };
+
+    /* request_id: 9 settings { write_slot { feature: FEATURE_LED_OPTIONS slot: 0 led_options { timeout_s: 3601 digit_positions: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9] tens_color: 10 ones_color: 6 both_color: 4 background_color: 255 } } } */
+    request_310 {
+        at-ms = <310>;
+        frame = [ab 08 09 aa 06 1e 1a 1c 08 08 42 18 08 91 1c 12 0a 00 01 02 03 04 05 06 07 08 09 18 0a 20 06 28 04 30 ff 01 ad];
+    };
+
+    /* request_id: 10 settings { write_slot { feature: FEATURE_LED_OPTIONS slot: 0 led_options { timeout_s: 70000 digit_positions: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9] tens_color: 10 ones_color: 6 both_color: 4 background_color: 255 } } } */
+    request_320 {
+        at-ms = <320>;
+        frame = [ab 08 0a aa 06 1f 1a 1d 08 08 42 19 08 f0 a2 04 12 0a 00 01 02 03 04 05 06 07 08 09 18 0a 20 06 28 04 30 ff 01 ad];
+    };
+
+    /* request_id: 11 settings { write_slot { feature: FEATURE_LED_OPTIONS slot: 0 led_options { timeout_s: 30 digit_positions: [0, 1, 2, 3, 4, 5, 6, 7, 8] tens_color: 10 ones_color: 6 both_color: 4 background_color: 255 } } } */
+    request_330 {
+        at-ms = <330>;
+        frame = [ab 08 0b aa 06 1c 1a 1a 08 08 42 16 08 1e 12 09 00 01 02 03 04 05 06 07 08 18 0a 20 06 28 04 30 ff 01 ad];
+    };
+
+    /* request_id: 12 settings { write_slot { feature: FEATURE_LED_OPTIONS slot: 0 led_options { timeout_s: 30 digit_positions: [0, 1, 2, 3, 4, 5, 6, 7, 8, 8] tens_color: 10 ones_color: 6 both_color: 4 background_color: 255 } } } */
+    request_340 {
+        at-ms = <340>;
+        frame = [ab 08 0c aa 06 1d 1a 1b 08 08 42 17 08 1e 12 0a 00 01 02 03 04 05 06 07 08 08 18 0a 20 06 28 04 30 ff 01 ad];
+    };
+
+    /* request_id: 13 settings { write_slot { feature: FEATURE_LED_OPTIONS slot: 0 led_options { timeout_s: 30 digit_positions: [0, 1, 2, 3, 4, 5, 6, 7, 8, 16] tens_color: 10 ones_color: 6 both_color: 4 background_color: 255 } } } */
+    request_350 {
+        at-ms = <350>;
+        frame = [ab 08 0d aa 06 1d 1a 1b 08 08 42 17 08 1e 12 0a 00 01 02 03 04 05 06 07 08 10 18 0a 20 06 28 04 30 ff 01 ad];
+    };
+
+    /* request_id: 14 settings { write_slot { feature: FEATURE_LED_OPTIONS slot: 0 led_options { timeout_s: 30 digit_positions: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9] tens_color: 16 ones_color: 6 both_color: 4 background_color: 255 } } } */
+    request_360 {
+        at-ms = <360>;
+        frame = [ab 08 0e aa 06 1d 1a 1b 08 08 42 17 08 1e 12 0a 00 01 02 03 04 05 06 07 08 09 18 10 20 06 28 04 30 ff 01 ad];
+    };
+
+    /* request_id: 15 settings { write_slot { feature: FEATURE_LED_OPTIONS slot: 0 led_options { timeout_s: 30 digit_positions: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9] tens_color: 10 ones_color: 255 both_color: 4 background_color: 255 } } } */
+    request_370 {
+        at-ms = <370>;
+        frame = [ab 08 0f aa 06 1e 1a 1c 08 08 42 18 08 1e 12 0a 00 01 02 03 04 05 06 07 08 09 18 0a 20 ff 01 28 04 30 ff 01 ad];
+    };
+
+    /* request_id: 16 settings { write_slot { feature: FEATURE_LED_OPTIONS slot: 0 led_options { timeout_s: 30 digit_positions: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9] tens_color: 10 ones_color: 6 both_color: 300 background_color: 255 } } } */
+    request_380 {
+        at-ms = <380>;
+        frame = [ab 08 10 aa 06 1e 1a 1c 08 08 42 18 08 1e 12 0a 00 01 02 03 04 05 06 07 08 09 18 0a 20 06 28 ac ac 02 30 ff 01 ad];
+    };
+
+    /* request_id: 17 settings { write_slot { feature: FEATURE_LED_OPTIONS slot: 0 led_options { timeout_s: 30 digit_positions: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9] tens_color: 10 ones_color: 6 both_color: 4 background_color: 16 } } } */
+    request_390 {
+        at-ms = <390>;
+        frame = [ab 08 11 aa 06 1c 1a 1a 08 08 42 16 08 1e 12 0a 00 01 02 03 04 05 06 07 08 09 18 0a 20 06 28 04 30 10 ad];
+    };
+
+    /* request_id: 18 settings { write_slot { feature: FEATURE_LED_OPTIONS slot: 0 led_options { timeout_s: 30 digit_positions: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9] tens_color: 10 ones_color: 6 both_color: 4 background_color: 256 } } } */
+    request_400 {
+        at-ms = <400>;
+        frame = [ab 08 12 aa 06 1d 1a 1b 08 08 42 17 08 1e 12 0a 00 01 02 03 04 05 06 07 08 09 18 0a 20 06 28 04 30 80 02 ad];
+    };
+
+    /* request_id: 19 settings { clear_slot { feature: FEATURE_LED_COLORS slot: 3 } } */
+    request_410 {
+        at-ms = <410>;
+        frame = [ab 08 13 aa 06 06 22 04 08 06 10 03 ad];
+    };
+
+    /* request_id: 20 settings { clear_slot { feature: FEATURE_LED_PALETTE slot: 1 } } */
+    request_420 {
+        at-ms = <420>;
+        frame = [ab 08 14 aa 06 06 22 04 08 07 10 01 ad];
+    };
+
+    /* request_id: 21 settings { read_slots { feature: FEATURE_LED_COLORS start: 0 count: 4 } } */
+    request_430 {
+        at-ms = <430>;
+        frame = [ab 08 15 aa 06 06 12 04 08 06 18 04 ad];
+    };
+
+    /* request_id: 22 settings { read_slots { feature: FEATURE_LED_OPTIONS start: 0 count: 2 } } */
+    request_440 {
+        at-ms = <440>;
+        frame = [ab 08 16 aa 06 06 12 04 08 08 18 02 ad];
+    };
+
+    /* request_id: 23 settings { get_info: true } */
+    request_500 {
+        at-ms = <500>;
+        frame = [ab 08 17 aa 06 02 08 01 ad];
+    };
+
+    /* request_id: 24 keymap { remove_layer { layer_index: 2 } } */
+    request_510 {
+        at-ms = <510>;
+        frame = [ab 08 18 2a 04 52 02 08 02 ad];
+    };
+
+    /* request_id: 25 settings { write_slot { feature: FEATURE_LED_COLORS slot: 2 led_layer_colors { colors: "\002\002\002\002\002\002\002\002\002\002\002\002\002\002\002\002" } } } */
+    request_520 {
+        at-ms = <520>;
+        frame = [ab 08 19 aa 06 1a 1a 18 08 06 10 02 32 12 0a 10 02 02 02 02 02 02 02 02 02 02 02 02 02 02 02 02 ad];
+    };
+
+    /* request_id: 26 settings { read_slots { feature: FEATURE_LED_COLORS start: 0 count: 3 } } */
+    request_530 {
+        at-ms = <530>;
+        frame = [ab 08 1a aa 06 06 12 04 08 06 18 03 ad];
+    };
+
+    log_leds_600 {
+        at-ms = <600>;
+        command = "log-leds";
+    };
+
+    exit_700 {
+        at-ms = <700>;
+        command = "exit";
+    };
+};

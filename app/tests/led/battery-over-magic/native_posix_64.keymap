@@ -1,0 +1,56 @@
+#include "../colors_keymap.dtsi"
+
+/*
+ * The status of the Magic key shows over the layer colors for 10 s. A battery key held meanwhile shows its level in
+ * place of the status, which is back at the release and then gives way to the colors. The other half gets the layer
+ * colors all the time.
+ */
+
+#include "../indicators.dtsi"
+
+&kscan {
+    events = <
+        /* The first event waits its time twice, so start with releases that do nothing */
+        /* 10 ms */ RELEASE(KEY_UNLOCK, 10)
+        /* 20 ms */ RELEASE(KEY_UNLOCK, 980)
+        /* 1000 ms */ PRESS(KEY_LAYER_1, 100)
+        /* 1100 ms */ PRESS(KEY_STATUS, 10)
+        /* 1110 ms */ RELEASE(KEY_STATUS, 1890)
+        /* 3000 ms */ PRESS(KEY_LEFT_BATTERY, 500)
+        /* 3500 ms */ RELEASE(KEY_LEFT_BATTERY, 10500)
+        /* 14000 ms */ RELEASE(KEY_LAYER_1, 10)
+    >;
+};
+
+&studio_test {
+    /* request_id: 1 settings { write_slot { feature: FEATURE_LED_COLORS slot: 0 led_layer_colors { colors: "\002\002\002\002\002\002\002\002\002\002\002\002\002\002\002\002" } } } */
+    request_100 {
+        at-ms = <100>;
+        frame = [ab 08 01 aa 06 18 1a 16 08 06 32 12 0a 10 02 02 02 02 02 02 02 02 02 02 02 02 02 02 02 02 ad];
+    };
+
+    log_leds_2000 {
+        at-ms = <2000>;
+        command = "log-leds";
+    };
+
+    log_leds_3200 {
+        at-ms = <3200>;
+        command = "log-leds";
+    };
+
+    log_leds_4000 {
+        at-ms = <4000>;
+        command = "log-leds";
+    };
+
+    log_leds_13900 {
+        at-ms = <13900>;
+        command = "log-leds";
+    };
+
+    exit_14100 {
+        at-ms = <14100>;
+        command = "exit";
+    };
+};

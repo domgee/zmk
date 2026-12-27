@@ -1,0 +1,126 @@
+#include "../colors_keymap.dtsi"
+
+/*
+ * The preview shows a layer over the default layer while the LEDs are switched off. It follows another layer and an
+ * edit of the colors, refuses a layer that is not in the order and keeps what it shows then. It ends with the
+ * request to end it, when its layer is removed, and when the keyboard locks after 3 s without a request. A locked
+ * keyboard refuses a new one.
+ */
+
+&kscan {
+    events = <
+        /* The first event waits its time twice, so start with releases that do nothing */
+        /* 10 ms */ RELEASE(KEY_UNLOCK, 10)
+        /* 20 ms */ RELEASE(KEY_UNLOCK, 20)
+        /* 40 ms */ PRESS(KEY_UNLOCK, 10)
+        /* 50 ms */ RELEASE(KEY_UNLOCK, 450)
+        /* 500 ms */ PRESS(KEY_TOGGLE, 10)
+        /* 510 ms */ RELEASE(KEY_TOGGLE, 10)
+    >;
+};
+
+&studio_test {
+    /* request_id: 1 settings { write_slot { feature: FEATURE_LED_COLORS slot: 0 led_layer_colors { colors: "\002\002\002\002\002\002\002\002\002\002\002\002\002\002\002\002" } } } */
+    request_100 {
+        at-ms = <100>;
+        frame = [ab 08 01 aa 06 18 1a 16 08 06 32 12 0a 10 02 02 02 02 02 02 02 02 02 02 02 02 02 02 02 02 ad];
+    };
+
+    /* request_id: 2 settings { write_slot { feature: FEATURE_LED_COLORS slot: 1 led_layer_colors { colors: "\006\377\377\377\006\377\377\377\377\377\377\377\377\377\377\377" } } } */
+    request_110 {
+        at-ms = <110>;
+        frame = [ab 08 02 aa 06 1a 1a 18 08 06 10 01 32 12 0a 10 06 ff ff ff 06 ff ff ff ff ff ff ff ff ff ff ff ad];
+    };
+
+    /* request_id: 3 settings { write_slot { feature: FEATURE_LED_COLORS slot: 2 led_layer_colors { colors: "\377\012\377\377\377\012\377\377\377\377\377\377\377\377\377\377" } } } */
+    request_120 {
+        at-ms = <120>;
+        frame = [ab 08 03 aa 06 1a 1a 18 08 06 10 02 32 12 0a 10 ff 0a ff ff ff 0a ff ff ff ff ff ff ff ff ff ff ad];
+    };
+
+    /* request_id: 4 settings { led_preview { active: true layer_id: 1 } } */
+    request_1000 {
+        at-ms = <1000>;
+        frame = [ab 08 04 aa 06 06 5a 04 08 01 10 01 ad];
+    };
+
+    /* request_id: 5 settings { led_preview { active: true layer_id: 2 } } */
+    request_1500 {
+        at-ms = <1500>;
+        frame = [ab 08 05 aa 06 06 5a 04 08 01 10 02 ad];
+    };
+
+    /* request_id: 6 settings { led_preview { active: true layer_id: 5 } } */
+    request_1800 {
+        at-ms = <1800>;
+        frame = [ab 08 06 aa 06 06 5a 04 08 01 10 05 ad];
+    };
+
+    /* request_id: 7 settings { led_preview { active: true layer_id: 31 } } */
+    request_1900 {
+        at-ms = <1900>;
+        frame = [ab 08 07 aa 06 06 5a 04 08 01 10 1f ad];
+    };
+
+    /* request_id: 8 settings { write_slot { feature: FEATURE_LED_COLORS slot: 2 led_layer_colors { colors: "\377\014\377\377\377\014\377\377\377\377\377\377\377\377\377\377" } } } */
+    request_2000 {
+        at-ms = <2000>;
+        frame = [ab 08 08 aa 06 1a 1a 18 08 06 10 02 32 12 0a 10 ff 0c ff ff ff 0c ff ff ff ff ff ff ff ff ff ff ad];
+    };
+
+    /* request_id: 9 settings { led_preview { active: false } } */
+    request_2500 {
+        at-ms = <2500>;
+        frame = [ab 08 09 aa 06 02 5a 00 ad];
+    };
+
+    log_leds_2600 {
+        at-ms = <2600>;
+        command = "log-leds";
+    };
+
+    /* request_id: 10 settings { led_preview { active: true layer_id: 2 } } */
+    request_3000 {
+        at-ms = <3000>;
+        frame = [ab 08 0a aa 06 06 5a 04 08 01 10 02 ad];
+    };
+
+    /* request_id: 11 keymap { remove_layer { layer_index: 2 } } */
+    request_3200 {
+        at-ms = <3200>;
+        frame = [ab 08 0b 2a 04 52 02 08 02 ad];
+    };
+
+    /* request_id: 12 keymap { restore_layer { layer_id: 2 at_index: 2 } } */
+    request_3300 {
+        at-ms = <3300>;
+        frame = [ab 08 0c 2a 06 5a 04 08 02 10 02 ad];
+    };
+
+    /* request_id: 13 settings { led_preview { active: true layer_id: 1 } } */
+    request_3500 {
+        at-ms = <3500>;
+        frame = [ab 08 0d aa 06 06 5a 04 08 01 10 01 ad];
+    };
+
+    log_leds_6400 {
+        at-ms = <6400>;
+        command = "log-leds";
+    };
+
+    log_leds_6600 {
+        at-ms = <6600>;
+        command = "log-leds";
+    };
+
+    /* request_id: 14 settings { led_preview { active: true layer_id: 1 } } */
+    request_7000 {
+        at-ms = <7000>;
+        frame = [ab 08 0e aa 06 06 5a 04 08 01 10 01 ad];
+    };
+
+    exit_7100 {
+        at-ms = <7100>;
+        command = "exit";
+    };
+};

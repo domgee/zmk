@@ -1,0 +1,61 @@
+#include "../colors_keymap.dtsi"
+
+/*
+ * The battery key shows the level while the LEDs are switched off and while a low battery keeps them dark, and they
+ * go dark again at its release with their power cut.
+ */
+
+&kscan {
+    events = <
+        /* The first event waits its time twice, so start with releases that do nothing */
+        /* 10 ms */ RELEASE(KEY_UNLOCK, 10)
+        /* 20 ms */ RELEASE(KEY_UNLOCK, 980)
+        /* 1000 ms */ PRESS(KEY_TOGGLE, 10)
+        /* 1010 ms */ RELEASE(KEY_TOGGLE, 990)
+        /* 2000 ms */ PRESS(KEY_LEFT_BATTERY, 500)
+        /* 2500 ms */ RELEASE(KEY_LEFT_BATTERY, 500)
+        /* 3000 ms */ PRESS(KEY_TOGGLE, 10)
+        /* 3010 ms */ RELEASE(KEY_TOGGLE, 1990)
+        /* 5000 ms */ PRESS(KEY_LEFT_BATTERY, 500)
+        /* 5500 ms */ RELEASE(KEY_LEFT_BATTERY, 10)
+    >;
+};
+
+&studio_test {
+    /* request_id: 1 settings { write_slot { feature: FEATURE_LED_COLORS slot: 0 led_layer_colors { colors: "\002\002\002\002\002\002\002\002\002\002\002\002\002\002\002\002" } } } */
+    request_100 {
+        at-ms = <100>;
+        frame = [ab 08 01 aa 06 18 1a 16 08 06 32 12 0a 10 02 02 02 02 02 02 02 02 02 02 02 02 02 02 02 02 ad];
+    };
+
+    log_leds_1500 {
+        at-ms = <1500>;
+        command = "log-leds";
+    };
+
+    log_leds_2600 {
+        at-ms = <2600>;
+        command = "log-leds";
+    };
+
+    set_battery_3200 {
+        at-ms = <3200>;
+        command = "set-battery";
+        args = <5>;
+    };
+
+    log_leds_4500 {
+        at-ms = <4500>;
+        command = "log-leds";
+    };
+
+    log_leds_5600 {
+        at-ms = <5600>;
+        command = "log-leds";
+    };
+
+    exit_5700 {
+        at-ms = <5700>;
+        command = "exit";
+    };
+};

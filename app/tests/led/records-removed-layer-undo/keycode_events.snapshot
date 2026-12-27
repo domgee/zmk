@@ -1,0 +1,77 @@
+power is off
+power is off
+format
+apply took 0 us
+display dark
+right state: effect 0, color 0 100 16, speed 3
+right dark
+boot state 0, interrupted 0, unreadable 0, saves 0
+display dark
+bus off
+display dark
+battery event 100
+display layers
+right palette 0,0,0 255,255,255 255,0,0 255,96,0 255,200,0 128,255,0 0,255,0 0,255,128 0,255,255 0,128,255 0,0,255 128,0,255 255,0,255 255,0,128 255,160,64 64,64,64
+right picture 6x2 1x- 1x2
+bus on
+power is on
+frame 1x0,0,0 7x20,0,0
+boot 0 usb reply ab0a070801aa06021800ad
+boot 0 usb reply ab12042a020801ad
+display layers
+frame 1x0,20,0 1x0,20,20 6x20,0,0
+boot 0 usb reply ab0a070802aa06021800ad
+display layers
+boot 0 usb reply ab0a0808032a0422020801ad
+boot 0 usb reply ab12042a020800ad
+boot 0 state 0, unsaved 0, interrupted 0, unreadable 0, old entries 0, checksum 5b089268
+boot 0 records 0001 0002 1800 1802
+display layers
+right picture 8x2
+same frame 1 more times
+frame 8x20,0,0
+boot 0 usb reply ab0a0808042a0452020a00ad
+boot 0 usb reply ab12042a020801ad
+boot 0 usb reply ab0a350805aa0630122e12142a120a1002020202020202020202020202020202121608012a120a10ffffffffffffffffffffffffffffffffad
+display layers
+boot 0 usb reply ab0a0808062a0422020801ad
+boot 0 usb reply ab12042a020800ad
+boot 0 state 0, unsaved 0, interrupted 0, unreadable 0, old entries 0, checksum a1695c14
+boot 0 records 0001 0002 1800
+display layers
+boot 0 usb reply ab0a7008072a6c5a6a0a68080212001a0808ba930610a1801c1a0408d6f7061a0408d6f7061a0408d6f7061a0408d6f7061a0408d6f7061a0408d6f7061a0408
+boot 0 usb more d6f7061a0408d6f7061a0408d6f7061a0408d6f7061a0408d6f7061a0408d6f7061a0408d6f7061a0408c0b0011a0408d6f706ad
+boot 0 usb reply ab12042a020801ad
+boot 0 usb reply ab0a4d0808aa0648124612142a120a1002020202020202020202020202020202121608012a120a10ffffffffffffffffffffffffffffffff121608022a120a10
+boot 0 usb more 0608ffffffffffffffffffffffffffffad
+boot 0 usb reply ab0a7f0809aa067a0a78080112060802100118201206080410011801120608051001181012060801100118031206080610011803120608081001180112060807
+boot 0 usb more 100118011a2b08c10110031806200128f40330e80738a001480150d00f58e80760e80768fa01701078108001058801901c220d120743656e7472616c18012001
+boot 0 usb more 2801ad
+display layers
+boot 0 usb reply ab0a08080a2a0422020801ad
+boot 0 usb reply ab12042a020800ad
+boot 0 state 0, unsaved 0, interrupted 0, unreadable 0, old entries 0, checksum dc03b2a5
+boot 0 records 0001 0002 0402 1800 1802
+boot 0 exit
+power is off
+power is off
+apply took 0 us
+display layers
+right state: effect 0, color 0 100 16, speed 3
+right palette 0,0,0 255,255,255 255,0,0 255,96,0 255,200,0 128,255,0 0,255,0 0,255,128 0,255,255 0,128,255 0,0,255 128,0,255 255,0,255 255,0,128 255,160,64 64,64,64
+right picture 8x2
+boot state 0, interrupted 0, unreadable 0, saves 3
+display layers
+power is on
+frame 8x20,0,0
+display layers
+battery event 100
+display layers
+right picture 6x2 1x- 1x2
+same frame 2 more times
+frame 1x0,20,0 1x0,20,20 6x20,0,0
+same frame 1 more times
+power on, bus on, timer stopped, tick none, timeout pending
+boot 1 usb reply ab0a4d080baa0648124612142a120a1002020202020202020202020202020202121608012a120a10ffffffffffffffffffffffffffffffff121608022a120a10
+boot 1 usb more 0608ffffffffffffffffffffffffffffad
+boot 1 exit

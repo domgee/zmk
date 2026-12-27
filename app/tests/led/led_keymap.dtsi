@@ -4,54 +4,11 @@
  * SPDX-License-Identifier: MIT
  */
 
-/*
- * 16 keys, a strip of 8 LEDs on a bus that logs when it is suspended, an emulated power pin and a
- * battery.
- */
+/* The test board with a key for each way to change the underglow */
 
-#define STUDIO_TEST_KEYS 16
-
-#include "../studio/common.dtsi"
-#include <dt-bindings/gpio/gpio.h>
-#include <dt-bindings/zmk/ext_power.h>
-#include <dt-bindings/zmk/rgb.h>
+#include "led_board.dtsi"
 
 / {
-    chosen {
-        zmk,underglow = &led_strip;
-        zmk,battery = &test_battery;
-    };
-
-    /* The external power key looks for the device by this name */
-    EXT_POWER {
-        compatible = "zmk,ext-power-generic";
-        control-gpios = <&gpio0 2 GPIO_ACTIVE_HIGH>;
-    };
-
-    test_battery: test_battery {
-        compatible = "zmk,test-battery";
-    };
-
-    led_bus: led_bus {
-        compatible = "zmk,test-led-bus";
-        #address-cells = <1>;
-        #size-cells = <0>;
-
-        led_strip: led_strip@0 {
-            compatible = "zmk,test-led-strip";
-            reg = <0>;
-            chain-length = <8>;
-            power-gpios = <&gpio0 2 GPIO_ACTIVE_HIGH>;
-        };
-    };
-
-    led_map {
-        compatible = "zmk,led-map";
-        central-leds = <0 1 2 3 8 9 10 11>;
-        peripheral-leds = <4 5 6 7 12 13 14 15>;
-        digit-keys = <0 1 2 3 4 5 6 7 8 9>;
-    };
-
     keymap {
         compatible = "zmk,keymap";
 
@@ -79,13 +36,3 @@
 #define KEY_POWER_OFF 1, 4
 #define KEY_POWER_TOGGLE 1, 5
 #define KEY_A 1, 6
-
-/*
- * The time of a mock event is the wait after it. Only the first event also waits as long before it.
- * TAP: press a key for 10 ms, and wait for the next key until the given time after the press.
- * FIRST_TAP: press a key at the given time, hold it as long, and wait in the same way.
- */
-#define TAP(key, ms) TAP_AT(key, ms)
-#define TAP_AT(row, column, ms) ZMK_MOCK_PRESS(row, column, 10) ZMK_MOCK_RELEASE(row, column, (ms - 10))
-#define FIRST_TAP(key, at, ms) FIRST_TAP_AT(key, at, ms)
-#define FIRST_TAP_AT(row, column, at, ms) ZMK_MOCK_PRESS(row, column, at) ZMK_MOCK_RELEASE(row, column, (ms - at))

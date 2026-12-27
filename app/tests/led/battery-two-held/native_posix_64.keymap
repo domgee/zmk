@@ -1,0 +1,84 @@
+#include "../colors_keymap.dtsi"
+
+/*
+ * With two battery keys held the one pressed last shows its level, here 47 on the other half after 100 on this one.
+ * Both orders of release end with dark LEDs, since the first of the keys found them timed out and no other key was
+ * used.
+ */
+
+/ {
+    split_uart: split_uart {
+        compatible = "zephyr,uart-emul";
+        current-speed = <0>;
+        tx-fifo-size = <4096>;
+    };
+
+    wired_split {
+        compatible = "zmk,wired-split";
+        device = <&split_uart>;
+        half-duplex;
+        detect-gpios = <&gpio0 1 GPIO_ACTIVE_HIGH>;
+    };
+};
+
+&kscan {
+    events = <
+        /* The first event waits its time twice, so start with releases that do nothing */
+        /* 10 ms */ RELEASE(KEY_UNLOCK, 10)
+        /* 20 ms */ RELEASE(KEY_UNLOCK, 6980)
+        /* 7000 ms */ PRESS(KEY_LEFT_BATTERY, 200)
+        /* 7200 ms */ PRESS(KEY_RIGHT_BATTERY, 200)
+        /* 7400 ms */ RELEASE(KEY_RIGHT_BATTERY, 200)
+        /* 7600 ms */ RELEASE(KEY_LEFT_BATTERY, 1400)
+        /* 9000 ms */ PRESS(KEY_LEFT_BATTERY, 200)
+        /* 9200 ms */ PRESS(KEY_RIGHT_BATTERY, 200)
+        /* 9400 ms */ RELEASE(KEY_LEFT_BATTERY, 200)
+        /* 9600 ms */ RELEASE(KEY_RIGHT_BATTERY, 10)
+    >;
+};
+
+&studio_test {
+    set_split_cable_100 {
+        at-ms = <100>;
+        command = "set-split-cable";
+        args = <1>;
+    };
+
+    send_split_battery_300 {
+        at-ms = <300>;
+        command = "send-split-battery";
+        args = <47>;
+    };
+
+    /* request_id: 1 settings { write_slot { feature: FEATURE_LED_COLORS slot: 0 led_layer_colors { colors: "\002\002\002\002\002\002\002\002\002\002\002\002\002\002\002\002" } } } */
+    request_400 {
+        at-ms = <400>;
+        frame = [ab 08 01 aa 06 18 1a 16 08 06 32 12 0a 10 02 02 02 02 02 02 02 02 02 02 02 02 02 02 02 02 ad];
+    };
+
+    /* request_id: 2 settings { write_slot { feature: FEATURE_LED_OPTIONS slot: 0 led_options { timeout_s: 5 digit_positions: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9] tens_color: 10 ones_color: 6 both_color: 4 background_color: 255 } } } */
+    request_410 {
+        at-ms = <410>;
+        frame = [ab 08 02 aa 06 1d 1a 1b 08 08 42 17 08 05 12 0a 00 01 02 03 04 05 06 07 08 09 18 0a 20 06 28 04 30 ff 01 ad];
+    };
+
+    log_leds_6000 {
+        at-ms = <6000>;
+        command = "log-leds";
+    };
+
+    log_leds_7700 {
+        at-ms = <7700>;
+        command = "log-leds";
+    };
+
+    log_leds_9700 {
+        at-ms = <9700>;
+        command = "log-leds";
+    };
+
+    exit_9800 {
+        at-ms = <9800>;
+        command = "exit";
+    };
+};

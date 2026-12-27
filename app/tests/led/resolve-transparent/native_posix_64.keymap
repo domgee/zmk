@@ -1,0 +1,59 @@
+#include "../colors_keymap.dtsi"
+
+/*
+ * A key without a color shows the next active layer below when a press goes through it there, and is dark
+ * otherwise. On the second layer the first key is transparent and shows the red of the default layer, the second
+ * one types a digit and is dark, and the key that does nothing is dark too. Black is a color, so it does not show
+ * the layer below. When every LED of this half is black its power is cut, while the other half still gets its
+ * picture.
+ */
+
+&kscan {
+    events = <
+        /* The first event waits its time twice, so start with releases that do nothing */
+        /* 10 ms */ RELEASE(KEY_UNLOCK, 10)
+        /* 20 ms */ RELEASE(KEY_UNLOCK, 280)
+        /* 300 ms */ PRESS(KEY_LAYER_1, 300)
+        /* 600 ms */ RELEASE(KEY_LAYER_1, 10)
+    >;
+};
+
+&studio_test {
+    /* request_id: 1 settings { write_slot { feature: FEATURE_LED_COLORS slot: 0 led_layer_colors { colors: "\002\002\000\002\002\002\002\002\002\002\002\002\002\002\002\002" } } } */
+    request_100 {
+        at-ms = <100>;
+        frame = [ab 08 01 aa 06 18 1a 16 08 06 32 12 0a 10 02 02 00 02 02 02 02 02 02 02 02 02 02 02 02 02 ad];
+    };
+
+    /* request_id: 2 settings { write_slot { feature: FEATURE_LED_COLORS slot: 1 led_layer_colors { colors: "\377\377\377\377\377\377\377\377\377\000\006\377\377\006\377\377" } } } */
+    request_150 {
+        at-ms = <150>;
+        frame = [ab 08 02 aa 06 1a 1a 18 08 06 10 01 32 12 0a 10 ff ff ff ff ff ff ff ff ff 00 06 ff ff 06 ff ff ad];
+    };
+
+    log_leds_350 {
+        at-ms = <350>;
+        command = "log-leds";
+    };
+
+    /* request_id: 3 settings { write_slot { feature: FEATURE_LED_COLORS slot: 1 led_layer_colors { colors: "\000\000\000\000\377\377\377\377\000\000\000\000\377\006\377\377" } } } */
+    request_400 {
+        at-ms = <400>;
+        frame = [ab 08 03 aa 06 1a 1a 18 08 06 10 01 32 12 0a 10 00 00 00 00 ff ff ff ff 00 00 00 00 ff 06 ff ff ad];
+    };
+
+    log_leds_500 {
+        at-ms = <500>;
+        command = "log-leds";
+    };
+
+    log_leds_700 {
+        at-ms = <700>;
+        command = "log-leds";
+    };
+
+    exit_800 {
+        at-ms = <800>;
+        command = "exit";
+    };
+};

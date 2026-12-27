@@ -1,0 +1,52 @@
+#include "../colors_keymap.dtsi"
+
+/*
+ * An edit of a key in the app changes the picture at once. The first key of the second layer is transparent and
+ * shows the red of the default layer. As a letter it is dark, and transparent again it is red again.
+ */
+
+&kscan {
+    events = <
+        /* The first event waits its time twice, so start with releases that do nothing */
+        /* 10 ms */ RELEASE(KEY_UNLOCK, 10)
+        /* 20 ms */ RELEASE(KEY_UNLOCK, 280)
+        /* 300 ms */ PRESS(KEY_LAYER_1, 400)
+        /* 700 ms */ RELEASE(KEY_LAYER_1, 10)
+    >;
+};
+
+&studio_test {
+    /* request_id: 1 settings { write_slot { feature: FEATURE_LED_COLORS slot: 0 led_layer_colors { colors: "\002\002\002\002\002\002\002\002\002\002\002\002\002\002\002\002" } } } */
+    request_100 {
+        at-ms = <100>;
+        frame = [ab 08 01 aa 06 18 1a 16 08 06 32 12 0a 10 02 02 02 02 02 02 02 02 02 02 02 02 02 02 02 02 ad];
+    };
+
+    /* request_id: 2 settings { write_slot { feature: FEATURE_LED_COLORS slot: 1 led_layer_colors { colors: "\377\006\377\377\377\377\377\377\377\377\377\377\377\377\377\377" } } } */
+    request_110 {
+        at-ms = <110>;
+        frame = [ab 08 02 aa 06 1a 1a 18 08 06 10 01 32 12 0a 10 ff 06 ff ff ff ff ff ff ff ff ff ff ff ff ff ff ad];
+    };
+
+    /* request_id: 3 keymap { set_layer_binding { layer_id: 1 key_position: 0 binding { behavior_id: 50397 param1: 458756 param2: 0 } } } */
+    request_400 {
+        at-ms = <400>;
+        frame = [ab 08 03 2a 0e 12 0c 08 01 1a 08 08 ba 93 06 10 84 80 1c ad];
+    };
+
+    /* request_id: 4 keymap { set_layer_binding { layer_id: 1 key_position: 0 binding { behavior_id: 56811 param1: 0 param2: 0 } } } */
+    request_500 {
+        at-ms = <500>;
+        frame = [ab 08 04 2a 0a 12 08 08 01 1a 04 08 d6 f7 06 ad];
+    };
+
+    log_leds_600 {
+        at-ms = <600>;
+        command = "log-leds";
+    };
+
+    exit_800 {
+        at-ms = <800>;
+        command = "exit";
+    };
+};

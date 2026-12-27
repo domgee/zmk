@@ -1,0 +1,118 @@
+#include "../colors_keymap.dtsi"
+
+/*
+ * A removed layer has no colors to read and loses their record at the next Save, but keeps them for an undo.
+ * Restored, the layer has its colors again, they are unsaved, and a Save writes the record. After a restart the
+ * layer shows them.
+ */
+
+&kscan {
+    events = <
+        /* The first event waits its time twice, so start with releases that do nothing */
+        /* 10 ms */ RELEASE(KEY_UNLOCK, 10)
+        /* 20 ms */ RELEASE(KEY_UNLOCK, 30)
+        /* 50 ms */ PRESS(KEY_LAYER_2, 10)
+        /* 60 ms */ RELEASE(KEY_LAYER_2, 10)
+    >;
+};
+
+&studio_test {
+    /* request_id: 1 settings { write_slot { feature: FEATURE_LED_COLORS slot: 0 led_layer_colors { colors: "\002\002\002\002\002\002\002\002\002\002\002\002\002\002\002\002" } } } */
+    request_100_boot_0 {
+        at-ms = <100>;
+        frame = [ab 08 01 aa 06 18 1a 16 08 06 32 12 0a 10 02 02 02 02 02 02 02 02 02 02 02 02 02 02 02 02 ad];
+    };
+
+    /* request_id: 2 settings { write_slot { feature: FEATURE_LED_COLORS slot: 2 led_layer_colors { colors: "\006\010\377\377\377\377\377\377\377\377\377\377\377\377\377\377" } } } */
+    request_110_boot_0 {
+        at-ms = <110>;
+        frame = [ab 08 02 aa 06 1a 1a 18 08 06 10 02 32 12 0a 10 06 08 ff ff ff ff ff ff ff ff ff ff ff ff ff ff ad];
+    };
+
+    /* request_id: 3 keymap { save_changes: true } */
+    request_120_boot_0 {
+        at-ms = <120>;
+        frame = [ab 08 03 2a 02 20 01 ad];
+    };
+
+    log_store_150_boot_0 {
+        at-ms = <150>;
+        command = "log-store";
+    };
+
+    /* request_id: 4 keymap { remove_layer { layer_index: 2 } } */
+    request_200_boot_0 {
+        at-ms = <200>;
+        frame = [ab 08 04 2a 04 52 02 08 02 ad];
+    };
+
+    /* request_id: 5 settings { read_slots { feature: FEATURE_LED_COLORS start: 0 count: 3 } } */
+    request_210_boot_0 {
+        at-ms = <210>;
+        frame = [ab 08 05 aa 06 06 12 04 08 06 18 03 ad];
+    };
+
+    /* request_id: 6 keymap { save_changes: true } */
+    request_220_boot_0 {
+        at-ms = <220>;
+        frame = [ab 08 06 2a 02 20 01 ad];
+    };
+
+    log_store_250_boot_0 {
+        at-ms = <250>;
+        command = "log-store";
+    };
+
+    /* request_id: 7 keymap { restore_layer { layer_id: 2 at_index: 2 } } */
+    request_300_boot_0 {
+        at-ms = <300>;
+        frame = [ab 08 07 2a 06 5a 04 08 02 10 02 ad];
+    };
+
+    /* request_id: 8 settings { read_slots { feature: FEATURE_LED_COLORS start: 0 count: 3 } } */
+    request_310_boot_0 {
+        at-ms = <310>;
+        frame = [ab 08 08 aa 06 06 12 04 08 06 18 03 ad];
+    };
+
+    /* request_id: 9 settings { get_info: true } */
+    request_320_boot_0 {
+        at-ms = <320>;
+        frame = [ab 08 09 aa 06 02 08 01 ad];
+    };
+
+    /* request_id: 10 keymap { save_changes: true } */
+    request_330_boot_0 {
+        at-ms = <330>;
+        frame = [ab 08 0a 2a 02 20 01 ad];
+    };
+
+    log_store_350_boot_0 {
+        at-ms = <350>;
+        command = "log-store";
+    };
+
+    exit_400_boot_0 {
+        at-ms = <400>;
+        command = "exit";
+    };
+
+    log_leds_200_boot_1 {
+        at-ms = <200>;
+        boot = <1>;
+        command = "log-leds";
+    };
+
+    /* request_id: 11 settings { read_slots { feature: FEATURE_LED_COLORS start: 0 count: 3 } } */
+    request_300_boot_1 {
+        at-ms = <300>;
+        boot = <1>;
+        frame = [ab 08 0b aa 06 06 12 04 08 06 18 03 ad];
+    };
+
+    exit_400_boot_1 {
+        at-ms = <400>;
+        boot = <1>;
+        command = "exit";
+    };
+};

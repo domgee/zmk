@@ -1,0 +1,70 @@
+#include "../colors_keymap.dtsi"
+
+/*
+ * The key for the battery of the other half shows nothing while that level is not known. Lit LEDs keep their
+ * colors, switched off LEDs stay dark, and timed-out LEDs stay dark during the hold and after it.
+ */
+
+&kscan {
+    events = <
+        /* The first event waits its time twice, so start with releases that do nothing */
+        /* 10 ms */ RELEASE(KEY_UNLOCK, 10)
+        /* 20 ms */ RELEASE(KEY_UNLOCK, 980)
+        /* 1000 ms */ PRESS(KEY_RIGHT_BATTERY, 500)
+        /* 1500 ms */ RELEASE(KEY_RIGHT_BATTERY, 500)
+        /* 2000 ms */ PRESS(KEY_TOGGLE, 10)
+        /* 2010 ms */ RELEASE(KEY_TOGGLE, 990)
+        /* 3000 ms */ PRESS(KEY_RIGHT_BATTERY, 500)
+        /* 3500 ms */ RELEASE(KEY_RIGHT_BATTERY, 500)
+        /* 4000 ms */ PRESS(KEY_TOGGLE, 10)
+        /* 4010 ms */ RELEASE(KEY_TOGGLE, 5990)
+        /* 10000 ms */ PRESS(KEY_RIGHT_BATTERY, 500)
+        /* 10500 ms */ RELEASE(KEY_RIGHT_BATTERY, 500)
+        /* 11000 ms */ PRESS(KEY_A, 10)
+        /* 11010 ms */ RELEASE(KEY_A, 10)
+    >;
+};
+
+&studio_test {
+    /* request_id: 1 settings { write_slot { feature: FEATURE_LED_COLORS slot: 0 led_layer_colors { colors: "\002\002\002\002\002\002\002\002\002\002\002\002\002\002\002\002" } } } */
+    request_100 {
+        at-ms = <100>;
+        frame = [ab 08 01 aa 06 18 1a 16 08 06 32 12 0a 10 02 02 02 02 02 02 02 02 02 02 02 02 02 02 02 02 ad];
+    };
+
+    log_leds_1200 {
+        at-ms = <1200>;
+        command = "log-leds";
+    };
+
+    log_leds_3200 {
+        at-ms = <3200>;
+        command = "log-leds";
+    };
+
+    /* request_id: 2 settings { write_slot { feature: FEATURE_LED_OPTIONS slot: 0 led_options { timeout_s: 5 digit_positions: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9] tens_color: 10 ones_color: 6 both_color: 4 background_color: 255 } } } */
+    request_4100 {
+        at-ms = <4100>;
+        frame = [ab 08 02 aa 06 1d 1a 1b 08 08 42 17 08 05 12 0a 00 01 02 03 04 05 06 07 08 09 18 0a 20 06 28 04 30 ff 01 ad];
+    };
+
+    log_leds_9500 {
+        at-ms = <9500>;
+        command = "log-leds";
+    };
+
+    log_leds_10200 {
+        at-ms = <10200>;
+        command = "log-leds";
+    };
+
+    log_leds_10600 {
+        at-ms = <10600>;
+        command = "log-leds";
+    };
+
+    exit_11500 {
+        at-ms = <11500>;
+        command = "exit";
+    };
+};
