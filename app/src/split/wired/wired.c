@@ -126,13 +126,20 @@ enum ASYNC_STATE_BITS {
     ASYNC_STATE_BIT_RXBUF0_USED = 0,
     ASYNC_STATE_BIT_RXBUF1_USED,
     ASYNC_STATE_BIT_TX_DROP,
-    ASYNC_STATE_BIT_RX_STOPPING,
+    // Set from the start of a shutdown until the next start
+    ASYNC_STATE_BIT_SHUTDOWN,
+    // Set until the UART reports that it stopped receiving
+    ASYNC_STATE_BIT_RX_ACTIVE,
 };
 
 // The UART needs a few byte times to stop
-#define RX_STOP_TIMEOUT K_MSEC(10)
+#define STOP_TIMEOUT K_MSEC(10)
 
-void zmk_split_wired_async_tx(struct zmk_split_wired_async_state *state) {
+static void start_tx_locked(struct zmk_split_wired_async_state *state) {
+    if (atomic_test_bit(&state->state, ASYNC_STATE_BIT_SHUTDOWN)) {
+        return;
+    }
+
     uint8_t *buf;
     uint32_t claim_len = ring_buf_get_claim(state->tx_buf, &buf, ring_buf_size_get(state->tx_buf));
 
@@ -151,6 +158,13 @@ void zmk_split_wired_async_tx(struct zmk_split_wired_async_state *state) {
     if (err < 0) {
         LOG_DBG("NO TX %d", err);
     }
+}
+
+void zmk_split_wired_async_tx(struct zmk_split_wired_async_state *state) {
+    // Keep a shutdown from coming between its check and the start of the transfer
+    unsigned int key = irq_lock();
+    start_tx_locked(state);
+    irq_unlock(key);
 }
 
 void zmk_split_wired_async_tx_drop(struct zmk_split_wired_async_state *state) {
@@ -172,16 +186,27 @@ static void drop_after_tx(struct zmk_split_wired_async_state *state) {
     if (state->dir_gpio) {
         gpio_pin_set_dt(state->dir_gpio, 0);
     }
+
+    k_sem_give(&state->tx_stopped);
 }
 
 int zmk_split_wired_async_rx(struct zmk_split_wired_async_state *state) {
+    // Keep the callback out until the buffers are marked
+    unsigned int key = irq_lock();
 
-    atomic_clear_bit(&state->state, ASYNC_STATE_BIT_RX_STOPPING);
-    atomic_set_bit(&state->state, ASYNC_STATE_BIT_RXBUF0_USED);
-    atomic_clear_bit(&state->state, ASYNC_STATE_BIT_RXBUF1_USED);
+    atomic_clear_bit(&state->state, ASYNC_STATE_BIT_SHUTDOWN);
 
     int ret = uart_rx_enable(state->uart, state->rx_bufs[0], state->rx_bufs_len,
                              CONFIG_ZMK_SPLIT_WIRED_ASYNC_RX_TIMEOUT);
+    if (ret == 0) {
+        atomic_set_bit(&state->state, ASYNC_STATE_BIT_RX_ACTIVE);
+        atomic_set_bit(&state->state, ASYNC_STATE_BIT_RXBUF0_USED);
+        atomic_clear_bit(&state->state, ASYNC_STATE_BIT_RXBUF1_USED);
+    }
+
+    irq_unlock(key);
+
+    // After a stop that took too long, the callback starts it again when the stop is done
     if (ret < 0) {
         LOG_ERR("Failed to enable RX (%d)", ret);
     }
@@ -189,29 +214,45 @@ int zmk_split_wired_async_rx(struct zmk_split_wired_async_state *state) {
     return ret;
 }
 
-int zmk_split_wired_async_rx_cancel(struct zmk_split_wired_async_state *state) {
-    k_sem_reset(&state->rx_stopped);
-
-    // Keep the callback out, so it cannot report a stop while the driver is asked for one
+int zmk_split_wired_async_shutdown(struct zmk_split_wired_async_state *state) {
     unsigned int key = irq_lock();
 
-    atomic_set_bit(&state->state, ASYNC_STATE_BIT_RX_STOPPING);
-    int ret = uart_rx_disable(state->uart);
+    // Forget a stop that was reported after an earlier wait had ended
+    k_sem_reset(&state->rx_stopped);
+    k_sem_reset(&state->tx_stopped);
+
+    atomic_set_bit(&state->state, ASYNC_STATE_BIT_SHUTDOWN);
+
+    // Go by the callback and not by the result, since the UART can still be on its way to a stop
+    uart_rx_disable(state->uart);
+    bool rx_active = atomic_test_bit(&state->state, ASYNC_STATE_BIT_RX_ACTIVE);
+
+    bool tx_active = uart_tx_abort(state->uart) == 0;
+    if (tx_active) {
+        atomic_set_bit(&state->state, ASYNC_STATE_BIT_TX_DROP);
+    }
 
     irq_unlock(key);
 
-    // Do not wait when the UART was not receiving, since no callback follows then
-    if (ret == 0) {
-        ret = k_sem_take(&state->rx_stopped, RX_STOP_TIMEOUT);
-        if (ret < 0) {
-            LOG_WRN("The UART did not stop receiving (%d)", ret);
-        }
-    }
+    int rx_err = rx_active ? k_sem_take(&state->rx_stopped, STOP_TIMEOUT) : 0;
+    int tx_err = tx_active ? k_sem_take(&state->tx_stopped, STOP_TIMEOUT) : 0;
 
-    // Cancel a restart that the callback asked for before the stop
+    // Cancel a restart that the callback asked for before the shutdown
     k_work_cancel_delayable(&state->restart_rx_work);
 
-    return ret;
+    // Leave the buffer to the callback when the UART may still read from it
+    if (tx_err == 0) {
+        key = irq_lock();
+        zmk_split_wired_drop_pending(state->tx_buf);
+        irq_unlock(key);
+    }
+
+    if (rx_err < 0 || tx_err < 0) {
+        LOG_ERR("The UART did not stop (RX %d, TX %d)", rx_err, tx_err);
+        return -ETIMEDOUT;
+    }
+
+    return 0;
 }
 
 static void restart_rx_work_cb(struct k_work *work) {
@@ -279,7 +320,7 @@ static void async_uart_cb(const struct device *dev, struct uart_event *ev, void 
         break;
     case UART_RX_BUF_REQUEST:
         // Give no new buffer, since the UART would go on with it
-        if (atomic_test_bit(&state->state, ASYNC_STATE_BIT_RX_STOPPING)) {
+        if (atomic_test_bit(&state->state, ASYNC_STATE_BIT_SHUTDOWN)) {
             break;
         }
 
@@ -299,7 +340,9 @@ static void async_uart_cb(const struct device *dev, struct uart_event *ev, void 
         // LOG_WRN("UART RX Stopped %d with state %ld", ev->data.rx_stop.reason, state->state);
         break;
     case UART_RX_DISABLED: {
-        if (atomic_test_bit(&state->state, ASYNC_STATE_BIT_RX_STOPPING)) {
+        atomic_clear_bit(&state->state, ASYNC_STATE_BIT_RX_ACTIVE);
+
+        if (atomic_test_bit(&state->state, ASYNC_STATE_BIT_SHUTDOWN)) {
             k_sem_give(&state->rx_stopped);
             break;
         }
@@ -318,6 +361,10 @@ int zmk_split_wired_async_init(struct zmk_split_wired_async_state *state) {
 
     k_work_init_delayable(&state->restart_rx_work, restart_rx_work_cb);
     k_sem_init(&state->rx_stopped, 0, 1);
+    k_sem_init(&state->tx_stopped, 0, 1);
+
+    // Send nothing before the first start, since the UART is suspended until then
+    atomic_set_bit(&state->state, ASYNC_STATE_BIT_SHUTDOWN);
 
     int ret = uart_callback_set(state->uart, async_uart_cb, state);
     if (ret < 0) {

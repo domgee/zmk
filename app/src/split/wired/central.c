@@ -139,12 +139,24 @@ static void begin_tx(void) {
 #endif
 }
 
-static void begin_rx(void) {
+// Set when the UART did not stop in time and was not suspended
+static bool uart_left_on;
+
+static void resume_uart(void) {
+    if (uart_left_on) {
+        uart_left_on = false;
+        return;
+    }
+
 #if IS_ENABLED(CONFIG_PM_DEVICE_RUNTIME)
     pm_device_runtime_get(uart);
 #elif IS_ENABLED(CONFIG_PM_DEVICE)
     pm_device_action_run(uart, PM_DEVICE_ACTION_RESUME);
 #endif // IS_ENABLED(CONFIG_PM_DEVICE)
+}
+
+static void begin_rx(void) {
+    resume_uart();
 
 #if IS_ENABLED(CONFIG_ZMK_SPLIT_WIRED_UART_MODE_INTERRUPT)
     uart_irq_rx_enable(uart);
@@ -162,7 +174,10 @@ static void stop_rx(void) {
 #if IS_ENABLED(CONFIG_ZMK_SPLIT_WIRED_UART_MODE_INTERRUPT)
     uart_irq_rx_disable(uart);
 #elif IS_ENABLED(CONFIG_ZMK_SPLIT_WIRED_UART_MODE_ASYNC)
-    zmk_split_wired_async_rx_cancel(&async_state);
+    if (zmk_split_wired_async_shutdown(&async_state) < 0) {
+        uart_left_on = true;
+        return;
+    }
 #else
     k_timer_stop(&wired_central_read_timer);
 #endif

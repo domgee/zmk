@@ -116,12 +116,24 @@ static K_TIMER_DEFINE(wired_peripheral_read_timer, wired_peripheral_read_tick_cb
 
 #endif // IS_ENABLED(CONFIG_ZMK_SPLIT_WIRED_UART_MODE_POLLING)
 
-static void begin_rx(void) {
+// Set when the UART did not stop in time and was not suspended
+static bool uart_left_on;
+
+static void resume_uart(void) {
+    if (uart_left_on) {
+        uart_left_on = false;
+        return;
+    }
+
 #if IS_ENABLED(CONFIG_PM_DEVICE_RUNTIME)
     pm_device_runtime_get(uart);
 #elif IS_ENABLED(CONFIG_PM_DEVICE)
     pm_device_action_run(uart, PM_DEVICE_ACTION_RESUME);
 #endif // IS_ENABLED(CONFIG_PM_DEVICE)
+}
+
+static void begin_rx(void) {
+    resume_uart();
 
 #if IS_ENABLED(CONFIG_ZMK_SPLIT_WIRED_UART_MODE_INTERRUPT)
     uart_irq_rx_enable(uart);
@@ -135,28 +147,24 @@ static void begin_rx(void) {
 
 #if HAS_DETECT_GPIO
 
-static void drop_tx(void) {
-#if IS_ENABLED(CONFIG_ZMK_SPLIT_WIRED_UART_MODE_ASYNC)
-    zmk_split_wired_async_tx_drop(&async_state);
-#else
-    unsigned int key = irq_lock();
-    zmk_split_wired_drop_pending(&chosen_tx_buf);
-    irq_unlock(key);
-#endif
-}
-
 static void stop_rx(void) {
 #if IS_ENABLED(CONFIG_ZMK_SPLIT_WIRED_UART_MODE_INTERRUPT)
     uart_irq_rx_disable(uart);
 #elif IS_ENABLED(CONFIG_ZMK_SPLIT_WIRED_UART_MODE_ASYNC)
-    zmk_split_wired_async_rx_cancel(&async_state);
+    if (zmk_split_wired_async_shutdown(&async_state) < 0) {
+        uart_left_on = true;
+        return;
+    }
 #else
     k_timer_stop(&wired_peripheral_read_timer);
 #endif
 
-    // Drop the events after the last poll that could send them. They are stale at the next
-    // connection, and the UART must not send while it is suspended.
-    drop_tx();
+#if !IS_ENABLED(CONFIG_ZMK_SPLIT_WIRED_UART_MODE_ASYNC)
+    // Drop the events that no poll asked for, since they are stale at the next connection
+    unsigned int key = irq_lock();
+    zmk_split_wired_drop_pending(&chosen_tx_buf);
+    irq_unlock(key);
+#endif
 
 #if IS_ENABLED(CONFIG_PM_DEVICE_RUNTIME)
     pm_device_runtime_put(uart);
