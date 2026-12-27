@@ -16,6 +16,8 @@
 
 #include <drivers/ext_power.h>
 
+#include <zmk/ext_power_generic.h>
+
 #if DT_HAS_COMPAT_STATUS_OKAY(DT_DRV_COMPAT)
 
 #include <zephyr/logging/log.h>
@@ -28,7 +30,12 @@ struct ext_power_generic_config {
 };
 
 struct ext_power_generic_data {
+    // Requested state, the one that is saved
     bool status;
+    // Real state of the pins, which zmk_ext_power_generic_set_unsaved changes too
+    bool is_on;
+    // Keep the pins and is_on in step when two threads switch the power
+    struct k_mutex lock;
 #if IS_ENABLED(CONFIG_SETTINGS)
     bool settings_init;
 #endif
@@ -41,6 +48,7 @@ static void ext_power_save_state_work(struct k_work *work) {
     struct ext_power_generic_data *data = ext_power->data;
 
     snprintf(setting_path, sizeof(setting_path), "ext_power/state/%s", ext_power->name);
+    LOG_DBG("Save external power as %s", data->status ? "on" : "off");
     settings_save_one(setting_path, &data->status, sizeof(data->status));
 }
 
@@ -56,34 +64,63 @@ int ext_power_save_state(void) {
 #endif
 }
 
-static int ext_power_generic_enable(const struct device *dev) {
+static int set_pins(const struct device *dev, bool on) {
     struct ext_power_generic_data *data = dev->data;
     const struct ext_power_generic_config *config = dev->config;
+    int err = 0;
+
+    k_mutex_lock(&data->lock, K_FOREVER);
 
     for (int i = 0; i < config->control_gpios_count; i++) {
         const struct gpio_dt_spec *gpio = &config->control[i];
-        if (gpio_pin_set_dt(gpio, 1)) {
-            LOG_WRN("Failed to set ext-power control pin %d", i);
-            return -EIO;
+        if (gpio_pin_set_dt(gpio, on)) {
+            LOG_WRN("Failed to %s ext-power control pin %d", on ? "set" : "clear", i);
+            err = -EIO;
+            break;
         }
     }
+
+    if (err == 0) {
+        data->is_on = on;
+        LOG_DBG("External power is %s", on ? "on" : "off");
+    }
+
+    k_mutex_unlock(&data->lock);
+
+    return err;
+}
+
+static int ext_power_generic_enable(const struct device *dev) {
+    struct ext_power_generic_data *data = dev->data;
+
+    int err = set_pins(dev, true);
+    if (err) {
+        return err;
+    }
+
     data->status = true;
     return ext_power_save_state();
 }
 
 static int ext_power_generic_disable(const struct device *dev) {
     struct ext_power_generic_data *data = dev->data;
-    const struct ext_power_generic_config *config = dev->config;
 
-    for (int i = 0; i < config->control_gpios_count; i++) {
-        const struct gpio_dt_spec *gpio = &config->control[i];
-        if (gpio_pin_set_dt(gpio, 0)) {
-            LOG_WRN("Failed to clear ext-power control pin %d", i);
-            return -EIO;
-        }
+    int err = set_pins(dev, false);
+    if (err) {
+        return err;
     }
+
     data->status = false;
     return ext_power_save_state();
+}
+
+int zmk_ext_power_generic_set_unsaved(const struct device *dev, bool on) {
+    return set_pins(dev, on);
+}
+
+bool zmk_ext_power_generic_is_on(const struct device *dev) {
+    const struct ext_power_generic_data *data = dev->data;
+    return data->is_on;
 }
 
 static int ext_power_generic_get(const struct device *dev) {
@@ -153,6 +190,9 @@ SETTINGS_STATIC_HANDLER_DEFINE(ext_power, "ext_power/state", NULL, ext_power_set
 
 static int ext_power_generic_init(const struct device *dev) {
     const struct ext_power_generic_config *config = dev->config;
+    struct ext_power_generic_data *data = dev->data;
+
+    k_mutex_init(&data->lock);
 
     for (int i = 0; i < config->control_gpios_count; i++) {
         const struct gpio_dt_spec *gpio = &config->control[i];
