@@ -23,8 +23,11 @@ LOG_MODULE_DECLARE(zmk, CONFIG_ZMK_LOG_LEVEL);
 #include <zmk/workqueue.h>
 
 static uint8_t last_state_of_charge = 0;
+static bool has_sample;
 
 uint8_t zmk_battery_state_of_charge(void) { return last_state_of_charge; }
+
+bool zmk_battery_has_sample(void) { return has_sample; }
 
 #if DT_HAS_CHOSEN(zmk_battery)
 static const struct device *const battery = DEVICE_DT_GET(DT_CHOSEN(zmk_battery));
@@ -91,9 +94,13 @@ static int zmk_battery_update(const struct device *battery) {
 #error "Not a supported reporting fetch mode"
 #endif
 
-    if (last_state_of_charge != state_of_charge.val1) {
-        last_state_of_charge = state_of_charge.val1;
+    // Always tell the first level, since the value from before it looks like a real one
+    const bool is_first = IS_ENABLED(CONFIG_ZMK_LED_COLORS) && !has_sample;
+    const bool is_changed = is_first || last_state_of_charge != state_of_charge.val1;
+    last_state_of_charge = state_of_charge.val1;
+    has_sample = true;
 
+    if (is_changed) {
         rc = raise_zmk_battery_state_changed(
             (struct zmk_battery_state_changed){.state_of_charge = last_state_of_charge});
 
@@ -104,7 +111,7 @@ static int zmk_battery_update(const struct device *battery) {
     }
 
 #if IS_ENABLED(CONFIG_BT_BAS)
-    if (bt_bas_get_battery_level() != last_state_of_charge) {
+    if (is_first || bt_bas_get_battery_level() != last_state_of_charge) {
         LOG_DBG("Setting BAS GATT battery level to %d.", last_state_of_charge);
 
         rc = bt_bas_set_battery_level(last_state_of_charge);
