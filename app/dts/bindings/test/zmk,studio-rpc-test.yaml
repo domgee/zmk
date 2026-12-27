@@ -75,6 +75,10 @@ child-binding:
         log-uart: log whether the TX interrupt of the UART is on.
         set-split-cable <0|1>: the cable to the other half is out or in.
         send-split-key <position 0|1>: the other half sends the release or the press of a key.
+        send-split-header <n>: the other half sends the start of a message with n bytes of payload,
+          and nothing after it.
+        send-split-start: the other half sends that it starts a session.
+        bounce-split-cable: the cable is out and in again before the firmware handles it.
         log-split: log the commands sent over the cable since the last time. The requests for events
           are counted apart from them, as some or none.
         log-leds: log the power and the bus of the test LED strip, and whether the frame timer runs
@@ -147,6 +151,9 @@ child-binding:
         - log-uart
         - set-split-cable
         - send-split-key
+        - send-split-header
+        - send-split-start
+        - bounce-split-cable
         - log-split
         - log-leds
         - set-led-display

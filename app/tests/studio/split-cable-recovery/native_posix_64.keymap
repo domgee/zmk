@@ -1,0 +1,197 @@
+#define STUDIO_TEST_KEYS 8
+
+#include "../common.dtsi"
+
+/*
+ * Keys arrive after damaged data, and no key stays held after the cable was out. A header with a length no
+ * message has and half a message each come before a whole message. A cable that is out for a moment, a session
+ * start of the other half and a pulled cable each release a held key once, and the later release of the other
+ * half has no effect. The release of a key that was pressed another way, as over Bluetooth, is passed on.
+ */
+
+#include <dt-bindings/gpio/gpio.h>
+
+/ {
+    split_uart: split_uart {
+        compatible = "zephyr,uart-emul";
+        current-speed = <0>;
+        tx-fifo-size = <4096>;
+    };
+
+    wired_split {
+        compatible = "zmk,wired-split";
+        device = <&split_uart>;
+        half-duplex;
+        detect-gpios = <&gpio0 1 GPIO_ACTIVE_HIGH>;
+    };
+};
+
+/ {
+    keymap {
+        compatible = "zmk,keymap";
+
+        default_layer {
+            bindings = <
+                &kp LSHIFT &kp A &kp B &mt LCTRL D
+                &kp E      &none &none &none
+            >;
+        };
+    };
+};
+
+&kscan {
+    events = <
+        ZMK_MOCK_PRESS(0,0,50)
+        ZMK_MOCK_RELEASE(0,0,520)
+        ZMK_MOCK_PRESS(0,2,10)
+    >;
+};
+
+&studio_test {
+    set_split_cable_100 {
+        at-ms = <100>;
+        command = "set-split-cable";
+        args = <1 0>;
+    };
+
+    send_split_header_150 {
+        at-ms = <150>;
+        command = "send-split-header";
+        args = <255>;
+    };
+
+    send_split_key_160 {
+        at-ms = <160>;
+        command = "send-split-key";
+        args = <4 1>;
+    };
+
+    send_split_key_180 {
+        at-ms = <180>;
+        command = "send-split-key";
+        args = <4 0>;
+    };
+
+    send_split_header_200 {
+        at-ms = <200>;
+        command = "send-split-header";
+        args = <10>;
+    };
+
+    send_split_key_210 {
+        at-ms = <210>;
+        command = "send-split-key";
+        args = <4 1>;
+    };
+
+    send_split_key_230 {
+        at-ms = <230>;
+        command = "send-split-key";
+        args = <4 0>;
+    };
+
+    send_split_key_300 {
+        at-ms = <300>;
+        command = "send-split-key";
+        args = <0 1>;
+    };
+
+    bounce_split_cable_320 {
+        at-ms = <320>;
+        command = "bounce-split-cable";
+    };
+
+    send_split_key_340 {
+        at-ms = <340>;
+        command = "send-split-key";
+        args = <0 0>;
+    };
+
+    send_split_key_350 {
+        at-ms = <350>;
+        command = "send-split-key";
+        args = <4 1>;
+    };
+
+    send_split_key_370 {
+        at-ms = <370>;
+        command = "send-split-key";
+        args = <4 0>;
+    };
+
+    send_split_key_400 {
+        at-ms = <400>;
+        command = "send-split-key";
+        args = <0 1>;
+    };
+
+    send_split_start_420 {
+        at-ms = <420>;
+        command = "send-split-start";
+    };
+
+    send_split_key_440 {
+        at-ms = <440>;
+        command = "send-split-key";
+        args = <0 0>;
+    };
+
+    send_split_key_450 {
+        at-ms = <450>;
+        command = "send-split-key";
+        args = <4 1>;
+    };
+
+    send_split_key_470 {
+        at-ms = <470>;
+        command = "send-split-key";
+        args = <4 0>;
+    };
+
+    send_split_key_500 {
+        at-ms = <500>;
+        command = "send-split-key";
+        args = <1 1>;
+    };
+
+    send_split_header_520 {
+        at-ms = <520>;
+        command = "send-split-header";
+        args = <10>;
+    };
+
+    set_split_cable_530 {
+        at-ms = <530>;
+        command = "set-split-cable";
+        args = <0 0>;
+    };
+
+    set_split_cable_560 {
+        at-ms = <560>;
+        command = "set-split-cable";
+        args = <1 0>;
+    };
+
+    send_split_key_580 {
+        at-ms = <580>;
+        command = "send-split-key";
+        args = <4 1>;
+    };
+
+    send_split_key_600 {
+        at-ms = <600>;
+        command = "send-split-key";
+        args = <4 0>;
+    };
+
+    send_split_key_650 {
+        at-ms = <650>;
+        command = "send-split-key";
+        args = <2 0>;
+    };
+
+    exit_700 {
+        at-ms = <700>;
+        command = "exit";
+    };
+};

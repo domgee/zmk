@@ -13,6 +13,10 @@
 
 #define ZMK_SPLIT_WIRED_ENVELOPE_MAGIC_PREFIX "ZmKw"
 
+// Payload size of the message the peripheral sends first after the cable was out. The central then
+// releases what the peripheral held.
+#define ZMK_SPLIT_WIRED_SESSION_START_SIZE 0
+
 struct msg_prefix {
     uint8_t magic_prefix[sizeof(ZMK_SPLIT_WIRED_ENVELOPE_MAGIC_PREFIX) - 1];
     uint8_t payload_size;
@@ -96,6 +100,10 @@ struct zmk_split_wired_async_state {
     struct k_sem rx_stopped;
     struct k_sem tx_stopped;
     struct k_work *process_tx_work;
+    // Bytes to drop when the running transfer ends
+    uint32_t tx_drop_len;
+    // Submitted when the UART has stopped, also when that is after the wait. Can be NULL.
+    struct k_work *stopped_work;
     const struct gpio_dt_spec *dir_gpio;
 };
 
@@ -111,10 +119,21 @@ int zmk_split_wired_async_rx(struct zmk_split_wired_async_state *state);
  * Call it on the system work queue only, since it can sleep and cancels work of that queue.
  *
  * @retval 0 The UART has stopped and can be suspended.
- * @retval -ETIMEDOUT The UART did not stop in time. Do not suspend it.
+ * @retval -ETIMEDOUT The UART did not stop in time. Suspend it from stopped_work.
  */
 int zmk_split_wired_async_shutdown(struct zmk_split_wired_async_state *state);
 
+/**
+ * @brief Whether a shutdown is complete, with no start since.
+ */
+bool zmk_split_wired_async_is_stopped(struct zmk_split_wired_async_state *state);
+
 #endif
 
+/**
+ * @brief Take the next intact message, and drop the damaged data in front of it.
+ *
+ * @retval 0 A message was read.
+ * @retval -EAGAIN There is no whole message yet.
+ */
 int zmk_split_wired_get_item(struct ring_buf *rx_buf, uint8_t *env, size_t env_size);

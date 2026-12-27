@@ -151,6 +151,10 @@ enum ASYNC_STATE_BITS {
     ASYNC_STATE_BIT_RX_ACTIVE,
 };
 
+// Without a poll to wait for, new data is sent as soon as the UART is free
+#define IS_HALF_DUPLEX_MODE                                                                        \
+    DT_PROP_OR(DT_COMPAT_GET_ANY_STATUS_OKAY(zmk_wired_split), half_duplex, false)
+
 // The UART needs a few byte times to stop
 #define STOP_TIMEOUT K_MSEC(10)
 
@@ -186,12 +190,19 @@ void zmk_split_wired_async_tx(struct zmk_split_wired_async_state *state) {
     irq_unlock(key);
 }
 
+// Drop what the buffer holds now when the transfer ends, since the UART still reads from it
+static void drop_at_tx_end_locked(struct zmk_split_wired_async_state *state) {
+    // Count the bytes of the transfer too
+    ring_buf_get_finish(state->tx_buf, 0);
+    state->tx_drop_len = ring_buf_size_get(state->tx_buf);
+    atomic_set_bit(&state->state, ASYNC_STATE_BIT_TX_DROP);
+}
+
 void zmk_split_wired_async_tx_drop(struct zmk_split_wired_async_state *state) {
     unsigned int key = irq_lock();
 
-    // Leave the buffer to the callback while the UART reads from it
     if (uart_tx_abort(state->uart) == 0) {
-        atomic_set_bit(&state->state, ASYNC_STATE_BIT_TX_DROP);
+        drop_at_tx_end_locked(state);
     } else {
         zmk_split_wired_drop_pending(state->tx_buf);
     }
@@ -199,14 +210,36 @@ void zmk_split_wired_async_tx_drop(struct zmk_split_wired_async_state *state) {
     irq_unlock(key);
 }
 
+bool zmk_split_wired_async_is_stopped(struct zmk_split_wired_async_state *state) {
+    return atomic_test_bit(&state->state, ASYNC_STATE_BIT_SHUTDOWN) &&
+           !atomic_test_bit(&state->state, ASYNC_STATE_BIT_RX_ACTIVE) &&
+           !atomic_test_bit(&state->state, ASYNC_STATE_BIT_TX_DROP);
+}
+
+static void report_stop(struct zmk_split_wired_async_state *state, struct k_sem *stopped) {
+    k_sem_give(stopped);
+
+    // Let a stop that comes after the wait suspend the UART
+    if (state->stopped_work && zmk_split_wired_async_is_stopped(state)) {
+        k_work_submit(state->stopped_work);
+    }
+}
+
 static void drop_after_tx(struct zmk_split_wired_async_state *state) {
-    zmk_split_wired_drop_pending(state->tx_buf);
+    // Keep what was added since, which belongs to the next connection
+    ring_buf_get_finish(state->tx_buf, 0);
+    ring_buf_get(state->tx_buf, NULL, state->tx_drop_len);
 
     if (state->dir_gpio) {
         gpio_pin_set_dt(state->dir_gpio, 0);
     }
 
-    k_sem_give(&state->tx_stopped);
+    report_stop(state, &state->tx_stopped);
+
+    // In half duplex mode the next poll sends it
+    if (!IS_HALF_DUPLEX_MODE) {
+        zmk_split_wired_async_tx(state);
+    }
 }
 
 int zmk_split_wired_async_rx(struct zmk_split_wired_async_state *state) {
@@ -221,6 +254,9 @@ int zmk_split_wired_async_rx(struct zmk_split_wired_async_state *state) {
         atomic_set_bit(&state->state, ASYNC_STATE_BIT_RX_ACTIVE);
         atomic_set_bit(&state->state, ASYNC_STATE_BIT_RXBUF0_USED);
         atomic_clear_bit(&state->state, ASYNC_STATE_BIT_RXBUF1_USED);
+
+        // Drop half a frame from before the stop
+        ring_buf_reset(state->rx_buf);
     }
 
     irq_unlock(key);
@@ -234,6 +270,9 @@ int zmk_split_wired_async_rx(struct zmk_split_wired_async_state *state) {
 }
 
 int zmk_split_wired_async_shutdown(struct zmk_split_wired_async_state *state) {
+    __ASSERT(k_current_get() == k_work_queue_thread_get(&k_sys_work_q),
+             "The wired split must stop on the system work queue");
+
     unsigned int key = irq_lock();
 
     // Forget a stop that was reported after an earlier wait had ended
@@ -248,7 +287,7 @@ int zmk_split_wired_async_shutdown(struct zmk_split_wired_async_state *state) {
 
     bool tx_active = uart_tx_abort(state->uart) == 0;
     if (tx_active) {
-        atomic_set_bit(&state->state, ASYNC_STATE_BIT_TX_DROP);
+        drop_at_tx_end_locked(state);
     }
 
     irq_unlock(key);
@@ -259,15 +298,21 @@ int zmk_split_wired_async_shutdown(struct zmk_split_wired_async_state *state) {
     // Cancel a restart that the callback asked for before the shutdown
     k_work_cancel_delayable(&state->restart_rx_work);
 
-    // Leave the buffer to the callback when the UART may still read from it
-    if (tx_err == 0) {
-        key = irq_lock();
+    // Drop what was added during the wait too
+    key = irq_lock();
+
+    if (atomic_test_bit(&state->state, ASYNC_STATE_BIT_TX_DROP)) {
+        drop_at_tx_end_locked(state);
+    } else {
         zmk_split_wired_drop_pending(state->tx_buf);
-        irq_unlock(key);
     }
 
-    if (rx_err < 0 || tx_err < 0) {
-        LOG_ERR("The UART did not stop (RX %d, TX %d)", rx_err, tx_err);
+    bool is_stopped = zmk_split_wired_async_is_stopped(state);
+
+    irq_unlock(key);
+
+    if (!is_stopped) {
+        LOG_ERR("The UART did not stop in time (RX %d, TX %d)", rx_err, tx_err);
         return -ETIMEDOUT;
     }
 
@@ -313,11 +358,15 @@ static void async_uart_cb(const struct device *dev, struct uart_event *ev, void 
         }
         break;
     case UART_RX_RDY: {
+        if (atomic_test_bit(&state->state, ASYNC_STATE_BIT_SHUTDOWN)) {
+            break;
+        }
+
+        // Process the data after an overrun too, since only that makes room again
         size_t received =
             ring_buf_put(state->rx_buf, &ev->data.rx.buf[ev->data.rx.offset], ev->data.rx.len);
         if (received < ev->data.rx.len) {
             LOG_ERR("RX overrun!");
-            break;
         }
 
         // LOG_DBG("RX %d and now buffer is %d", received, ring_buf_size_get(state->rx_buf));
@@ -362,7 +411,7 @@ static void async_uart_cb(const struct device *dev, struct uart_event *ev, void 
         atomic_clear_bit(&state->state, ASYNC_STATE_BIT_RX_ACTIVE);
 
         if (atomic_test_bit(&state->state, ASYNC_STATE_BIT_SHUTDOWN)) {
-            k_sem_give(&state->rx_stopped);
+            report_stop(state, &state->rx_stopped);
             break;
         }
 
@@ -405,8 +454,24 @@ int zmk_split_wired_async_init(struct zmk_split_wired_async_state *state) {
 
 #endif
 
+// Read without taking the bytes. The caller ends it with ring_buf_get_finish.
+static void claim_copy(struct ring_buf *rx_buf, uint8_t *data, size_t size) {
+    while (size > 0) {
+        uint8_t *src;
+        uint32_t claimed = ring_buf_get_claim(rx_buf, &src, size);
+        __ASSERT(claimed > 0, "Somehow read less than we expect from the RX buffer");
+        if (claimed == 0) {
+            return;
+        }
+
+        memcpy(data, src, claimed);
+        data += claimed;
+        size -= claimed;
+    }
+}
+
 int zmk_split_wired_get_item(struct ring_buf *rx_buf, uint8_t *env, size_t env_size) {
-    while (ring_buf_size_get(rx_buf) > sizeof(struct msg_prefix) + sizeof(struct msg_postfix)) {
+    while (ring_buf_size_get(rx_buf) >= sizeof(struct msg_prefix) + sizeof(struct msg_postfix)) {
         struct msg_prefix prefix;
 
         __ASSERT_EVAL(
@@ -429,31 +494,33 @@ int zmk_split_wired_get_item(struct ring_buf *rx_buf, uint8_t *env, size_t env_s
         if (payload_to_read > env_size) {
             LOG_WRN("Invalid message with payload %d bigger than expected max %d", payload_to_read,
                     env_size);
-            return -EINVAL;
+
+            // Search on behind the first byte, since the length can be the start of a whole message
+            ring_buf_get(rx_buf, NULL, 1);
+
+            continue;
         }
 
         if (ring_buf_size_get(rx_buf) < payload_to_read + sizeof(struct msg_postfix)) {
             return -EAGAIN;
         }
 
-        // Now that prefix matches, read it out so we can read the rest of the payload.
-        __ASSERT_EVAL((void)ring_buf_get(rx_buf, env, payload_to_read),
-                      uint32_t read = ring_buf_get(rx_buf, env, payload_to_read),
-                      read == payload_to_read,
-                      "Somehow read less than we expect from the RX buffer");
-
         struct msg_postfix postfix;
-        __ASSERT_EVAL((void)ring_buf_get(rx_buf, (uint8_t *)&postfix, sizeof(postfix)),
-                      uint32_t read = ring_buf_get(rx_buf, (uint8_t *)&postfix, sizeof(postfix)),
-                      read == sizeof(postfix),
-                      "Somehow read less of the postfix than we expect from the RX buffer");
+        claim_copy(rx_buf, env, payload_to_read);
+        claim_copy(rx_buf, (uint8_t *)&postfix, sizeof(postfix));
 
         uint32_t crc = crc32_ieee(env, payload_to_read);
         if (crc != postfix.crc) {
             LOG_WRN("Data corruption in received peripheral event, ignoring %d vs %d", crc,
                     postfix.crc);
-            return -EINVAL;
+
+            // Take one byte only, since half a message can be followed by a whole one
+            ring_buf_get_finish(rx_buf, 1);
+
+            continue;
         }
+
+        ring_buf_get_finish(rx_buf, payload_to_read + sizeof(postfix));
 
         return 0;
     }

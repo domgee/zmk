@@ -172,6 +172,26 @@ static void send_split_key(uint8_t position, bool pressed) {
     uart_emul_put_rx_data(split_uart, (uint8_t *)&message, sizeof(message));
 }
 
+static void send_split_header(uint8_t payload_size) {
+    struct msg_prefix prefix = {.magic_prefix = ZMK_SPLIT_WIRED_ENVELOPE_MAGIC_PREFIX,
+                                .payload_size = payload_size};
+
+    LOG_INF("studio_test: boot %d split header %d", boot, payload_size);
+    uart_emul_put_rx_data(split_uart, (uint8_t *)&prefix, sizeof(prefix));
+}
+
+static void send_split_start(void) {
+    struct {
+        struct msg_prefix prefix;
+        struct msg_postfix postfix;
+    } __packed message = {.prefix = {.magic_prefix = ZMK_SPLIT_WIRED_ENVELOPE_MAGIC_PREFIX,
+                                     .payload_size = ZMK_SPLIT_WIRED_SESSION_START_SIZE}};
+
+    LOG_INF("studio_test: boot %d split session start", boot);
+    message.postfix.crc = crc32_ieee((uint8_t *)&message.prefix, sizeof(message.prefix));
+    uart_emul_put_rx_data(split_uart, (uint8_t *)&message, sizeof(message));
+}
+
 static bool is_intact(const uint8_t *data, size_t len) {
     const struct msg_prefix *prefix = (const struct msg_prefix *)data;
     if (len < MSG_EXTRA_SIZE || prefix->payload_size > sizeof(struct command_payload) ||
@@ -405,6 +425,17 @@ static void test_item_cb(struct k_work *work) {
         break;
     case COMMAND_send_split_key:
         send_split_key(item->args[0], item->args[1] != 0);
+        break;
+    case COMMAND_send_split_header:
+        send_split_header(item->args[0]);
+        break;
+    case COMMAND_send_split_start:
+        send_split_start();
+        break;
+    case COMMAND_bounce_split_cable:
+        // The status work runs after this item, on the same queue
+        set_split_cable(false);
+        set_split_cable(true);
         break;
     case COMMAND_log_split:
         log_split();

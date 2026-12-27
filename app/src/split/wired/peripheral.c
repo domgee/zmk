@@ -90,6 +90,14 @@ K_MSGQ_DEFINE(cmd_msg_queue, sizeof(struct zmk_split_transport_central_command),
 
 #if IS_ENABLED(CONFIG_ZMK_SPLIT_WIRED_UART_MODE_ASYNC)
 
+#if HAS_DETECT_GPIO
+
+static void uart_stopped_work_cb(struct k_work *work);
+
+static K_WORK_DEFINE(uart_stopped_work, uart_stopped_work_cb);
+
+#endif // HAS_DETECT_GPIO
+
 uint8_t async_rx_buf[2][RX_BUFFER_SIZE / 2];
 
 static struct zmk_split_wired_async_state async_state = {
@@ -101,6 +109,9 @@ static struct zmk_split_wired_async_state async_state = {
     .tx_buf = &chosen_tx_buf,
 #if HAS_DIR_GPIO
     .dir_gpio = &dir_gpio,
+#endif
+#if HAS_DETECT_GPIO
+    .stopped_work = &uart_stopped_work,
 #endif
 };
 
@@ -135,17 +146,56 @@ static void resume_uart(void) {
 static void begin_rx(void) {
     resume_uart();
 
+#if IS_ENABLED(CONFIG_ZMK_SPLIT_WIRED_UART_MODE_ASYNC)
+    zmk_split_wired_async_rx(&async_state);
+#else
+    unsigned int key = irq_lock();
+
 #if IS_ENABLED(CONFIG_ZMK_SPLIT_WIRED_UART_MODE_INTERRUPT)
     uart_irq_rx_enable(uart);
-#elif IS_ENABLED(CONFIG_ZMK_SPLIT_WIRED_UART_MODE_ASYNC)
-    zmk_split_wired_async_rx(&async_state);
 #else
     k_timer_start(&wired_peripheral_read_timer, K_TICKS(CONFIG_ZMK_SPLIT_WIRED_POLLING_RX_PERIOD),
                   K_TICKS(CONFIG_ZMK_SPLIT_WIRED_POLLING_RX_PERIOD));
 #endif
+
+    // Drop half a frame from before the stop
+    ring_buf_reset(&chosen_rx_buf);
+
+    irq_unlock(key);
+#endif // IS_ENABLED(CONFIG_ZMK_SPLIT_WIRED_UART_MODE_ASYNC)
+}
+
+static void drop_tx(void) {
+#if IS_ENABLED(CONFIG_ZMK_SPLIT_WIRED_UART_MODE_ASYNC)
+    zmk_split_wired_async_tx_drop(&async_state);
+#else
+    unsigned int key = irq_lock();
+    zmk_split_wired_drop_pending(&chosen_tx_buf);
+    irq_unlock(key);
+#endif
 }
 
 #if HAS_DETECT_GPIO
+
+static void suspend_uart(void) {
+#if IS_ENABLED(CONFIG_PM_DEVICE_RUNTIME)
+    pm_device_runtime_put(uart);
+#elif IS_ENABLED(CONFIG_PM_DEVICE)
+    pm_device_action_run(uart, PM_DEVICE_ACTION_SUSPEND);
+#endif // IS_ENABLED(CONFIG_PM_DEVICE)
+}
+
+#if IS_ENABLED(CONFIG_ZMK_SPLIT_WIRED_UART_MODE_ASYNC)
+
+static void uart_stopped_work_cb(struct k_work *work) {
+    // Do nothing when the UART stopped in time or was started again
+    if (uart_left_on && zmk_split_wired_async_is_stopped(&async_state)) {
+        uart_left_on = false;
+        suspend_uart();
+    }
+}
+
+#endif // IS_ENABLED(CONFIG_ZMK_SPLIT_WIRED_UART_MODE_ASYNC)
 
 static void stop_rx(void) {
 #if IS_ENABLED(CONFIG_ZMK_SPLIT_WIRED_UART_MODE_INTERRUPT)
@@ -161,16 +211,10 @@ static void stop_rx(void) {
 
 #if !IS_ENABLED(CONFIG_ZMK_SPLIT_WIRED_UART_MODE_ASYNC)
     // Drop the events that no poll asked for, since they are stale at the next connection
-    unsigned int key = irq_lock();
-    zmk_split_wired_drop_pending(&chosen_tx_buf);
-    irq_unlock(key);
+    drop_tx();
 #endif
 
-#if IS_ENABLED(CONFIG_PM_DEVICE_RUNTIME)
-    pm_device_runtime_put(uart);
-#elif IS_ENABLED(CONFIG_PM_DEVICE)
-    pm_device_action_run(uart, PM_DEVICE_ACTION_SUSPEND);
-#endif // IS_ENABLED(CONFIG_PM_DEVICE)
+    suspend_uart();
 }
 
 #endif // HAS_DETECT_GPIO
@@ -377,6 +421,28 @@ split_peripheral_wired_report_event(const struct zmk_split_transport_peripheral_
 
 static bool is_enabled;
 
+// Let the central release what it still holds, since a release can be lost with the cable and the
+// central may not have noticed that it was out
+static void send_session_start(void) {
+    struct event_envelope env = {.prefix = {.magic_prefix = ZMK_SPLIT_WIRED_ENVELOPE_MAGIC_PREFIX,
+                                            .payload_size = ZMK_SPLIT_WIRED_SESSION_START_SIZE}};
+    struct msg_postfix postfix = {.crc = crc32_ieee((void *)&env, sizeof(env.prefix))};
+
+    if (!put_frame(&env, sizeof(env.prefix), &postfix)) {
+        // Only events from before the cable was out can fill the buffer
+        drop_tx();
+
+        if (!put_frame(&env, sizeof(env.prefix), &postfix)) {
+            LOG_WRN("No room to send the start of the session to the central");
+            return;
+        }
+    }
+
+#if !IS_HALF_DUPLEX_MODE
+    begin_tx();
+#endif
+}
+
 static int split_peripheral_wired_set_enabled(bool enabled) {
     if (is_enabled == enabled) {
         return 0;
@@ -386,6 +452,7 @@ static int split_peripheral_wired_set_enabled(bool enabled) {
 
     if (enabled) {
         begin_rx();
+        send_session_start();
         return 0;
 #if HAS_DETECT_GPIO
     } else {
@@ -447,9 +514,17 @@ bool zmk_split_wired_is_selected(void) {
 #if HAS_DETECT_GPIO
 
 static void notify_transport_status(void) {
+    struct zmk_split_transport_status status = split_peripheral_wired_get_status();
+
+    // This runs at every edge of the detect pin. The cable was out for a moment when the pin is
+    // high again, and this transport did not stop.
+    if (is_enabled && status.available) {
+        send_session_start();
+    }
+
     if (transport_status_cb) {
         LOG_DBG("Invoking the status CB");
-        transport_status_cb(&wired_peripheral, split_peripheral_wired_get_status());
+        transport_status_cb(&wired_peripheral, status);
     }
 }
 
