@@ -204,8 +204,13 @@ void zmk_led_display_battery_key_pressed(uint8_t half, uint32_t position, int64_
         woke_leds = woke_leds || (has_wake_press && is_same_press(&press, &wake_press));
     }
 
-    if (battery_key_count == 0) {
-        returns_to_timed_out = woke_leds;
+    // A battery key that found the LEDs timed out returns them to that, also when the timeout came
+    // during the hold of another battery key
+    if (woke_leds) {
+        returns_to_timed_out = true;
+        has_wake_press = false;
+    } else if (battery_key_count == 0) {
+        returns_to_timed_out = false;
         has_wake_press = false;
     }
 
@@ -265,6 +270,8 @@ static void timeout_cb(struct k_work *work) {
 
     timed_out = true;
     has_wake_press = false;
+    // The keys used during the hold of a battery key kept the LEDs on until now, and no longer
+    other_press_count = 0;
     zmk_led_display_request();
 }
 

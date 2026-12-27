@@ -949,6 +949,11 @@ static void split_central_connected(struct bt_conn *conn, uint8_t conn_err) {
     k_work_submit(&notify_status_work);
 }
 
+#if IS_ENABLED(CONFIG_ZMK_LED_COLORS_CENTRAL)
+// Registered at the end of this file
+extern struct zmk_split_transport_central bt_central;
+#endif // IS_ENABLED(CONFIG_ZMK_LED_COLORS_CENTRAL)
+
 static void split_central_disconnected(struct bt_conn *conn, uint8_t reason) {
     char addr[BT_ADDR_LE_STR_LEN];
     int err;
@@ -962,8 +967,11 @@ static void split_central_disconnected(struct bt_conn *conn, uint8_t reason) {
     int slot_index = peripheral_slot_index_for_conn(conn);
     if (slot_index >= 0) {
 #if IS_ENABLED(CONFIG_ZMK_LED_COLORS_CENTRAL)
-        // The 0 below stands for a level that is no longer known
-        zmk_split_central_forget_peripheral_battery_level(slot_index);
+        // The 0 below stands for a level that is no longer known. After a change to another
+        // transport this comes late, and the level is then a fresh one from there.
+        if (zmk_split_central_get_active_transport() == &bt_central) {
+            zmk_split_central_forget_peripheral_battery_level(slot_index);
+        }
 #endif // IS_ENABLED(CONFIG_ZMK_LED_COLORS_CENTRAL)
 
         struct peripheral_event_wrapper ev = {
