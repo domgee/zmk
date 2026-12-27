@@ -192,6 +192,10 @@ static int led_link_peripheral_init(void) {
     return 0;
 }
 
-SYS_INIT(led_link_peripheral_init, APPLICATION, CONFIG_APPLICATION_INIT_PRIORITY);
+// Run before a transport is chosen, since a cable that is in can bring the first parts at once
+BUILD_ASSERT(CONFIG_KERNEL_INIT_PRIORITY_DEFAULT > 0,
+             "The transport of the split is chosen before the receiver of the LED display starts");
+
+SYS_INIT(led_link_peripheral_init, APPLICATION, 0);
 
 #endif // IS_ENABLED(CONFIG_ZMK_LED_COLORS_PERIPHERAL)
