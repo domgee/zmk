@@ -30,6 +30,10 @@ enum zmk_split_transport_peripheral_event_type {
     ZMK_SPLIT_TRANSPORT_PERIPHERAL_EVENT_TYPE_SENSOR_EVENT,
     ZMK_SPLIT_TRANSPORT_PERIPHERAL_EVENT_TYPE_INPUT_EVENT,
     ZMK_SPLIT_TRANSPORT_PERIPHERAL_EVENT_TYPE_BATTERY_EVENT,
+
+    // Set the values below by hand, since they are apart from those of upstream.
+    // Sent first after the cable was out, so the central releases what the peripheral held.
+    ZMK_SPLIT_TRANSPORT_PERIPHERAL_EVENT_TYPE_SESSION_START = 0x41,
 };
 
 struct zmk_split_transport_peripheral_event {

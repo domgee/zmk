@@ -13,10 +13,6 @@
 
 #define ZMK_SPLIT_WIRED_ENVELOPE_MAGIC_PREFIX "ZmKw"
 
-// Payload size of the message the peripheral sends first after the cable was out. The central then
-// releases what the peripheral held.
-#define ZMK_SPLIT_WIRED_SESSION_START_SIZE 0
-
 struct msg_prefix {
     uint8_t magic_prefix[sizeof(ZMK_SPLIT_WIRED_ENVELOPE_MAGIC_PREFIX) - 1];
     uint8_t payload_size;

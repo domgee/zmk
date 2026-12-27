@@ -1286,11 +1286,10 @@ static void notify_transport_status(void) {
 static int finish_init() {
     settings_loaded = true;
 
-    if (!transport_status_cb) {
-        return 0;
-    }
+    // Switch transports on the system work queue only, as the detect pin of the cable does
+    k_work_submit(&notify_status_work);
 
-    return transport_status_cb(&bt_central, split_central_bt_get_status());
+    return 0;
 }
 
 void peripheral_event_work_callback(struct k_work *work) {

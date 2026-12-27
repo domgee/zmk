@@ -7,6 +7,9 @@ released: usage_page 0x07 keycode 0x08 implicit_mods 0x00 explicit_mods 0x00
 boot 0 split header 10
 pressed: usage_page 0x07 keycode 0x08 implicit_mods 0x00 explicit_mods 0x00
 released: usage_page 0x07 keycode 0x08 implicit_mods 0x00 explicit_mods 0x00
+boot 0 split header 0
+pressed: usage_page 0x07 keycode 0x08 implicit_mods 0x00 explicit_mods 0x00
+released: usage_page 0x07 keycode 0x08 implicit_mods 0x00 explicit_mods 0x00
 pressed: usage_page 0x07 keycode 0xE1 implicit_mods 0x00 explicit_mods 0x00
 boot 0 split cable out
 boot 0 split cable in
@@ -14,7 +17,8 @@ released: usage_page 0x07 keycode 0xE1 implicit_mods 0x00 explicit_mods 0x00
 pressed: usage_page 0x07 keycode 0x08 implicit_mods 0x00 explicit_mods 0x00
 released: usage_page 0x07 keycode 0x08 implicit_mods 0x00 explicit_mods 0x00
 pressed: usage_page 0x07 keycode 0xE1 implicit_mods 0x00 explicit_mods 0x00
-boot 0 split session start
+boot 0 split event 0x7f
+boot 0 split event 0x41
 released: usage_page 0x07 keycode 0xE1 implicit_mods 0x00 explicit_mods 0x00
 pressed: usage_page 0x07 keycode 0x08 implicit_mods 0x00 explicit_mods 0x00
 released: usage_page 0x07 keycode 0x08 implicit_mods 0x00 explicit_mods 0x00
@@ -27,4 +31,14 @@ pressed: usage_page 0x07 keycode 0x08 implicit_mods 0x00 explicit_mods 0x00
 released: usage_page 0x07 keycode 0x08 implicit_mods 0x00 explicit_mods 0x00
 pressed: usage_page 0x07 keycode 0x05 implicit_mods 0x00 explicit_mods 0x00
 released: usage_page 0x07 keycode 0x05 implicit_mods 0x00 explicit_mods 0x00
+pressed: usage_page 0x07 keycode 0xE1 implicit_mods 0x00 explicit_mods 0x00
+boot 0 split header 14
+boot 0 split event 0x41
+released: usage_page 0x07 keycode 0xE1 implicit_mods 0x00 explicit_mods 0x00
+boot 0 split sent some polls
+boot 0 split cable out
+boot 0 split cable in
+pressed: usage_page 0x07 keycode 0x04 implicit_mods 0x00 explicit_mods 0x00
+released: usage_page 0x07 keycode 0x04 implicit_mods 0x00 explicit_mods 0x00
+boot 0 split sent some polls
 boot 0 exit

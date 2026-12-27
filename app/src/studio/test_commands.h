@@ -25,7 +25,7 @@ enum test_command {
     COMMAND_set_split_cable,
     COMMAND_send_split_key,
     COMMAND_send_split_header,
-    COMMAND_send_split_start,
+    COMMAND_send_split_event,
     COMMAND_bounce_split_cable,
     COMMAND_log_split,
     COMMAND_log_leds,

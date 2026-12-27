@@ -51,7 +51,8 @@ int zmk_split_wired_poll_in(struct ring_buf *rx_buf, const struct device *uart,
 
     ring_buf_put_finish(rx_buf, read);
 
-    if (ring_buf_size_get(rx_buf) > 0) {
+    // Leave the start of a message until more comes, since the work postpones the next poll
+    if (read > 0) {
         if (process_data_work) {
             k_work_submit(process_data_work);
         } else if (process_data_cb) {
@@ -471,7 +472,7 @@ static void claim_copy(struct ring_buf *rx_buf, uint8_t *data, size_t size) {
 }
 
 int zmk_split_wired_get_item(struct ring_buf *rx_buf, uint8_t *env, size_t env_size) {
-    while (ring_buf_size_get(rx_buf) >= sizeof(struct msg_prefix) + sizeof(struct msg_postfix)) {
+    while (ring_buf_size_get(rx_buf) > sizeof(struct msg_prefix) + sizeof(struct msg_postfix)) {
         struct msg_prefix prefix;
 
         __ASSERT_EVAL(
@@ -491,9 +492,8 @@ int zmk_split_wired_get_item(struct ring_buf *rx_buf, uint8_t *env, size_t env_s
 
         size_t payload_to_read = sizeof(prefix) + prefix.payload_size;
 
-        if (payload_to_read > env_size) {
-            LOG_WRN("Invalid message with payload %d bigger than expected max %d", payload_to_read,
-                    env_size);
+        if (prefix.payload_size == 0 || payload_to_read > env_size) {
+            LOG_WRN("Invalid message with payload %d, expected max %d", payload_to_read, env_size);
 
             // Search on behind the first byte, since the length can be the start of a whole message
             ring_buf_get(rx_buf, NULL, 1);

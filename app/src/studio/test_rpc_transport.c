@@ -180,15 +180,19 @@ static void send_split_header(uint8_t payload_size) {
     uart_emul_put_rx_data(split_uart, (uint8_t *)&prefix, sizeof(prefix));
 }
 
-static void send_split_start(void) {
+static void send_split_event(uint8_t type) {
     struct {
         struct msg_prefix prefix;
+        uint8_t source;
+        enum zmk_split_transport_peripheral_event_type type;
         struct msg_postfix postfix;
     } __packed message = {.prefix = {.magic_prefix = ZMK_SPLIT_WIRED_ENVELOPE_MAGIC_PREFIX,
-                                     .payload_size = ZMK_SPLIT_WIRED_SESSION_START_SIZE}};
+                                     .payload_size = sizeof(message.source) + sizeof(message.type)},
+                          .type = type};
 
-    LOG_INF("studio_test: boot %d split session start", boot);
-    message.postfix.crc = crc32_ieee((uint8_t *)&message.prefix, sizeof(message.prefix));
+    LOG_INF("studio_test: boot %d split event 0x%02x", boot, type);
+    message.postfix.crc =
+        crc32_ieee((uint8_t *)&message, sizeof(message) - sizeof(message.postfix));
     uart_emul_put_rx_data(split_uart, (uint8_t *)&message, sizeof(message));
 }
 
@@ -429,13 +433,14 @@ static void test_item_cb(struct k_work *work) {
     case COMMAND_send_split_header:
         send_split_header(item->args[0]);
         break;
-    case COMMAND_send_split_start:
-        send_split_start();
+    case COMMAND_send_split_event:
+        send_split_event(item->args[0]);
         break;
     case COMMAND_bounce_split_cable:
         // The status work runs after this item, on the same queue
         set_split_cable(false);
         set_split_cable(true);
+        k_busy_wait(item->args[0] * USEC_PER_MSEC);
         break;
     case COMMAND_log_split:
         log_split();

@@ -77,8 +77,10 @@ child-binding:
         send-split-key <position 0|1>: the other half sends the release or the press of a key.
         send-split-header <n>: the other half sends the start of a message with n bytes of payload,
           and nothing after it.
-        send-split-start: the other half sends that it starts a session.
-        bounce-split-cable: the cable is out and in again before the firmware handles it.
+        send-split-event <type>: the other half sends an event of this type without data, such as
+          0x41 for the start of a session.
+        bounce-split-cable <n>: the cable is out and in again, and the other half has n ms to send
+          before the firmware handles it.
         log-split: log the commands sent over the cable since the last time. The requests for events
           are counted apart from them, as some or none.
         log-leds: log the power and the bus of the test LED strip, and whether the frame timer runs
@@ -154,7 +156,7 @@ child-binding:
         - set-split-cable
         - send-split-key
         - send-split-header
-        - send-split-start
+        - send-split-event
         - bounce-split-cable
         - log-split
         - log-leds

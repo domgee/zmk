@@ -303,6 +303,19 @@ void rx_done_cb(struct k_work *work);
 static K_WORK_DELAYABLE_DEFINE(rx_done_work, rx_done_cb);
 
 void rx_done_cb(struct k_work *work) {
+    unsigned int key = irq_lock();
+
+    // Handle what just came in first. That work schedules this one again.
+    if (k_work_is_pending(&publish_events)) {
+        irq_unlock(key);
+        return;
+    }
+
+    // Drop half a message, since the peripheral sends nothing more until the next poll. It would
+    // hold up the next message.
+    ring_buf_reset(&rx_buf);
+    irq_unlock(key);
+
     k_sem_give(&tx_sem);
 
     // Poll for the next event data!
@@ -382,6 +395,7 @@ static uint8_t held_positions[(UINT8_MAX + 1) / 8];
 static uint8_t released_positions[sizeof(held_positions)];
 
 static void release_held_positions(void);
+static void handle_received_events(void);
 
 static void release_work_cb(struct k_work *work) { release_held_positions(); }
 
@@ -397,8 +411,9 @@ static void split_central_wired_peripheral_restarting(uint8_t source) {
 #if HAS_DETECT_GPIO
 
 static void handle_peripheral_gone(void) {
-    // Drop what was received but not handled yet, since a press in it could be left without a
-    // release
+    // Handle what was received first, since a press in it could be left without a release
+    handle_received_events();
+
     unsigned int key = irq_lock();
     ring_buf_reset(&rx_buf);
     irq_unlock(key);
@@ -575,7 +590,8 @@ static void notify_transport_status(void) {
             handle_peripheral_gone();
         } else {
             // This runs at every edge of the detect pin, so the cable was out for a moment and a
-            // release can be lost
+            // release can be lost. Handle what was received first, since that can be its press.
+            handle_received_events();
             release_held_positions();
         }
     }
@@ -619,6 +635,11 @@ static void release_held_positions(void) {
 }
 
 static void handle_event(const struct event_payload *payload) {
+    if (payload->event.type == ZMK_SPLIT_TRANSPORT_PERIPHERAL_EVENT_TYPE_SESSION_START) {
+        release_held_positions();
+        return;
+    }
+
     if (payload->event.type == ZMK_SPLIT_TRANSPORT_PERIPHERAL_EVENT_TYPE_KEY_POSITION_EVENT) {
         uint8_t position = payload->event.data.key_position_event.position;
         bool pressed = payload->event.data.key_position_event.pressed;
@@ -638,28 +659,14 @@ static void handle_event(const struct event_payload *payload) {
                                                          payload->event);
 }
 
-static void publish_events_work(struct k_work *work) {
-
-#if IS_HALF_DUPLEX_MODE
-    // Leave the polling stopped when the last bytes come in while this transport is disabled
-    if (is_enabled) {
-        k_work_reschedule(&rx_done_work,
-                          K_MSEC(CONFIG_ZMK_SPLIT_WIRED_HALF_DUPLEX_RX_COMPLETE_TIMEOUT));
-    }
-#endif // IS_HALF_DUPLEX_MODE
-
-    while (ring_buf_size_get(&rx_buf) >= MSG_EXTRA_SIZE) {
+static void handle_received_events(void) {
+    while (ring_buf_size_get(&rx_buf) > MSG_EXTRA_SIZE) {
         struct event_envelope env;
         int item_err =
             zmk_split_wired_get_item(&rx_buf, (uint8_t *)&env, sizeof(struct event_envelope));
         switch (item_err) {
         case 0:
-            if (env.prefix.payload_size == ZMK_SPLIT_WIRED_SESSION_START_SIZE) {
-                release_held_positions();
-            } else {
-                handle_event(&env.payload);
-            }
-
+            handle_event(&env.payload);
             break;
         case -EAGAIN:
             return;
@@ -668,4 +675,16 @@ static void publish_events_work(struct k_work *work) {
             return;
         }
     }
+}
+
+static void publish_events_work(struct k_work *work) {
+#if IS_HALF_DUPLEX_MODE
+    // Leave the polling stopped when the last bytes come in while this transport is disabled
+    if (is_enabled) {
+        k_work_reschedule(&rx_done_work,
+                          K_MSEC(CONFIG_ZMK_SPLIT_WIRED_HALF_DUPLEX_RX_COMPLETE_TIMEOUT));
+    }
+#endif // IS_HALF_DUPLEX_MODE
+
+    handle_received_events();
 }

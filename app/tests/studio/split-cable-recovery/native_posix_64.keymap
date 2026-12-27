@@ -6,7 +6,9 @@
  * Keys arrive after damaged data, and no key stays held after the cable was out. A header with a length no
  * message has and half a message each come before a whole message. A cable that is out for a moment, a session
  * start of the other half and a pulled cable each release a held key once, and the later release of the other
- * half has no effect. The release of a key that was pressed another way, as over Bluetooth, is passed on.
+ * half has no effect. So is a key released whose press arrives just as the cable is out for a moment. Half a
+ * message without more does not hold up the session start after the next poll, and an event of an unknown type
+ * releases nothing. The release of a key that was pressed another way, as over Bluetooth, is passed on.
  */
 
 #include <dt-bindings/gpio/gpio.h>
@@ -60,8 +62,8 @@
         args = <255>;
     };
 
-    send_split_key_160 {
-        at-ms = <160>;
+    send_split_key_150 {
+        at-ms = <150>;
         command = "send-split-key";
         args = <4 1>;
     };
@@ -78,14 +80,32 @@
         args = <10>;
     };
 
-    send_split_key_210 {
-        at-ms = <210>;
+    send_split_key_200 {
+        at-ms = <200>;
         command = "send-split-key";
         args = <4 1>;
     };
 
     send_split_key_230 {
         at-ms = <230>;
+        command = "send-split-key";
+        args = <4 0>;
+    };
+
+    send_split_header_250 {
+        at-ms = <250>;
+        command = "send-split-header";
+        args = <0>;
+    };
+
+    send_split_key_250 {
+        at-ms = <250>;
+        command = "send-split-key";
+        args = <4 1>;
+    };
+
+    send_split_key_270 {
+        at-ms = <270>;
         command = "send-split-key";
         args = <4 0>;
     };
@@ -99,6 +119,7 @@
     bounce_split_cable_320 {
         at-ms = <320>;
         command = "bounce-split-cable";
+        args = <0 0>;
     };
 
     send_split_key_340 {
@@ -125,9 +146,16 @@
         args = <0 1>;
     };
 
-    send_split_start_420 {
+    send_split_event_410 {
+        at-ms = <410>;
+        command = "send-split-event";
+        args = <0x7f>;
+    };
+
+    send_split_event_420 {
         at-ms = <420>;
-        command = "send-split-start";
+        command = "send-split-event";
+        args = <0x41>;
     };
 
     send_split_key_440 {
@@ -190,8 +218,48 @@
         args = <2 0>;
     };
 
-    exit_700 {
+    send_split_key_700 {
         at-ms = <700>;
+        command = "send-split-key";
+        args = <0 1>;
+    };
+
+    send_split_header_720 {
+        at-ms = <720>;
+        command = "send-split-header";
+        args = <14>;
+    };
+
+    send_split_event_780 {
+        at-ms = <780>;
+        command = "send-split-event";
+        args = <0x41>;
+    };
+
+    log_split_800 {
+        at-ms = <800>;
+        command = "log-split";
+    };
+
+    send_split_key_850 {
+        at-ms = <850>;
+        command = "send-split-key";
+        args = <1 1>;
+    };
+
+    bounce_split_cable_850 {
+        at-ms = <850>;
+        command = "bounce-split-cable";
+        args = <5 0>;
+    };
+
+    log_split_900 {
+        at-ms = <900>;
+        command = "log-split";
+    };
+
+    exit_950 {
+        at-ms = <950>;
         command = "exit";
     };
 };

@@ -165,16 +165,6 @@ static void begin_rx(void) {
 #endif // IS_ENABLED(CONFIG_ZMK_SPLIT_WIRED_UART_MODE_ASYNC)
 }
 
-static void drop_tx(void) {
-#if IS_ENABLED(CONFIG_ZMK_SPLIT_WIRED_UART_MODE_ASYNC)
-    zmk_split_wired_async_tx_drop(&async_state);
-#else
-    unsigned int key = irq_lock();
-    zmk_split_wired_drop_pending(&chosen_tx_buf);
-    irq_unlock(key);
-#endif
-}
-
 #if HAS_DETECT_GPIO
 
 static void suspend_uart(void) {
@@ -211,7 +201,9 @@ static void stop_rx(void) {
 
 #if !IS_ENABLED(CONFIG_ZMK_SPLIT_WIRED_UART_MODE_ASYNC)
     // Drop the events that no poll asked for, since they are stale at the next connection
-    drop_tx();
+    unsigned int key = irq_lock();
+    zmk_split_wired_drop_pending(&chosen_tx_buf);
+    irq_unlock(key);
 #endif
 
     suspend_uart();
@@ -356,20 +348,26 @@ static ssize_t get_payload_data_size(const struct zmk_split_transport_peripheral
         return sizeof(evt->data.sensor_event);
     case ZMK_SPLIT_TRANSPORT_PERIPHERAL_EVENT_TYPE_BATTERY_EVENT:
         return sizeof(evt->data.battery_event);
+    case ZMK_SPLIT_TRANSPORT_PERIPHERAL_EVENT_TYPE_SESSION_START:
+        return 0;
     default:
         return -ENOTSUP;
     }
 }
+
+#define SESSION_START_SIZE                                                                         \
+    (MSG_EXTRA_SIZE + sizeof(peripheral_id) +                                                      \
+     sizeof(enum zmk_split_transport_peripheral_event_type))
 
 static struct k_spinlock tx_lock;
 
 // Key, touchpad and battery events come from different threads. Lock the interrupts too, since the
 // UART callback reads the buffer and must not find half a frame.
 static bool put_frame(const struct event_envelope *env, size_t env_size,
-                      const struct msg_postfix *postfix) {
+                      const struct msg_postfix *postfix, size_t reserved) {
     k_spinlock_key_t key = k_spin_lock(&tx_lock);
 
-    bool has_room = ring_buf_space_get(&chosen_tx_buf) >= env_size + sizeof(*postfix);
+    bool has_room = ring_buf_space_get(&chosen_tx_buf) >= env_size + sizeof(*postfix) + reserved;
     if (has_room) {
         ring_buf_put(&chosen_tx_buf, (const uint8_t *)env, env_size);
         ring_buf_put(&chosen_tx_buf, (const uint8_t *)postfix, sizeof(*postfix));
@@ -407,7 +405,12 @@ split_peripheral_wired_report_event(const struct zmk_split_transport_peripheral_
 
     LOG_HEXDUMP_DBG(&env, sizeof(env.prefix) + payload_size, "Payload");
 
-    if (!put_frame(&env, sizeof(env.prefix) + payload_size, &postfix)) {
+    // Leave room for a session start, which must fit when nothing else does
+    size_t reserved = event->type == ZMK_SPLIT_TRANSPORT_PERIPHERAL_EVENT_TYPE_SESSION_START
+                          ? 0
+                          : SESSION_START_SIZE;
+
+    if (!put_frame(&env, sizeof(env.prefix) + payload_size, &postfix, reserved)) {
         LOG_WRN("No room to send %d bytes to the central", MSG_EXTRA_SIZE + payload_size);
         return -ENOSPC;
     }
@@ -424,23 +427,11 @@ static bool is_enabled;
 // Let the central release what it still holds, since a release can be lost with the cable and the
 // central may not have noticed that it was out
 static void send_session_start(void) {
-    struct event_envelope env = {.prefix = {.magic_prefix = ZMK_SPLIT_WIRED_ENVELOPE_MAGIC_PREFIX,
-                                            .payload_size = ZMK_SPLIT_WIRED_SESSION_START_SIZE}};
-    struct msg_postfix postfix = {.crc = crc32_ieee((void *)&env, sizeof(env.prefix))};
+    struct zmk_split_transport_peripheral_event ev = {
+        .type = ZMK_SPLIT_TRANSPORT_PERIPHERAL_EVENT_TYPE_SESSION_START};
 
-    if (!put_frame(&env, sizeof(env.prefix), &postfix)) {
-        // Only events from before the cable was out can fill the buffer
-        drop_tx();
-
-        if (!put_frame(&env, sizeof(env.prefix), &postfix)) {
-            LOG_WRN("No room to send the start of the session to the central");
-            return;
-        }
-    }
-
-#if !IS_HALF_DUPLEX_MODE
-    begin_tx();
-#endif
+    // It only fails when the last message that waits is a session start already
+    split_peripheral_wired_report_event(&ev);
 }
 
 static int split_peripheral_wired_set_enabled(bool enabled) {
