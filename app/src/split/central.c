@@ -18,6 +18,7 @@
 #include <zmk/events/battery_state_changed.h>
 #include <zmk/events/position_state_changed.h>
 #include <zmk/events/sensor_event.h>
+#include <zmk/events/split_transport_changed.h>
 
 LOG_MODULE_DECLARE(zmk, CONFIG_ZMK_LOG_LEVEL);
 
@@ -213,6 +214,14 @@ const struct zmk_split_transport_central *zmk_split_central_get_active_transport
     return active_transport;
 }
 
+static void raise_transport_changed(void) {
+    raise_zmk_split_transport_changed((struct zmk_split_transport_changed){
+#if IS_ENABLED(CONFIG_ZMK_SPLIT_WIRED)
+        .wired = zmk_split_wired_is_selected(),
+#endif // IS_ENABLED(CONFIG_ZMK_SPLIT_WIRED)
+    });
+}
+
 static int select_first_available_transport(void) {
     // Transports are sorted by priority, so find the first
     // One that's available, and enable it. Any transport that
@@ -238,6 +247,8 @@ static int select_first_available_transport(void) {
             if (active_transport->api->set_enabled) {
                 err = active_transport->api->set_enabled(true);
             }
+
+            raise_transport_changed();
 
             return err;
         }

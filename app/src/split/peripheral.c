@@ -7,6 +7,7 @@
 #include <errno.h>
 
 #include <zmk/stdlib.h>
+#include <zmk/split/peripheral.h>
 #include <zmk/split/transport/peripheral.h>
 
 #include <drivers/behavior.h>
@@ -16,6 +17,7 @@
 #include <zmk/events/position_state_changed.h>
 #include <zmk/events/sensor_event.h>
 #include <zmk/events/battery_state_changed.h>
+#include <zmk/events/split_transport_changed.h>
 
 #include <zephyr/init.h>
 #include <zephyr/logging/log.h>
@@ -72,6 +74,14 @@ const struct zmk_split_transport_peripheral *zmk_split_peripheral_get_active_tra
     return active_transport;
 }
 
+static void raise_transport_changed(void) {
+    raise_zmk_split_transport_changed((struct zmk_split_transport_changed){
+#if IS_ENABLED(CONFIG_ZMK_SPLIT_WIRED)
+        .wired = zmk_split_wired_is_selected(),
+#endif // IS_ENABLED(CONFIG_ZMK_SPLIT_WIRED)
+    });
+}
+
 static int select_first_available_transport(void) {
     // Transports are sorted by priority, so find the first
     // One that's available, and enable it. Any transport that
@@ -96,6 +106,8 @@ static int select_first_available_transport(void) {
             if (active_transport->api->set_enabled) {
                 err = active_transport->api->set_enabled(true);
             }
+
+            raise_transport_changed();
 
             return err;
         }
