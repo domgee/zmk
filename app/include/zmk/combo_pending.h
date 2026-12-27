@@ -49,6 +49,17 @@ int zmk_combo_drain_pending(void);
 void zmk_combo_peek(const struct zmk_combo_peek_key *keys, uint8_t count, int64_t typed_at,
                     struct zmk_combo_peek_result *result);
 
+/**
+ * @brief Get the presses of the keys that a pressed combo still holds, for the behavior that the
+ *        combo runs. While that behavior is pressed these are all keys of the combo. Runs on the
+ *        key thread.
+ *
+ * @param position Position of the binding event that the combo gave its behavior.
+ * @return The number of presses, 0 for a position that is no pressed combo.
+ */
+uint8_t zmk_combo_get_pressed_keys(uint32_t position, struct zmk_combo_peek_key *keys,
+                                   uint8_t max_keys);
+
 #else
 
 // Without combos no key ever waits
@@ -58,6 +69,11 @@ static inline int zmk_combo_drain_pending(void) { return 0; }
 static inline void zmk_combo_peek(const struct zmk_combo_peek_key *keys, uint8_t count,
                                   int64_t typed_at, struct zmk_combo_peek_result *result) {
     *result = (struct zmk_combo_peek_result){0};
+}
+
+static inline uint8_t zmk_combo_get_pressed_keys(uint32_t position, struct zmk_combo_peek_key *keys,
+                                                 uint8_t max_keys) {
+    return 0;
 }
 
 #endif

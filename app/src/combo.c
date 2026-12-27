@@ -857,6 +857,29 @@ void zmk_combo_peek(const struct zmk_combo_peek_key *keys, uint8_t count, int64_
     }
 }
 
+uint8_t zmk_combo_get_pressed_keys(uint32_t position, struct zmk_combo_peek_key *keys,
+                                   uint8_t max_keys) {
+    for (int i = 0; i < active_combo_count; i++) {
+        const struct active_combo *active_combo = &active_combos[i];
+
+        if (ZMK_VIRTUAL_KEY_POSITION_COMBO(active_combo->combo_idx) != position) {
+            continue;
+        }
+
+        const uint8_t count = MIN(active_combo->key_positions_pressed_count, max_keys);
+        for (int k = 0; k < count; k++) {
+            keys[k] = (struct zmk_combo_peek_key){
+                .position = active_combo->key_positions_pressed[k].data.position,
+                .timestamp = active_combo->key_positions_pressed[k].data.timestamp,
+            };
+        }
+
+        return count;
+    }
+
+    return 0;
+}
+
 #if IS_ENABLED(CONFIG_ZMK_COMBO_RUNTIME)
 
 static void empty_slot(uint16_t slot) {
