@@ -32,6 +32,10 @@
 #include <zmk/split/central.h>
 #endif // IS_ENABLED(CONFIG_ZMK_SPLIT_CENTRAL_BATTERY_LEVELS)
 
+#if IS_ENABLED(CONFIG_ZMK_LED_LINK_CENTRAL)
+#include <zmk/led_link.h>
+#endif // IS_ENABLED(CONFIG_ZMK_LED_LINK_CENTRAL)
+
 #if IS_ENABLED(CONFIG_ZMK_STUDIO_RPC)
 #include <zmk/studio/core.h>
 #include <zmk/studio/rpc.h>
@@ -480,7 +484,43 @@ static void hand_over_peripheral(const struct zmk_led_display *display) {
 #if IS_ENABLED(CONFIG_ZMK_TEST_LED_STRIP)
     zmk_test_leds_log_peripheral(display, ARRAY_SIZE(peripheral_leds));
 #endif // IS_ENABLED(CONFIG_ZMK_TEST_LED_STRIP)
+
+#if IS_ENABLED(CONFIG_ZMK_LED_LINK_CENTRAL)
+    zmk_led_link_central_set_display(display, ARRAY_SIZE(peripheral_leds));
+#endif // IS_ENABLED(CONFIG_ZMK_LED_LINK_CENTRAL)
 }
+
+#if IS_ENABLED(CONFIG_ZMK_LED_LINK_CENTRAL)
+
+// Battery level of the peripheral from which its LEDs come back on after a low battery
+#define PERIPHERAL_LIGHT_LEVEL 12
+// Below this level the peripheral halves the brightness of its LEDs
+#define PERIPHERAL_DIM_LEVEL 20
+
+// Whether the peripheral half gives light from this picture. It decides by its own battery, so take
+// the level it reported, and a level that is not known for a full one.
+static bool is_peripheral_lit(const struct zmk_led_display *display) {
+    uint8_t level = 100;
+    zmk_split_central_get_known_peripheral_battery_level(0, &level);
+
+    if (level < PERIPHERAL_LIGHT_LEVEL && !display->forced) {
+        return false;
+    }
+
+    for (size_t i = 0; i < ARRAY_SIZE(peripheral_leds); i++) {
+        const uint8_t color = display->picture[i];
+
+        if (color < ZMK_LED_PALETTE_COLORS &&
+            zmk_rgb_underglow_is_color_visible(&display->palette[color], display->effect->color.b,
+                                               level < PERIPHERAL_DIM_LEVEL)) {
+            return true;
+        }
+    }
+
+    return false;
+}
+
+#endif // IS_ENABLED(CONFIG_ZMK_LED_LINK_CENTRAL)
 
 #endif // HAS_PERIPHERAL_LEDS
 
@@ -522,6 +562,11 @@ static void hand_over(enum zmk_led_show show, bool forced, const struct zmk_led_
                      &display)) {
         hand_over_peripheral(&display);
     }
+
+#if IS_ENABLED(CONFIG_ZMK_LED_LINK_CENTRAL)
+    // Looked at in every run, since the battery of the peripheral changes it without a new display
+    zmk_led_link_central_set_lit(is_picture && is_peripheral_lit(&display));
+#endif // IS_ENABLED(CONFIG_ZMK_LED_LINK_CENTRAL)
 #endif // HAS_PERIPHERAL_LEDS
 }
 

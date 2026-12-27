@@ -32,12 +32,19 @@ LOG_MODULE_DECLARE(zmk, CONFIG_ZMK_LOG_LEVEL);
 #include <zmk/hid_indicators_types.h>
 #include <zmk/physical_layouts.h>
 
+#if IS_ENABLED(CONFIG_ZMK_LED_LINK_CENTRAL)
+#include <zmk/led_link.h>
+#endif // IS_ENABLED(CONFIG_ZMK_LED_LINK_CENTRAL)
+
 #include "wired.h"
 
 #define DT_DRV_COMPAT zmk_wired_split
 
 #define IS_HALF_DUPLEX_MODE                                                                        \
     (DT_HAS_COMPAT_STATUS_OKAY(DT_DRV_COMPAT) && DT_INST_PROP_OR(0, half_duplex, false))
+
+// The LED display goes out with the polls, which only half duplex has
+#define HAS_LED_LINK (IS_ENABLED(CONFIG_ZMK_LED_LINK_CENTRAL) && IS_HALF_DUPLEX_MODE)
 
 #define RX_BUFFER_SIZE                                                                             \
     ((sizeof(struct event_envelope) + sizeof(struct msg_postfix)) *                                \
@@ -247,6 +254,10 @@ static ssize_t get_payload_data_size(const struct zmk_split_transport_central_co
         return sizeof(cmd->data.set_physical_layout);
     case ZMK_SPLIT_TRANSPORT_CENTRAL_CMD_TYPE_SET_HID_INDICATORS:
         return sizeof(cmd->data.set_hid_indicators);
+#if HAS_LED_LINK
+    case ZMK_SPLIT_TRANSPORT_CENTRAL_CMD_TYPE_LED_PART:
+        return sizeof(cmd->data.led_part.len) + cmd->data.led_part.len;
+#endif // HAS_LED_LINK
     default:
         return -ENOTSUP;
     }
@@ -313,6 +324,54 @@ static bool drop_received_byte(void) {
     return is_dropped;
 }
 
+#if HAS_LED_LINK
+
+// Bytes of a command with this much data in the buffer
+#define COMMAND_SIZE(data_size)                                                                    \
+    (MSG_EXTRA_SIZE + sizeof(uint8_t) + sizeof(enum zmk_split_transport_central_command_type) +    \
+     (data_size))
+
+// Room that an LED part leaves in the buffer, for the poll that follows it and for a behavior. The
+// poll must always fit, since only a poll gets the events of the keys.
+#define LED_PART_RESERVE                                                                           \
+    (COMMAND_SIZE(0) +                                                                             \
+     COMMAND_SIZE(                                                                                 \
+         sizeof(((struct zmk_split_transport_central_command *)0)->data.invoke_behavior)))
+
+BUILD_ASSERT(
+    TX_BUFFER_SIZE >=
+        COMMAND_SIZE(sizeof(((struct zmk_split_transport_central_command *)0)->data.led_part)) +
+            LED_PART_RESERVE,
+    "The buffer for the commands has no room for an LED part");
+
+// Put at most one part of the LED display in front of the poll. The poll starts the transfer, so
+// this adds no transfer of its own, and behaviors that wait in the buffer go out first.
+static void send_led_part(void) {
+    struct zmk_split_transport_central_command cmd = {
+        .type = ZMK_SPLIT_TRANSPORT_CENTRAL_CMD_TYPE_LED_PART};
+    struct zmk_led_link_part part;
+    struct zmk_led_link_ticket ticket;
+
+    // Count this poll also when the part has to wait
+    if (!zmk_led_link_central_wired_cycle(&part, &ticket)) {
+        return;
+    }
+
+    if (ring_buf_space_get(&tx_buf) <
+        COMMAND_SIZE(sizeof(part.len) + part.len) + LED_PART_RESERVE) {
+        return;
+    }
+
+    cmd.data.led_part.len = part.len;
+    memcpy(cmd.data.led_part.data, part.data, part.len);
+
+    if (split_central_wired_send_command(0, cmd) == 0) {
+        zmk_led_link_central_part_sent(&ticket);
+    }
+}
+
+#endif // HAS_LED_LINK
+
 void rx_done_cb(struct k_work *work) {
     // Drop half a message, since the peripheral sends nothing more until the next poll. It would
     // hold up the next message. Search on behind it, since it can hide a whole one.
@@ -324,6 +383,10 @@ void rx_done_cb(struct k_work *work) {
     if (k_work_is_pending(&publish_events)) {
         return;
     }
+
+#if HAS_LED_LINK
+    send_led_part();
+#endif // HAS_LED_LINK
 
     k_sem_give(&tx_sem);
 
@@ -524,6 +587,10 @@ static int split_central_wired_set_enabled(bool enabled) {
 
     if (enabled) {
         begin_rx();
+#if HAS_LED_LINK
+        // The peripheral has nothing of the LED display after the time without the cable
+        zmk_led_link_central_session_start(ZMK_LED_LINK_TRANSPORT_WIRED);
+#endif // HAS_LED_LINK
 #if IS_HALF_DUPLEX_MODE
         k_work_schedule(&rx_done_work, K_MSEC(CONFIG_ZMK_SPLIT_WIRED_HALF_DUPLEX_RX_TIMEOUT));
 #endif
@@ -533,6 +600,9 @@ static int split_central_wired_set_enabled(bool enabled) {
 #if IS_HALF_DUPLEX_MODE
         k_work_cancel_delayable(&rx_done_work);
 #endif
+#if HAS_LED_LINK
+        zmk_led_link_central_session_end(ZMK_LED_LINK_TRANSPORT_WIRED);
+#endif // HAS_LED_LINK
         handle_peripheral_gone();
         stop_rx();
         return 0;

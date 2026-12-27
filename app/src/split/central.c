@@ -22,6 +22,7 @@
 
 #if IS_ENABLED(CONFIG_ZMK_LED_COLORS_CENTRAL)
 #include <zmk/led_display.h>
+#include <zmk/led_link.h>
 #endif // IS_ENABLED(CONFIG_ZMK_LED_COLORS_CENTRAL)
 
 LOG_MODULE_DECLARE(zmk, CONFIG_ZMK_LOG_LEVEL);
@@ -181,6 +182,31 @@ static inline void forget_battery_levels(void) {}
 
 #endif // IS_ENABLED(CONFIG_ZMK_LED_COLORS_CENTRAL)
 
+#if IS_ENABLED(CONFIG_ZMK_SPLIT_CENTRAL_BATTERY_LEVELS)
+
+static int handle_battery_level(const struct zmk_split_transport_central *transport, uint8_t source,
+                                uint8_t level) {
+    if (source >= ARRAY_SIZE(peripheral_battery_levels)) {
+        return -EINVAL;
+    }
+
+    peripheral_battery_levels[source] = level;
+    note_battery_report(transport, source);
+
+#if IS_ENABLED(CONFIG_ZMK_BATTERY_REPORTING)
+    struct zmk_peripheral_battery_state_changed battery_ev = {
+        .source = source,
+        .state_of_charge = level,
+    };
+    return raise_zmk_peripheral_battery_state_changed(battery_ev);
+#else
+    // The event only exists with a battery of this half
+    return 0;
+#endif // IS_ENABLED(CONFIG_ZMK_BATTERY_REPORTING)
+}
+
+#endif // IS_ENABLED(CONFIG_ZMK_SPLIT_CENTRAL_BATTERY_LEVELS)
+
 int zmk_split_transport_central_peripheral_event_handler(
     const struct zmk_split_transport_central *transport, uint8_t source,
     struct zmk_split_transport_peripheral_event ev) {
@@ -208,26 +234,26 @@ int zmk_split_transport_central_peripheral_event_handler(
     }
 #endif // IS_ENABLED(CONFIG_ZMK_POINTING)
 #if IS_ENABLED(CONFIG_ZMK_SPLIT_CENTRAL_BATTERY_LEVELS)
-    case ZMK_SPLIT_TRANSPORT_PERIPHERAL_EVENT_TYPE_BATTERY_EVENT: {
-        if (source >= ARRAY_SIZE(peripheral_battery_levels)) {
+    case ZMK_SPLIT_TRANSPORT_PERIPHERAL_EVENT_TYPE_BATTERY_EVENT:
+        return handle_battery_level(transport, source, ev.data.battery_event.level);
+#endif // IS_ENABLED(CONFIG_ZMK_SPLIT_CENTRAL_BATTERY_LEVELS)
+#if IS_ENABLED(CONFIG_ZMK_LED_LINK_CENTRAL)
+    case ZMK_SPLIT_TRANSPORT_PERIPHERAL_EVENT_TYPE_LED_STATUS:
+        // The link serves the first peripheral
+        if (source != 0) {
             return -EINVAL;
         }
 
-        peripheral_battery_levels[source] = ev.data.battery_event.level;
-        note_battery_report(transport, source);
+        zmk_led_link_central_status(ev.data.led_status.generation);
 
-#if IS_ENABLED(CONFIG_ZMK_BATTERY_REPORTING)
-        struct zmk_peripheral_battery_state_changed battery_ev = {
-            .source = source,
-            .state_of_charge = ev.data.battery_event.level,
-        };
-        return raise_zmk_peripheral_battery_state_changed(battery_ev);
-#else
-        // The event only exists with a battery of this half
-        return 0;
-#endif // IS_ENABLED(CONFIG_ZMK_BATTERY_REPORTING)
-    }
-#endif // IS_ENABLED(CONFIG_ZMK_SPLIT_CENTRAL_BATTERY_LEVELS)
+        // The cable carries the level only when it changes, so the status has it for a peripheral
+        // that came over from another transport
+        if (ev.data.led_status.battery > 100) {
+            return 0;
+        }
+
+        return handle_battery_level(transport, source, ev.data.led_status.battery);
+#endif // IS_ENABLED(CONFIG_ZMK_LED_LINK_CENTRAL)
     case ZMK_SPLIT_TRANSPORT_PERIPHERAL_EVENT_TYPE_SENSOR_EVENT: {
         struct zmk_sensor_event sensor_ev = {.sensor_index = ev.data.sensor_event.sensor_index,
                                              .channel_data_size = 1,

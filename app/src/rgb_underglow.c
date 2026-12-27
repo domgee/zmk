@@ -276,16 +276,20 @@ static struct rgb_underglow_state get_state(void) {
     CONFIG_ZMK_RGB_UNDERGLOW_BRT_MAX_WIRED < CONFIG_ZMK_RGB_UNDERGLOW_BRT_MAX
 static uint8_t effective_brt_max = CONFIG_ZMK_RGB_UNDERGLOW_BRT_MAX;
 
-// Updated once per frame so brightness cannot change mid-frame
-static void zmk_led_update_brt_max(void) {
-    effective_brt_max = zmk_split_wired_is_selected() ? CONFIG_ZMK_RGB_UNDERGLOW_BRT_MAX_WIRED
-                                                      : CONFIG_ZMK_RGB_UNDERGLOW_BRT_MAX;
+static uint8_t get_brt_max(void) {
+    return zmk_split_wired_is_selected() ? CONFIG_ZMK_RGB_UNDERGLOW_BRT_MAX_WIRED
+                                         : CONFIG_ZMK_RGB_UNDERGLOW_BRT_MAX;
 }
+
+// Updated once per frame so brightness cannot change mid-frame
+static void zmk_led_update_brt_max(void) { effective_brt_max = get_brt_max(); }
 
 #else
 
 static const uint8_t effective_brt_max = CONFIG_ZMK_RGB_UNDERGLOW_BRT_MAX;
 #define zmk_led_update_brt_max() ((void)0)
+
+static inline uint8_t get_brt_max(void) { return CONFIG_ZMK_RGB_UNDERGLOW_BRT_MAX; }
 
 #endif // IS_ENABLED(CONFIG_ZMK_SPLIT_WIRED) && CONFIG_ZMK_RGB_UNDERGLOW_BRT_MAX_WIRED
 
@@ -961,6 +965,16 @@ void zmk_rgb_underglow_get_led_state(struct zmk_led_state *led_state) {
 
 void zmk_rgb_underglow_power_changed(void) {
     k_work_submit_to_queue(zmk_workqueue_lowprio_work_q(), &underglow_tick_work);
+}
+
+bool zmk_rgb_underglow_is_color_visible(const struct zmk_led_rgb *color, uint8_t brightness,
+                                        bool is_dimmed) {
+    // As draw_picture scales a color, with the limit of now and not of the last frame
+    const int scale = CONFIG_ZMK_RGB_UNDERGLOW_BRT_MIN +
+                      (get_brt_max() - CONFIG_ZMK_RGB_UNDERGLOW_BRT_MIN) * brightness / BRT_MAX;
+    const int value = MAX(color->r, MAX(color->g, color->b)) * scale / BRT_MAX;
+
+    return value >= (is_dimmed ? 2 : 1);
 }
 
 void zmk_rgb_underglow_request_low_battery_warning(void) {

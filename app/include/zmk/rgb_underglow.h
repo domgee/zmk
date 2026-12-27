@@ -111,6 +111,15 @@ void zmk_rgb_underglow_start(void);
 void zmk_rgb_underglow_power_changed(void);
 
 /**
+ * @brief Whether a palette color of a picture gives light at a brightness of the RGB state, with
+ *        the transport of the split that is in use now.
+ *
+ * @param is_dimmed The battery of the half is so low that its LEDs show half the brightness.
+ */
+bool zmk_rgb_underglow_is_color_visible(const struct zmk_led_rgb *color, uint8_t brightness,
+                                        bool is_dimmed);
+
+/**
  * @brief Show the low battery warning when the LEDs are meant to be lit and the battery keeps them
  *        dark, as after the RGB key that turns them on. Can be called from any context.
  */

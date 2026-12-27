@@ -31,7 +31,13 @@ config ZMK_SPLIT_CENTRAL_BATTERY_LEVELS
     depends on ZMK_SPLIT_ROLE_CENTRAL
     depends on ZMK_SPLIT_BLE_CENTRAL_BATTERY_LEVEL_FETCHING || ZMK_LED_COLORS_CENTRAL
 
-# The peripheral receives from the central what its LEDs show
+# The central sends the peripheral what its LEDs show
+config ZMK_LED_LINK_CENTRAL
+    bool
+    default y
+    depends on ZMK_SPLIT_ROLE_CENTRAL && ZMK_LED_COLORS_CENTRAL
+
+# The receiver of that on the peripheral
 config ZMK_LED_LINK_PERIPHERAL
     bool
     default y

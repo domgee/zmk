@@ -17,5 +17,6 @@ else()
     zephyr_linker_sources(SECTIONS ../../include/linker/zmk-split-transport-peripheral.ld)
 endif()
 
+target_sources_ifdef(CONFIG_ZMK_LED_LINK_CENTRAL app PRIVATE led_link_central.c)
 target_sources_ifdef(CONFIG_ZMK_LED_LINK_PERIPHERAL app PRIVATE led_link_rx.c)
 target_sources_ifdef(CONFIG_ZMK_LED_LINK_PERIPHERAL app PRIVATE led_link_peripheral.c)
