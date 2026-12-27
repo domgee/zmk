@@ -100,10 +100,27 @@ void zmk_split_transport_central_release_positions(
     }
 }
 
+// A bit for each peripheral that its transport lost since the key thread last looked. The transport
+// sets it on its own thread, since the peripheral can be back before the key thread runs.
+static atomic_t lost_sources;
+
+BUILD_ASSERT(ZMK_SPLIT_CENTRAL_PERIPHERAL_COUNT <= ATOMIC_BITS,
+             "The lost peripherals need a bit for each peripheral");
+
+void zmk_split_transport_central_peripheral_lost(
+    const struct zmk_split_transport_central *transport, uint8_t source) {
+    if (transport == active_transport && source < ZMK_SPLIT_CENTRAL_PERIPHERAL_COUNT) {
+        atomic_set_bit(&lost_sources, source);
+    }
+}
+
 // Release the keys of the peripherals that the transport in use has lost
 static void release_lost_peripherals(bool all) {
     for (int source = 0; source < ZMK_SPLIT_CENTRAL_PERIPHERAL_COUNT; source++) {
-        if (all || !is_available_source(active_transport, source)) {
+        // Look at the bit in every case, so it is cleared
+        const bool was_lost = atomic_test_and_clear_bit(&lost_sources, source);
+
+        if (all || was_lost || !is_available_source(active_transport, source)) {
             release_held_positions(source);
         }
     }
@@ -171,6 +188,13 @@ int zmk_split_transport_central_peripheral_event_handler(
         // Ignoring events from non-active transport
         LOG_WRN("Ignoring peripheral event from non-active transport");
         return -EINVAL;
+    }
+
+    // Release the keys of a peripheral that was lost before anything else of it is handled. Its
+    // transport passes on no event from before the loss after this.
+    if (source < ZMK_SPLIT_CENTRAL_PERIPHERAL_COUNT &&
+        atomic_test_and_clear_bit(&lost_sources, source)) {
+        release_held_positions(source);
     }
     switch (ev.type) {
     case ZMK_SPLIT_TRANSPORT_PERIPHERAL_EVENT_TYPE_KEY_POSITION_EVENT:

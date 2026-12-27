@@ -160,36 +160,37 @@ static void set_split_cable(bool is_in) {
     gpio_emul_input_set(detect.port, detect.pin, is_in);
 }
 
-static void send_split_key(uint8_t position, bool pressed) {
-    struct {
-        struct event_envelope envelope;
-        struct msg_postfix postfix;
-    } __packed message = {
-        .envelope = {
-            .prefix = {.magic_prefix = ZMK_SPLIT_WIRED_ENVELOPE_MAGIC_PREFIX,
-                       .payload_size = sizeof(struct event_payload)},
-            .payload = {
-                .event = {.type = ZMK_SPLIT_TRANSPORT_PERIPHERAL_EVENT_TYPE_KEY_POSITION_EVENT,
-                          .data.key_position_event = {.position = position, .pressed = pressed}}}}};
+// Send an event as the peripheral does, with only the bytes its kind has
+static void send_split_payload(const struct event_payload *payload, size_t data_size) {
+    uint8_t message[sizeof(struct event_envelope) + sizeof(struct msg_postfix)];
+    struct event_envelope envelope = {
+        .prefix = {.magic_prefix = ZMK_SPLIT_WIRED_ENVELOPE_MAGIC_PREFIX,
+                   .payload_size =
+                       sizeof(payload->source) + sizeof(payload->event.type) + data_size},
+        .payload = *payload};
+    size_t size = sizeof(envelope.prefix) + envelope.prefix.payload_size;
+    struct msg_postfix postfix = {.crc = crc32_ieee((uint8_t *)&envelope, size)};
 
-    message.postfix.crc = crc32_ieee((uint8_t *)&message.envelope, sizeof(message.envelope));
-    uart_emul_put_rx_data(split_uart, (uint8_t *)&message, sizeof(message));
+    memcpy(message, &envelope, size);
+    memcpy(&message[size], &postfix, sizeof(postfix));
+    uart_emul_put_rx_data(split_uart, message, size + sizeof(postfix));
+}
+
+static void send_split_key(uint8_t position, bool pressed) {
+    struct event_payload payload = {
+        .event = {.type = ZMK_SPLIT_TRANSPORT_PERIPHERAL_EVENT_TYPE_KEY_POSITION_EVENT,
+                  .data.key_position_event = {.position = position, .pressed = pressed}}};
+
+    send_split_payload(&payload, sizeof(payload.event.data.key_position_event));
 }
 
 static void send_split_battery(uint8_t level) {
-    struct {
-        struct event_envelope envelope;
-        struct msg_postfix postfix;
-    } __packed message = {
-        .envelope = {
-            .prefix = {.magic_prefix = ZMK_SPLIT_WIRED_ENVELOPE_MAGIC_PREFIX,
-                       .payload_size = sizeof(struct event_payload)},
-            .payload = {.event = {.type = ZMK_SPLIT_TRANSPORT_PERIPHERAL_EVENT_TYPE_BATTERY_EVENT,
-                                  .data.battery_event = {.level = level}}}}};
+    struct event_payload payload = {
+        .event = {.type = ZMK_SPLIT_TRANSPORT_PERIPHERAL_EVENT_TYPE_BATTERY_EVENT,
+                  .data.battery_event = {.level = level}}};
 
     LOG_INF("studio_test: boot %d split battery %d", boot, level);
-    message.postfix.crc = crc32_ieee((uint8_t *)&message.envelope, sizeof(message.envelope));
-    uart_emul_put_rx_data(split_uart, (uint8_t *)&message, sizeof(message));
+    send_split_payload(&payload, sizeof(payload.event.data.battery_event));
 }
 
 static void send_split_header(uint8_t payload_size) {
@@ -314,6 +315,16 @@ static void set_fallback_peripheral(bool connected) {
     LOG_INF("studio_test: boot %d fallback peripheral %s", boot, connected ? "connected" : "gone");
     is_fallback_peripheral_connected = connected;
     fallback_status_cb(&test_transport, fallback_get_status());
+}
+
+// Lose the peripheral and have it back before the status work runs, or before any status at all
+static void bounce_fallback_peripheral(bool reports_status) {
+    LOG_INF("studio_test: boot %d fallback peripheral lost and back", boot);
+    zmk_split_transport_central_peripheral_lost(&test_transport, 0);
+
+    if (reports_status) {
+        fallback_status_cb(&test_transport, fallback_get_status());
+    }
 }
 
 static void send_fallback_key(uint8_t position, bool pressed) {
@@ -529,6 +540,9 @@ static void test_item_cb(struct k_work *work) {
 #if IS_ENABLED(CONFIG_ZMK_TEST_SPLIT_FALLBACK_TRANSPORT)
     case COMMAND_set_fallback_peripheral:
         set_fallback_peripheral(item->args[0] != 0);
+        break;
+    case COMMAND_bounce_fallback_peripheral:
+        bounce_fallback_peripheral(item->args[0] != 0);
         break;
     case COMMAND_send_fallback_key:
         send_fallback_key(item->args[0], item->args[1] != 0);

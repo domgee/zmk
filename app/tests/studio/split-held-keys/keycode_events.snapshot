@@ -28,6 +28,14 @@ released: usage_page 0x07 keycode 0x09 implicit_mods 0x00 explicit_mods 0x00
 boot 0 fallback peripheral connected
 pressed: usage_page 0x07 keycode 0x08 implicit_mods 0x00 explicit_mods 0x00
 released: usage_page 0x07 keycode 0x08 implicit_mods 0x00 explicit_mods 0x00
+pressed: usage_page 0x07 keycode 0xE1 implicit_mods 0x00 explicit_mods 0x00
+boot 0 fallback peripheral lost and back
+released: usage_page 0x07 keycode 0xE1 implicit_mods 0x00 explicit_mods 0x00
+pressed: usage_page 0x07 keycode 0x04 implicit_mods 0x00 explicit_mods 0x00
+released: usage_page 0x07 keycode 0x04 implicit_mods 0x00 explicit_mods 0x00
+pressed: usage_page 0x07 keycode 0x08 implicit_mods 0x00 explicit_mods 0x00
+boot 0 fallback peripheral lost and back
+released: usage_page 0x07 keycode 0x08 implicit_mods 0x00 explicit_mods 0x00
 boot 0 split cable in
 boot 0 split header 14
 boot 0 split cable out

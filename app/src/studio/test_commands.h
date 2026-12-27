@@ -36,6 +36,7 @@ enum test_command {
     COMMAND_set_battery,
     COMMAND_send_split_battery,
     COMMAND_set_fallback_peripheral,
+    COMMAND_bounce_fallback_peripheral,
     COMMAND_send_fallback_key,
     COMMAND_delay_led_preview,
     COMMAND_exit,

@@ -18,7 +18,10 @@
  *    of Bluetooth takes. When the half is gone each of them is released once, in the order of their positions,
  *    where the mod-tap types its tap. A press that comes after that is dropped. Connected again, E types on the
  *    default layer.
- * 6. Over the cable the press of E comes right behind half a message, just as the cable is out for a moment.
+ * 6. The right half is lost over Bluetooth while it holds Shift, and is back before the left half looks. Shift is
+ *    released before the next key of that half, A, is handled. Lost again with E held and back before the
+ *    status is handled, E is released there, before the cable goes in.
+ * 7. Over the cable the press of E comes right behind half a message, just as the cable is out for a moment.
  *    The press is found and released at once, so E does not stay held, since its release was lost. A types
  *    after it.
  */
@@ -264,6 +267,42 @@
         at-ms = <1400>;
         command = "send-fallback-key";
         args = <4 0>;
+    };
+
+    send_fallback_key_1420 {
+        at-ms = <1420>;
+        command = "send-fallback-key";
+        args = <0 1>;
+    };
+
+    bounce_fallback_peripheral_1430 {
+        at-ms = <1430>;
+        command = "bounce-fallback-peripheral";
+        args = <0>;
+    };
+
+    send_fallback_key_1440 {
+        at-ms = <1440>;
+        command = "send-fallback-key";
+        args = <1 1>;
+    };
+
+    send_fallback_key_1450 {
+        at-ms = <1450>;
+        command = "send-fallback-key";
+        args = <1 0>;
+    };
+
+    send_fallback_key_1460 {
+        at-ms = <1460>;
+        command = "send-fallback-key";
+        args = <4 1>;
+    };
+
+    bounce_fallback_peripheral_1470 {
+        at-ms = <1470>;
+        command = "bounce-fallback-peripheral";
+        args = <1>;
     };
 
     set_split_cable_1500 {

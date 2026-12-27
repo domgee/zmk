@@ -141,6 +141,8 @@ static const struct bt_uuid_128 split_service_uuid = BT_UUID_INIT_128(ZMK_SPLIT_
 
 struct peripheral_event_wrapper {
     uint8_t source;
+    // The connection of the source that the event came over, see slot_sessions
+    uint8_t session;
     struct zmk_split_transport_peripheral_event event;
 };
 
@@ -150,6 +152,20 @@ K_MSGQ_DEFINE(peripheral_event_msgq, sizeof(struct peripheral_event_wrapper),
 void peripheral_event_work_callback(struct k_work *work);
 
 K_WORK_DEFINE(peripheral_event_work, peripheral_event_work_callback);
+
+// Counts the connections of each slot. An event that still waits in the queue when its connection
+// is lost is dropped, since the keys of that connection are released by then.
+static uint8_t slot_sessions[ZMK_SPLIT_BLE_PERIPHERAL_COUNT];
+
+static void queue_peripheral_event(struct peripheral_event_wrapper *ev) {
+    if (ev->source >= ZMK_SPLIT_BLE_PERIPHERAL_COUNT) {
+        return;
+    }
+
+    ev->session = slot_sessions[ev->source];
+    k_msgq_put(&peripheral_event_msgq, ev, K_NO_WAIT);
+    k_work_submit(&peripheral_event_work);
+}
 
 int peripheral_slot_index_for_conn(struct bt_conn *conn) {
     for (int i = 0; i < ZMK_SPLIT_BLE_PERIPHERAL_COUNT; i++) {
@@ -279,8 +295,7 @@ static uint8_t split_central_sensor_notify_func(struct bt_conn *conn,
                                .sensor_index = sensor_event.sensor_index,
                            }}}};
 
-    k_msgq_put(&peripheral_event_msgq, &event_wrapper, K_NO_WAIT);
-    k_work_submit(&peripheral_event_work);
+    queue_peripheral_event(&event_wrapper);
 
     return BT_GATT_ITER_CONTINUE;
 }
@@ -320,8 +335,7 @@ static uint8_t peripheral_input_event_notify_cb(struct bt_conn *conn,
                                        .value = payload.value,
                                    }}}};
 
-            k_msgq_put(&peripheral_event_msgq, &event_wrapper, K_NO_WAIT);
-            k_work_submit(&peripheral_event_work);
+            queue_peripheral_event(&event_wrapper);
             break;
         }
     }
@@ -367,8 +381,7 @@ static uint8_t split_central_notify_func(struct bt_conn *conn,
                                            .position = position,
                                            .pressed = pressed,
                                        }}}};
-                k_msgq_put(&peripheral_event_msgq, &ev, K_NO_WAIT);
-                k_work_submit(&peripheral_event_work);
+                queue_peripheral_event(&ev);
             }
         }
     }
@@ -410,8 +423,7 @@ static uint8_t split_central_battery_level_notify_func(struct bt_conn *conn,
                                .level = battery_level,
                            }}}};
 
-    k_msgq_put(&peripheral_event_msgq, &ev, K_NO_WAIT);
-    k_work_submit(&peripheral_event_work);
+    queue_peripheral_event(&ev);
 
     return BT_GATT_ITER_CONTINUE;
 }
@@ -454,8 +466,7 @@ static uint8_t split_central_battery_level_read_func(struct bt_conn *conn, uint8
                                .level = battery_level,
                            }}}};
 
-    k_msgq_put(&peripheral_event_msgq, &ev, K_NO_WAIT);
-    k_work_submit(&peripheral_event_work);
+    queue_peripheral_event(&ev);
 
     return BT_GATT_ITER_CONTINUE;
 }
@@ -933,10 +944,8 @@ static void split_central_connected(struct bt_conn *conn, uint8_t conn_err) {
     k_work_submit(&notify_status_work);
 }
 
-#if IS_ENABLED(CONFIG_ZMK_LED_COLORS_CENTRAL)
 // Registered at the end of this file
 extern struct zmk_split_transport_central bt_central;
-#endif // IS_ENABLED(CONFIG_ZMK_LED_COLORS_CENTRAL)
 
 static void split_central_disconnected(struct bt_conn *conn, uint8_t reason) {
     char addr[BT_ADDR_LE_STR_LEN];
@@ -945,6 +954,15 @@ static void split_central_disconnected(struct bt_conn *conn, uint8_t reason) {
     bt_addr_le_to_str(bt_conn_get_dst(conn), addr, sizeof(addr));
 
     LOG_DBG("Disconnected: %s (reason %d)", addr, reason);
+
+    // Tell the split central now, on this thread. The status work can run after the peripheral is
+    // connected again, and would then find nothing to release. Skip a connection without a slot,
+    // such as one to a host.
+    int lost_slot = peripheral_slot_index_for_conn(conn);
+    if (lost_slot >= 0) {
+        slot_sessions[lost_slot]++;
+        zmk_split_transport_central_peripheral_lost(&bt_central, lost_slot);
+    }
 
 #if IS_ENABLED(CONFIG_ZMK_SPLIT_BLE_CENTRAL_BATTERY_LEVEL_FETCHING)
     // Skip a connection without a slot, such as one to a host
@@ -965,8 +983,7 @@ static void split_central_disconnected(struct bt_conn *conn, uint8_t reason) {
                                    .level = 0,
                                }}}};
 
-        k_msgq_put(&peripheral_event_msgq, &ev, K_NO_WAIT);
-        k_work_submit(&peripheral_event_work);
+        queue_peripheral_event(&ev);
     }
 #endif // IS_ENABLED(CONFIG_ZMK_SPLIT_BLE_CENTRAL_BATTERY_LEVEL_FETCHING)
 
@@ -1293,6 +1310,10 @@ static int finish_init() {
 void peripheral_event_work_callback(struct k_work *work) {
     struct peripheral_event_wrapper ev;
     while (k_msgq_get(&peripheral_event_msgq, &ev, K_NO_WAIT) == 0) {
+        if (ev.session != slot_sessions[ev.source]) {
+            continue;
+        }
+
         LOG_DBG("Trigger key position state change for %d",
                 ev.event.data.key_position_event.position);
         zmk_split_transport_central_peripheral_event_handler(&bt_central, ev.source, ev.event);

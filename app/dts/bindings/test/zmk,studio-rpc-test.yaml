@@ -98,6 +98,8 @@ child-binding:
         send-split-battery <level>: the other half reports the level of its battery over the cable.
         set-fallback-peripheral <0|1>: the other half is gone from or connected to the transport
           that stands in for Bluetooth, see CONFIG_ZMK_TEST_SPLIT_FALLBACK_TRANSPORT.
+        bounce-fallback-peripheral <0|1>: that transport loses the other half and has it back at
+          once, and then reports its status or stays silent until the next key.
         send-fallback-key <position 0|1>: the other half sends the release or the press of a key
           over that transport.
         delay-led-preview <ms>: the next request for an LED preview waits this long for the key
@@ -174,6 +176,7 @@ child-binding:
         - set-battery
         - send-split-battery
         - set-fallback-peripheral
+        - bounce-fallback-peripheral
         - send-fallback-key
         - delay-led-preview
         - exit

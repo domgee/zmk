@@ -51,6 +51,15 @@ int zmk_split_transport_central_peripheral_event_handler(
 void zmk_split_transport_central_release_positions(
     const struct zmk_split_transport_central *transport, uint8_t source);
 
+/**
+ * @brief Note that a transport has lost a peripheral, at once and from any thread. The keys that
+ *        the peripheral holds are released on the system work queue, before its next event and
+ *        before the next status of the transport, also when it is connected again by then. A
+ *        transport that is not in use is ignored.
+ */
+void zmk_split_transport_central_peripheral_lost(
+    const struct zmk_split_transport_central *transport, uint8_t source);
+
 #define ZMK_SPLIT_TRANSPORT_CENTRAL_REGISTER(name, _api, priority)                                 \
     STRUCT_SECTION_ITERABLE_NAMED(zmk_split_transport_central, _CONCAT(priority, _##name),         \
                                   name) = {                                                        \
