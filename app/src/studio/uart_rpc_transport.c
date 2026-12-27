@@ -143,6 +143,15 @@ static void stop_tx(void) {
 
 ZMK_RPC_TRANSPORT(uart, ZMK_TRANSPORT_USB, start_rx, stop_rx, NULL, tx_notify, stop_tx);
 
+#if IS_ENABLED(CONFIG_UART_LINE_CTRL)
+
+bool zmk_rpc_uart_is_port_open(void) {
+    uint32_t dtr;
+    return uart_line_ctrl_get(uart_dev, UART_LINE_CTRL_DTR, &dtr) == 0 && dtr != 0;
+}
+
+#endif // IS_ENABLED(CONFIG_UART_LINE_CTRL)
+
 #if IS_ENABLED(CONFIG_UART_INTERRUPT_DRIVEN)
 
 static void send_from_buffer(void) {

@@ -271,6 +271,24 @@ void zmk_rpc_client_connected(enum zmk_transport transport);
  */
 bool zmk_rpc_is_tx_client_connected(void);
 
+/**
+ * @brief Get the client whose request is being answered, and its transport. Call it from a request
+ *        handler.
+ */
+uint32_t zmk_rpc_get_request_client(enum zmk_transport *transport);
+
+/**
+ * @brief Whether a client from zmk_rpc_get_request_client still reads from its transport. Safe to
+ *        call from any context.
+ */
+bool zmk_rpc_is_client_connected(enum zmk_transport transport, uint32_t client);
+
+/**
+ * @brief Whether the host of the serial transport says that a program has the port open. Only with
+ *        CONFIG_ZMK_STUDIO_TRANSPORT_UART and CONFIG_UART_LINE_CTRL.
+ */
+bool zmk_rpc_uart_is_port_open(void);
+
 #if IS_ENABLED(CONFIG_ZMK_STUDIO_TRANSPORT_TEST)
 /**
  * @brief Switch the transport as after an endpoint change. The host has no real endpoints.

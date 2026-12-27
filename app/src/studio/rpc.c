@@ -183,7 +183,23 @@ static struct {
     atomic_val_t client;
 } cut_frames[TRANSPORT_COUNT];
 
+// The client whose request is being answered, only used on the RPC thread
+static struct {
+    enum zmk_transport transport;
+    atomic_val_t client;
+} request_client;
+
 void zmk_rpc_client_connected(enum zmk_transport transport) { atomic_inc(&clients[transport]); }
+
+uint32_t zmk_rpc_get_request_client(enum zmk_transport *transport) {
+    *transport = request_client.transport;
+
+    return request_client.client;
+}
+
+bool zmk_rpc_is_client_connected(enum zmk_transport transport, uint32_t client) {
+    return (uint32_t)atomic_get(&clients[transport]) == client;
+}
 
 bool zmk_rpc_is_tx_client_connected(void) {
     return atomic_get(&clients[tx_transport]) == atomic_get(&tx_client);
@@ -477,6 +493,12 @@ static __attribute__((noinline)) void answer_request(void) {
 #if IS_ENABLED(CONFIG_THREAD_ANALYZER)
     thread_analyzer_print();
 #endif // IS_ENABLED(CONFIG_THREAD_ANALYZER)
+    // Take the client before the request is handled, so what the request starts can end with it
+    if (selected_transport) {
+        request_client.transport = selected_transport->transport;
+        request_client.client = atomic_get(&clients[request_client.transport]);
+    }
+
     // Hold the store until the response is sent, since it is encoded from the live settings
     zmk_settings_store_lock();
     zmk_studio_Response resp = answer_frame();
