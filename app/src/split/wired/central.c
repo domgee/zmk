@@ -563,8 +563,11 @@ static void handle_event(const struct event_payload *payload) {
 static void publish_events_work(struct k_work *work) {
 
 #if IS_HALF_DUPLEX_MODE
-    k_work_reschedule(&rx_done_work,
-                      K_MSEC(CONFIG_ZMK_SPLIT_WIRED_HALF_DUPLEX_RX_COMPLETE_TIMEOUT));
+    // Leave the polling stopped when the last bytes come in while this transport is disabled
+    if (is_enabled) {
+        k_work_reschedule(&rx_done_work,
+                          K_MSEC(CONFIG_ZMK_SPLIT_WIRED_HALF_DUPLEX_RX_COMPLETE_TIMEOUT));
+    }
 #endif // IS_HALF_DUPLEX_MODE
 
     while (ring_buf_size_get(&rx_buf) > MSG_EXTRA_SIZE) {

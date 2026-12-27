@@ -93,6 +93,7 @@ struct zmk_split_wired_async_state {
     const struct device *uart;
 
     struct k_work_delayable restart_rx_work;
+    struct k_sem rx_stopped;
     struct k_work *process_tx_work;
     const struct gpio_dt_spec *dir_gpio;
 };
@@ -101,6 +102,12 @@ int zmk_split_wired_async_init(struct zmk_split_wired_async_state *state);
 void zmk_split_wired_async_tx(struct zmk_split_wired_async_state *state);
 void zmk_split_wired_async_tx_drop(struct zmk_split_wired_async_state *state);
 int zmk_split_wired_async_rx(struct zmk_split_wired_async_state *state);
+
+/**
+ * @brief Stop receiving, and wait until the UART has stopped.
+ *
+ * Call it on the system work queue only, since it can sleep and cancels work of that queue.
+ */
 int zmk_split_wired_async_rx_cancel(struct zmk_split_wired_async_state *state);
 
 #endif

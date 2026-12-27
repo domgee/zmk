@@ -135,6 +135,16 @@ static void begin_rx(void) {
 
 #if HAS_DETECT_GPIO
 
+static void drop_tx(void) {
+#if IS_ENABLED(CONFIG_ZMK_SPLIT_WIRED_UART_MODE_ASYNC)
+    zmk_split_wired_async_tx_drop(&async_state);
+#else
+    unsigned int key = irq_lock();
+    zmk_split_wired_drop_pending(&chosen_tx_buf);
+    irq_unlock(key);
+#endif
+}
+
 static void stop_rx(void) {
 #if IS_ENABLED(CONFIG_ZMK_SPLIT_WIRED_UART_MODE_INTERRUPT)
     uart_irq_rx_disable(uart);
@@ -143,6 +153,10 @@ static void stop_rx(void) {
 #else
     k_timer_stop(&wired_peripheral_read_timer);
 #endif
+
+    // Drop the events after the last poll that could send them. They are stale at the next
+    // connection, and the UART must not send while it is suspended.
+    drop_tx();
 
 #if IS_ENABLED(CONFIG_PM_DEVICE_RUNTIME)
     pm_device_runtime_put(uart);
