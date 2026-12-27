@@ -103,6 +103,15 @@ config ZMK_TEST_SPLIT_FALLBACK_TRANSPORT
       peripheral that the test connects and that sends keys. Without it the
       cable is the only transport and stays in use.
 
+config ZMK_TEST_LED_LINK_PERIPHERAL
+    bool "Model of the peripheral half on the cable in the tests"
+    default y if ZMK_TEST_LED_STRIP
+    depends on ZMK_STUDIO_TRANSPORT_TEST && ZMK_SPLIT_WIRED && ZMK_LED_LINK_CENTRAL
+    help
+      Run the receiver of the peripheral half for what the central sends
+      over the emulated cable, and answer as that half does. A test turns
+      it on.
+
 config ZMK_STUDIO_TEST_UART
     bool
     default y

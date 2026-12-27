@@ -1,0 +1,107 @@
+#include "../link_board.dtsi"
+
+/*
+ * The receiver of the other half gets two of the three parts of a palette, a picture and the state that names both.
+ * It shows nothing until the last part of the palette comes, and then shows the picture and reports the state. A
+ * part of the picture with a wrong length is dropped, so the next state waits for the right one. A state that names
+ * a picture of another generation than the complete one waits for that picture.
+ */
+
+&kscan {
+    events = <
+        /* The first event waits its time twice, so start with releases that do nothing */
+        /* 10 ms */ RELEASE(KEY_UNLOCK, 10)
+        /* 20 ms */ RELEASE(KEY_UNLOCK, 10)
+    >;
+};
+
+&studio_test {
+    set_split_right_100 {
+        at-ms = <100>;
+        command = "set-split-right";
+        args = <1 255>;
+    };
+
+    receive_led_part_200 {
+        at-ms = <200>;
+        command = "receive-led-part";
+        args = <2 0 1 0 16>;
+    };
+
+    receive_led_part_210 {
+        at-ms = <210>;
+        command = "receive-led-part";
+        args = <2 1 1 16 16>;
+    };
+
+    receive_led_part_220 {
+        at-ms = <220>;
+        command = "receive-led-part";
+        args = <3 0 2 0 16>;
+    };
+
+    receive_led_part_230 {
+        at-ms = <230>;
+        command = "receive-led-part";
+        args = <3 1 2 0 4>;
+    };
+
+    receive_led_state_240 {
+        at-ms = <240>;
+        command = "receive-led-state";
+        args = <3 2 0 1 2>;
+    };
+
+    receive_led_part_300 {
+        at-ms = <300>;
+        command = "receive-led-part";
+        args = <2 2 1 32 16>;
+    };
+
+    receive_led_part_400 {
+        at-ms = <400>;
+        command = "receive-led-part";
+        args = <3 0 4 4 16>;
+    };
+
+    receive_led_part_410 {
+        at-ms = <410>;
+        command = "receive-led-part";
+        args = <3 1 4 4 5>;
+    };
+
+    receive_led_state_420 {
+        at-ms = <420>;
+        command = "receive-led-state";
+        args = <5 2 0 1 4>;
+    };
+
+    receive_led_part_430 {
+        at-ms = <430>;
+        command = "receive-led-part";
+        args = <3 1 4 4 4>;
+    };
+
+    receive_led_state_440 {
+        at-ms = <440>;
+        command = "receive-led-state";
+        args = <7 2 0 1 9>;
+    };
+
+    receive_led_part_450 {
+        at-ms = <450>;
+        command = "receive-led-part";
+        args = <3 0 9 8 16>;
+    };
+
+    receive_led_part_460 {
+        at-ms = <460>;
+        command = "receive-led-part";
+        args = <3 1 9 8 4>;
+    };
+
+    exit_500 {
+        at-ms = <500>;
+        command = "exit";
+    };
+};

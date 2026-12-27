@@ -290,49 +290,70 @@ static void print_picture(const uint8_t *picture, size_t led_count, char *text, 
     }
 }
 
-void zmk_test_leds_log_peripheral(const struct zmk_led_display *display, size_t led_count) {
-    static struct zmk_led_rgb last_palette[ZMK_LED_PALETTE_COLORS];
+// What was logged last for one half, so only changes are logged
+struct logged_display {
+    struct zmk_led_rgb palette[ZMK_LED_PALETTE_COLORS];
+    struct zmk_led_effect effect;
+};
+
+static void log_display(const char *who, struct logged_display *logged,
+                        const struct zmk_led_display *display, size_t led_count) {
     // The console cuts lines at 255 characters
     char text[220];
-    static struct zmk_led_effect last_effect;
     const struct zmk_led_effect *effect = display->effect;
 
     // The peripheral follows these values, whatever it shows
-    if (memcmp(&last_effect, effect, sizeof(last_effect)) != 0) {
-        last_effect = *effect;
-        LOG_INF("led_test: right state: effect %d, color %d %d %d, speed %d", effect->effect,
+    if (effect && memcmp(&logged->effect, effect, sizeof(logged->effect)) != 0) {
+        logged->effect = *effect;
+        LOG_INF("led_test: %s state: effect %d, color %d %d %d, speed %d", who, effect->effect,
                 effect->color.h, effect->color.s, effect->color.b, effect->speed);
     }
 
     switch (display->show) {
+    case ZMK_LED_SHOW_LEGACY:
+        LOG_INF("led_test: %s own state", who);
+        return;
     case ZMK_LED_SHOW_DARK:
-        LOG_INF("led_test: right dark");
+        LOG_INF("led_test: %s dark", who);
         return;
     case ZMK_LED_SHOW_EFFECT:
-        LOG_INF("led_test: right effect");
+        LOG_INF("led_test: %s effect", who);
         return;
     case ZMK_LED_SHOW_PICTURE:
         break;
     default:
-        LOG_INF("led_test: right show %d", display->show);
+        LOG_INF("led_test: %s show %d", who, display->show);
         return;
     }
 
-    if (memcmp(last_palette, display->palette, sizeof(last_palette)) != 0) {
+    if (memcmp(logged->palette, display->palette, sizeof(logged->palette)) != 0) {
         size_t len = 0;
 
-        memcpy(last_palette, display->palette, sizeof(last_palette));
+        memcpy(logged->palette, display->palette, sizeof(logged->palette));
         for (int i = 0; i < ZMK_LED_PALETTE_COLORS; i++) {
-            len += snprintf(&text[len], sizeof(text) - len, " %d,%d,%d", last_palette[i].r,
-                            last_palette[i].g, last_palette[i].b);
+            len += snprintf(&text[len], sizeof(text) - len, " %d,%d,%d", logged->palette[i].r,
+                            logged->palette[i].g, logged->palette[i].b);
             __ASSERT(len < sizeof(text), "The palette is too long for the log");
         }
 
-        LOG_INF("led_test: right palette%s", text);
+        LOG_INF("led_test: %s palette%s", who, text);
     }
 
     print_picture(display->picture, led_count, text, sizeof(text));
-    LOG_INF("led_test: right picture%s%s", text, display->forced ? ", forced" : "");
+    LOG_INF("led_test: %s picture%s%s", who, text, display->forced ? ", forced" : "");
+}
+
+void zmk_test_leds_log_peripheral(const struct zmk_led_display *display, size_t led_count) {
+    static struct logged_display logged;
+
+    log_display("right", &logged, display, led_count);
+}
+
+void zmk_test_leds_log_shown(const struct zmk_led_display *display) {
+    static struct logged_display logged;
+
+    log_display("shown", &logged, display,
+                DT_PROP_LEN_OR(DT_COMPAT_GET_ANY_STATUS_OKAY(zmk_led_map), peripheral_leds, 0));
 }
 
 #endif // IS_ENABLED(CONFIG_ZMK_LED_COLORS)

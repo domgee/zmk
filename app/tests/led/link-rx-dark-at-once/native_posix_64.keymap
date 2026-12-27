@@ -1,0 +1,100 @@
+#include "../link_board.dtsi"
+
+/*
+ * A state without a picture is shown at once, also while a new picture is half there. That holds for dark and for a
+ * built-in effect. A mode that this firmware does not know and an effect that its LEDs refuse make it dark. Each
+ * state that is shown is reported.
+ */
+
+&kscan {
+    events = <
+        /* The first event waits its time twice, so start with releases that do nothing */
+        /* 10 ms */ RELEASE(KEY_UNLOCK, 10)
+        /* 20 ms */ RELEASE(KEY_UNLOCK, 10)
+    >;
+};
+
+&studio_test {
+    set_split_right_100 {
+        at-ms = <100>;
+        command = "set-split-right";
+        args = <1 255>;
+    };
+
+    receive_led_part_200 {
+        at-ms = <200>;
+        command = "receive-led-part";
+        args = <2 0 1 0 16>;
+    };
+
+    receive_led_part_210 {
+        at-ms = <210>;
+        command = "receive-led-part";
+        args = <2 1 1 16 16>;
+    };
+
+    receive_led_part_220 {
+        at-ms = <220>;
+        command = "receive-led-part";
+        args = <2 2 1 32 16>;
+    };
+
+    receive_led_part_230 {
+        at-ms = <230>;
+        command = "receive-led-part";
+        args = <3 0 2 0 16>;
+    };
+
+    receive_led_part_240 {
+        at-ms = <240>;
+        command = "receive-led-part";
+        args = <3 1 2 0 4>;
+    };
+
+    receive_led_state_250 {
+        at-ms = <250>;
+        command = "receive-led-state";
+        args = <3 2 0 1 2>;
+    };
+
+    receive_led_part_300 {
+        at-ms = <300>;
+        command = "receive-led-part";
+        args = <3 0 4 4 16>;
+    };
+
+    receive_led_state_310 {
+        at-ms = <310>;
+        command = "receive-led-state";
+        args = <5 0 0 0 0>;
+    };
+
+    receive_led_state_320 {
+        at-ms = <320>;
+        command = "receive-led-state";
+        args = <6 1 0 0 0>;
+    };
+
+    receive_led_state_330 {
+        at-ms = <330>;
+        command = "receive-led-state";
+        args = <7 5 0 0 0>;
+    };
+
+    receive_led_part_335 {
+        at-ms = <335>;
+        command = "receive-led-part";
+        args = <3 1 4 4 4>;
+    };
+
+    receive_led_state_340 {
+        at-ms = <340>;
+        command = "receive-led-state";
+        args = <8 9 0 1 4>;
+    };
+
+    exit_500 {
+        at-ms = <500>;
+        command = "exit";
+    };
+};

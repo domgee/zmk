@@ -40,6 +40,16 @@ enum test_command {
     COMMAND_bounce_fallback_peripheral,
     COMMAND_send_fallback_key,
     COMMAND_delay_led_preview,
+    COMMAND_set_split_right,
+    COMMAND_lose_split_led,
+    COMMAND_set_split_right_room,
+    COMMAND_restart_split_right,
+    COMMAND_send_split_led_status,
+    COMMAND_set_led_generation,
+    COMMAND_receive_led_part,
+    COMMAND_receive_led_state,
+    COMMAND_send_right_rgb,
+    COMMAND_led_link_ble,
     COMMAND_exit,
 
     // Commands for the settings store

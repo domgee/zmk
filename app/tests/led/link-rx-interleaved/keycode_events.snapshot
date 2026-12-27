@@ -1,0 +1,22 @@
+boot 0 right is on
+boot 0 right gets palette 0 generation 1
+boot 0 right gets picture 0 generation 2
+boot 0 right gets palette 1 generation 1
+boot 0 right gets picture 1 generation 2
+boot 0 right gets state 0 generation 3
+boot 0 right gets palette 2 generation 1
+shown state: effect 1, color 120 100 50, speed 3
+shown palette 0,1,2 3,4,5 6,7,8 9,10,11 12,13,14 15,16,17 18,19,20 21,22,23 24,25,26 27,28,29 30,31,32 33,34,35 36,37,38 39,40,41 42,43,44 45,46,47
+shown picture 1x0 1x1 1x2 1x3 1x4 1x5 1x6 1x7 1x8 1x9 1x10 1x11 1x12 1x13 1x14 1x15 1x0 1x1 1x2 1x3
+boot 0 right sends LED status 3
+boot 0 right gets palette 0 generation 4
+boot 0 right gets palette 1 generation 5
+boot 0 right gets palette 2 generation 5
+boot 0 right gets state 0 generation 6
+boot 0 right gets palette 0 generation 5
+boot 0 right gets palette 1 generation 5
+boot 0 right gets palette 2 generation 5
+shown palette 100,101,102 103,104,105 106,107,108 109,110,111 112,113,114 115,116,117 118,119,120 121,122,123 124,125,126 127,128,129 130,131,132 133,134,135 136,137,138 139,140,141 142,143,144 145,146,147
+shown picture 1x0 1x1 1x2 1x3 1x4 1x5 1x6 1x7 1x8 1x9 1x10 1x11 1x12 1x13 1x14 1x15 1x0 1x1 1x2 1x3
+boot 0 right sends LED status 6
+boot 0 exit

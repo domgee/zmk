@@ -37,11 +37,11 @@ config ZMK_LED_LINK_CENTRAL
     default y
     depends on ZMK_SPLIT_ROLE_CENTRAL && ZMK_LED_COLORS_CENTRAL
 
-# The receiver of that on the peripheral
+# The receiver of that, which the tests run as a model of the peripheral
 config ZMK_LED_LINK_PERIPHERAL
     bool
     default y
-    depends on ZMK_LED_COLORS_PERIPHERAL
+    depends on ZMK_LED_COLORS_PERIPHERAL || ZMK_TEST_LED_LINK_PERIPHERAL
 
 config ZMK_SPLIT_PERIPHERAL_HID_INDICATORS
     bool "Peripheral HID Indicators"

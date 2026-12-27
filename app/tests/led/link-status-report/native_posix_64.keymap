@@ -1,0 +1,75 @@
+#include "../link_board.dtsi"
+
+/*
+ * The other half does not answer, so this half stops after three sends. An LED status with another generation than
+ * the one this half waits for is no answer to the display and starts nothing, but it tells that the other half
+ * takes the display and brings its battery level. The battery key of that half then shows the level, and that
+ * change is sent, three times at most. A status that tells that the other half has nothing starts the display again
+ * at once.
+ */
+
+&kscan {
+    events = <
+        /* The first event waits its time twice, so start with releases that do nothing */
+        /* 10 ms */ RELEASE(KEY_UNLOCK, 10)
+        /* 20 ms */ RELEASE(KEY_UNLOCK, 1780)
+        /* 1800 ms */ PRESS(KEY_RIGHT_BATTERY, 100)
+        /* 1900 ms */ RELEASE(KEY_RIGHT_BATTERY, 10)
+    >;
+};
+
+&studio_test {
+    /* request_id: 1 settings { write_slot { feature: FEATURE_LED_COLORS slot: 0 led_layer_colors { colors: "\001\002\003\004\005\006\007\010\011\012\013\014\015\016\017\000" } } } */
+    request_100 {
+        at-ms = <100>;
+        frame = [ab 08 01 aa 06 18 1a 16 08 06 32 12 0a 10 01 02 03 04 05 06 07 08 09 0a 0b 0c 0d 0e 0f 00 ad];
+    };
+
+    set_split_cable_300 {
+        at-ms = <300>;
+        command = "set-split-cable";
+        args = <1>;
+    };
+
+    log_split_1300 {
+        at-ms = <1300>;
+        command = "log-split";
+    };
+
+    send_split_led_status_1400 {
+        at-ms = <1400>;
+        command = "send-split-led-status";
+        args = <999 80>;
+    };
+
+    log_split_1750 {
+        at-ms = <1750>;
+        command = "log-split";
+    };
+
+    log_split_1850 {
+        at-ms = <1850>;
+        command = "log-split";
+    };
+
+    log_split_2700 {
+        at-ms = <2700>;
+        command = "log-split";
+    };
+
+    send_split_led_status_2800 {
+        at-ms = <2800>;
+        command = "send-split-led-status";
+        args = <0 255>;
+    };
+
+    log_split_2900 {
+        at-ms = <2900>;
+        command = "log-split";
+    };
+
+    exit_3000 {
+        at-ms = <3000>;
+        command = "exit";
+    };
+};

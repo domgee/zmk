@@ -1,0 +1,27 @@
+boot 0 right is on
+shown own state
+boot 0 right runs RGB command 1
+boot 0 right gets state 0 generation 1
+shown dark
+boot 0 right sends LED status 1
+boot 0 right ignores RGB command 3
+boot 0 right ignores RGB command 1
+boot 0 right gets state 0 generation 2
+shown state: effect 1, color 120 100 50, speed 3
+shown effect
+boot 0 right warns of a low battery
+boot 0 right sends LED status 2
+boot 0 right warns of a low battery
+boot 0 right ignores RGB command 1
+boot 0 right gets state 0 generation 3
+shown dark
+boot 0 right sends LED status 3
+boot 0 right ignores RGB command 1
+boot 0 right gets state 0 generation 4
+shown effect
+boot 0 right sends LED status 4
+boot 0 right restarts
+shown dark
+shown own state
+boot 0 right runs RGB command 2
+boot 0 exit

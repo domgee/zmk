@@ -1,0 +1,83 @@
+display dark
+right state: effect 0, color 0 100 16, speed 3
+right dark
+display dark
+display dark
+display layers
+right palette 0,0,0 255,255,255 255,0,0 255,96,0 255,200,0 128,255,0 0,255,0 0,255,128 0,255,255 0,128,255 0,0,255 128,0,255 255,0,255 255,0,128 255,160,64 64,64,64
+right picture 1x5 1x6 1x7 1x8 1x13 1x14 1x15 1x0 1x5 1x6 1x7 1x8 1x13 1x14 1x15 1x0 1x5 1x6 1x7 1x8
+link fast
+boot 0 usb reply ab0a070801aa06021800ad
+boot 0 usb reply ab12042a020801ad
+display layers
+boot 0 usb reply ab0a070802aa06021800ad
+boot 0 right is on
+boot 0 split cable in
+link session over the cable
+shown dark
+boot 0 right gets palette 0 generation 1, 0 polls after the message before
+boot 0 right sends LED status 0
+link status 0
+boot 0 right gets palette 0 generation 4, 1 polls after the message before
+boot 0 right gets palette 1 generation 4, 1 polls after the message before
+boot 0 right gets palette 2 generation 4, 1 polls after the message before
+boot 0 right gets picture 0 generation 5, 1 polls after the message before
+boot 0 right gets picture 1 generation 5, 1 polls after the message before
+boot 0 right gets state 0 generation 6, 1 polls after the message before
+shown state: effect 0, color 0 100 16, speed 3
+shown palette 0,0,0 255,255,255 255,0,0 255,96,0 255,200,0 128,255,0 0,255,0 0,255,128 0,255,255 0,128,255 0,0,255 128,0,255 255,0,255 255,0,128 255,160,64 64,64,64
+shown picture 1x5 1x6 1x7 1x8 1x13 1x14 1x15 1x0 1x5 1x6 1x7 1x8 1x13 1x14 1x15 1x0 1x5 1x6 1x7 1x8
+boot 0 right sends LED status 6
+link status 6
+display layers
+right picture 20x2
+boot 0 right gets picture 0 generation 7, 18 polls after the message before
+boot 0 right gets picture 1 generation 7, 1 polls after the message before
+boot 0 right gets state 0 generation 8, 1 polls after the message before
+shown picture 20x2
+boot 0 right sends LED status 8
+link status 8
+display layers
+right picture 1x5 1x6 1x7 1x8 1x13 1x14 1x15 1x0 1x5 1x6 1x7 1x8 1x13 1x14 1x15 1x0 1x5 1x6 1x7 1x8
+boot 0 right gets picture 0 generation 9, 10 polls after the message before
+boot 0 right gets picture 1 generation 9, 1 polls after the message before
+boot 0 right gets state 0 generation 10, 1 polls after the message before
+shown picture 1x5 1x6 1x7 1x8 1x13 1x14 1x15 1x0 1x5 1x6 1x7 1x8 1x13 1x14 1x15 1x0 1x5 1x6 1x7 1x8
+boot 0 right sends LED status 10
+link status 10
+display layers
+right palette 0,0,0 255,255,255 255,0,0 255,96,0 255,200,0 10,20,30 0,255,0 0,255,128 0,255,255 0,128,255 0,0,255 128,0,255 255,0,255 255,0,128 255,160,64 64,64,64
+right picture 1x5 1x6 1x7 1x8 1x13 1x14 1x15 1x0 1x5 1x6 1x7 1x8 1x13 1x14 1x15 1x0 1x5 1x6 1x7 1x8
+boot 0 usb reply ab0a070803aa06021800ad
+boot 0 right gets palette 0 generation 11, 10 polls after the message before
+boot 0 right gets palette 1 generation 11, 1 polls after the message before
+boot 0 right gets palette 2 generation 11, 1 polls after the message before
+boot 0 right gets state 0 generation 12, 1 polls after the message before
+shown palette 0,0,0 255,255,255 255,0,0 255,96,0 255,200,0 10,20,30 0,255,0 0,255,128 0,255,255 0,128,255 0,0,255 128,0,255 255,0,255 255,0,128 255,160,64 64,64,64
+shown picture 1x5 1x6 1x7 1x8 1x13 1x14 1x15 1x0 1x5 1x6 1x7 1x8 1x13 1x14 1x15 1x0 1x5 1x6 1x7 1x8
+boot 0 right sends LED status 12
+link status 12
+display layers
+right state: effect 0, color 0 100 26, speed 3
+right picture 1x5 1x6 1x7 1x8 1x13 1x14 1x15 1x0 1x5 1x6 1x7 1x8 1x13 1x14 1x15 1x0 1x5 1x6 1x7 1x8
+boot 0 right gets behavior rgb_ug 1
+boot 0 right gets state 0 generation 13, 0 polls after the message before
+shown state: effect 0, color 0 100 26, speed 3
+shown picture 1x5 1x6 1x7 1x8 1x13 1x14 1x15 1x0 1x5 1x6 1x7 1x8 1x13 1x14 1x15 1x0 1x5 1x6 1x7 1x8
+boot 0 right sends LED status 13
+link status 13
+boot 0 right gets behavior rgb_ug 0
+pressed: usage_page 0x07 keycode 0x04 implicit_mods 0x00 explicit_mods 0x00
+released: usage_page 0x07 keycode 0x04 implicit_mods 0x00 explicit_mods 0x00
+display layers
+right picture 20x2
+boot 0 right gets picture 0 generation 14, 24 polls after the message before
+display layers
+right picture 1x5 1x6 1x7 1x8 1x13 1x14 1x15 1x0 1x5 1x6 1x7 1x8 1x13 1x14 1x15 1x0 1x5 1x6 1x7 1x8
+boot 0 right gets picture 0 generation 16, 1 polls after the message before
+boot 0 right gets picture 1 generation 16, 1 polls after the message before
+boot 0 right gets state 0 generation 17, 1 polls after the message before
+shown picture 1x5 1x6 1x7 1x8 1x13 1x14 1x15 1x0 1x5 1x6 1x7 1x8 1x13 1x14 1x15 1x0 1x5 1x6 1x7 1x8
+boot 0 right sends LED status 17
+link status 17
+boot 0 exit

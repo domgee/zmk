@@ -1,0 +1,3 @@
+s/.*studio_test: //p
+s/.*led_test: \(shown\)/\1/p
+s/.*LED link: /link /p

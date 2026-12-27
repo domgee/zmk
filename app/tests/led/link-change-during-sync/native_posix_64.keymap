@@ -1,0 +1,237 @@
+#include "../link_board.dtsi"
+
+/*
+ * The sender of Bluetooth takes a part, and the picture changes before it reports the part as sent. The part stays
+ * marked and the next one taken is the first part of the new picture. Switching the LEDs off drops the parts of the
+ * picture that wait, and the state goes out next. Switching on sends the whole picture again, and the palette not,
+ * since it was sent completely. After three failed writes the sender gives up until the display changes. Without a
+ * session nothing is taken, and a new session starts with the whole display. A part that was taken in the session
+ * before does not count as sent, also when the new session gives it the same generation.
+ */
+
+&kscan {
+    events = <
+        /* The first event waits its time twice, so start with releases that do nothing */
+        /* 10 ms */ RELEASE(KEY_UNLOCK, 10)
+        /* 20 ms */ RELEASE(KEY_UNLOCK, 380)
+        /* 400 ms */ PRESS(KEY_LAYER_1, 100)
+        /* 500 ms */ PRESS(KEY_TOGGLE, 10)
+        /* 510 ms */ RELEASE(KEY_TOGGLE, 90)
+        /* 600 ms */ PRESS(KEY_TOGGLE, 10)
+        /* 610 ms */ RELEASE(KEY_TOGGLE, 90)
+        /* 700 ms */ PRESS(KEY_BRIGHTER, 10)
+        /* 710 ms */ RELEASE(KEY_BRIGHTER, 240)
+        /* 950 ms */ RELEASE(KEY_LAYER_1, 10)
+    >;
+};
+
+&studio_test {
+    /* request_id: 1 settings { write_slot { feature: FEATURE_LED_COLORS slot: 0 led_layer_colors { colors: "\001\002\003\004\005\006\007\010\011\012\013\014\015\016\017\000" } } } */
+    request_100 {
+        at-ms = <100>;
+        frame = [ab 08 01 aa 06 18 1a 16 08 06 32 12 0a 10 01 02 03 04 05 06 07 08 09 0a 0b 0c 0d 0e 0f 00 ad];
+    };
+
+    /* request_id: 2 settings { write_slot { feature: FEATURE_LED_COLORS slot: 1 led_layer_colors { colors: "\002\002\002\002\002\002\002\002\002\002\002\002\002\002\002\002" } } } */
+    request_110 {
+        at-ms = <110>;
+        frame = [ab 08 02 aa 06 1a 1a 18 08 06 10 01 32 12 0a 10 02 02 02 02 02 02 02 02 02 02 02 02 02 02 02 02 ad];
+    };
+
+    led_link_ble_300 {
+        at-ms = <300>;
+        command = "led-link-ble";
+        args = <1>;
+    };
+
+    led_link_ble_310 {
+        at-ms = <310>;
+        command = "led-link-ble";
+        args = <2>;
+    };
+
+    led_link_ble_311 {
+        at-ms = <311>;
+        command = "led-link-ble";
+        args = <3>;
+    };
+
+    led_link_ble_312 {
+        at-ms = <312>;
+        command = "led-link-ble";
+        args = <2>;
+    };
+
+    led_link_ble_313 {
+        at-ms = <313>;
+        command = "led-link-ble";
+        args = <3>;
+    };
+
+    led_link_ble_314 {
+        at-ms = <314>;
+        command = "led-link-ble";
+        args = <2>;
+    };
+
+    led_link_ble_315 {
+        at-ms = <315>;
+        command = "led-link-ble";
+        args = <3>;
+    };
+
+    led_link_ble_316 {
+        at-ms = <316>;
+        command = "led-link-ble";
+        args = <2>;
+    };
+
+    led_link_ble_450 {
+        at-ms = <450>;
+        command = "led-link-ble";
+        args = <3>;
+    };
+
+    led_link_ble_451 {
+        at-ms = <451>;
+        command = "led-link-ble";
+        args = <2>;
+    };
+
+    led_link_ble_452 {
+        at-ms = <452>;
+        command = "led-link-ble";
+        args = <3>;
+    };
+
+    led_link_ble_453 {
+        at-ms = <453>;
+        command = "led-link-ble";
+        args = <2>;
+    };
+
+    led_link_ble_520 {
+        at-ms = <520>;
+        command = "led-link-ble";
+        args = <3>;
+    };
+
+    led_link_ble_521 {
+        at-ms = <521>;
+        command = "led-link-ble";
+        args = <2>;
+    };
+
+    led_link_ble_522 {
+        at-ms = <522>;
+        command = "led-link-ble";
+        args = <3>;
+    };
+
+    led_link_ble_523 {
+        at-ms = <523>;
+        command = "led-link-ble";
+        args = <2>;
+    };
+
+    led_link_ble_620 {
+        at-ms = <620>;
+        command = "led-link-ble";
+        args = <2>;
+    };
+
+    led_link_ble_621 {
+        at-ms = <621>;
+        command = "led-link-ble";
+        args = <4>;
+    };
+
+    led_link_ble_622 {
+        at-ms = <622>;
+        command = "led-link-ble";
+        args = <2>;
+    };
+
+    led_link_ble_623 {
+        at-ms = <623>;
+        command = "led-link-ble";
+        args = <4>;
+    };
+
+    led_link_ble_624 {
+        at-ms = <624>;
+        command = "led-link-ble";
+        args = <2>;
+    };
+
+    led_link_ble_625 {
+        at-ms = <625>;
+        command = "led-link-ble";
+        args = <4>;
+    };
+
+    led_link_ble_626 {
+        at-ms = <626>;
+        command = "led-link-ble";
+        args = <2>;
+    };
+
+    led_link_ble_720 {
+        at-ms = <720>;
+        command = "led-link-ble";
+        args = <2>;
+    };
+
+    led_link_ble_800 {
+        at-ms = <800>;
+        command = "led-link-ble";
+        args = <0>;
+    };
+
+    led_link_ble_801 {
+        at-ms = <801>;
+        command = "led-link-ble";
+        args = <2>;
+    };
+
+    led_link_ble_900 {
+        at-ms = <900>;
+        command = "led-link-ble";
+        args = <1>;
+    };
+
+    led_link_ble_901 {
+        at-ms = <901>;
+        command = "led-link-ble";
+        args = <2>;
+    };
+
+    set_led_generation_902 {
+        at-ms = <902>;
+        command = "set-led-generation";
+        args = <11>;
+    };
+
+    led_link_ble_903 {
+        at-ms = <903>;
+        command = "led-link-ble";
+        args = <1>;
+    };
+
+    led_link_ble_904 {
+        at-ms = <904>;
+        command = "led-link-ble";
+        args = <3>;
+    };
+
+    led_link_ble_905 {
+        at-ms = <905>;
+        command = "led-link-ble";
+        args = <2>;
+    };
+
+    exit_1000 {
+        at-ms = <1000>;
+        command = "exit";
+    };
+};

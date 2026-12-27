@@ -1,0 +1,70 @@
+#include "../link_board.dtsi"
+
+/*
+ * The state comes before the palette and the picture it names, and a newer state replaces it while it waits. The
+ * LEDs stay as they are until the last part is there. Then the newer state is shown, with its flag for the battery
+ * key, and reported.
+ */
+
+&kscan {
+    events = <
+        /* The first event waits its time twice, so start with releases that do nothing */
+        /* 10 ms */ RELEASE(KEY_UNLOCK, 10)
+        /* 20 ms */ RELEASE(KEY_UNLOCK, 10)
+    >;
+};
+
+&studio_test {
+    set_split_right_100 {
+        at-ms = <100>;
+        command = "set-split-right";
+        args = <1 255>;
+    };
+
+    receive_led_state_200 {
+        at-ms = <200>;
+        command = "receive-led-state";
+        args = <3 2 0 1 2>;
+    };
+
+    receive_led_state_210 {
+        at-ms = <210>;
+        command = "receive-led-state";
+        args = <4 2 1 1 2>;
+    };
+
+    receive_led_part_220 {
+        at-ms = <220>;
+        command = "receive-led-part";
+        args = <2 0 1 0 16>;
+    };
+
+    receive_led_part_230 {
+        at-ms = <230>;
+        command = "receive-led-part";
+        args = <2 1 1 16 16>;
+    };
+
+    receive_led_part_240 {
+        at-ms = <240>;
+        command = "receive-led-part";
+        args = <2 2 1 32 16>;
+    };
+
+    receive_led_part_250 {
+        at-ms = <250>;
+        command = "receive-led-part";
+        args = <3 0 2 0 16>;
+    };
+
+    receive_led_part_260 {
+        at-ms = <260>;
+        command = "receive-led-part";
+        args = <3 1 2 0 4>;
+    };
+
+    exit_500 {
+        at-ms = <500>;
+        command = "exit";
+    };
+};

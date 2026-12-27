@@ -106,6 +106,29 @@ child-binding:
           over that transport.
         delay-led-preview <ms>: the next request for an LED preview waits this long for the key
           thread after it took its client, so the client can change in between.
+        set-split-right <0|1|2 level>: whether a model of the other half with this firmware takes
+          what is sent over the cable, and its battery level, 255 for none. The model runs the
+          receiver of the LED display and answers with the LED status. It logs each LED part with
+          the polls since the part before, each behavior at once, and what its LEDs show. With 2
+          nothing reaches it, as when the half with the keymap hangs. While it is off, log-split
+          gets what is sent.
+        lose-split-led <parts statuses>: the next LED parts do not reach the model, and its next
+          LED statuses do not reach this half.
+        set-split-right-room <0|1>: whether the model has room to send an LED status.
+        restart-split-right: the model starts again, dark and with nothing of the display.
+        send-split-led-status <generation level>: the other half sends an LED status over the
+          cable, without the model.
+        set-led-generation <n>: the next generation of the LED display is the one after n.
+        receive-led-part <kind part generation value length>: the model gets an LED part whose
+          data bytes count up from the value.
+        receive-led-state <generation mode flags palette picture>: the model gets a state with
+          this mode, effect 1, color 120 100 50 and speed 3, which names the generations of a
+          palette and a picture. Mode 9 gives effect 7, which no firmware has.
+        send-right-rgb <command>: the model gets an RGB command, as the first parameter of the
+          behavior.
+        led-link-ble <op>: act as the Bluetooth sender of the LED display. The ops are 0 end the
+          session, 1 start one, 2 take the next part, 3 report the taken part as sent and 4 as
+          failed.
         exit: end this boot. Every boot needs one, unless it ends with a restart to the bootloader.
 
         These run on a thread with the priority of the RPC thread and need the settings store. A
@@ -182,6 +205,16 @@ child-binding:
         - bounce-fallback-peripheral
         - send-fallback-key
         - delay-led-preview
+        - set-split-right
+        - lose-split-led
+        - set-split-right-room
+        - restart-split-right
+        - send-split-led-status
+        - set-led-generation
+        - receive-led-part
+        - receive-led-state
+        - send-right-rgb
+        - led-link-ble
         - exit
         - log-store
         - reload-store

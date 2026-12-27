@@ -43,6 +43,15 @@
 #include <zmk/split/transport/central.h>
 #endif // IS_ENABLED(CONFIG_ZMK_TEST_SPLIT_FALLBACK_TRANSPORT)
 
+#if IS_ENABLED(CONFIG_ZMK_LED_LINK_CENTRAL)
+#include <zephyr/sys/byteorder.h>
+#include <zmk/led_link.h>
+#endif // IS_ENABLED(CONFIG_ZMK_LED_LINK_CENTRAL)
+
+#if IS_ENABLED(CONFIG_ZMK_TEST_LED_LINK_PERIPHERAL)
+#include "test_led_link.h"
+#endif // IS_ENABLED(CONFIG_ZMK_TEST_LED_LINK_PERIPHERAL)
+
 LOG_MODULE_DECLARE(zmk_studio, CONFIG_ZMK_STUDIO_LOG_LEVEL);
 
 BUILD_ASSERT(DT_NUM_INST_STATUS_OKAY(DT_DRV_COMPAT) == 1,
@@ -263,6 +272,9 @@ static void log_split(void) {
         } else if (cmd->type == ZMK_SPLIT_TRANSPORT_CENTRAL_CMD_TYPE_INVOKE_BEHAVIOR) {
             LOG_INF("studio_test: boot %d split sent behavior %.16s %d", boot,
                     cmd->data.invoke_behavior.behavior_dev, cmd->data.invoke_behavior.state);
+        } else if (cmd->type == ZMK_SPLIT_TRANSPORT_CENTRAL_CMD_TYPE_LED_PART) {
+            LOG_INF("studio_test: boot %d split sent LED part %d %d of %d bytes", boot,
+                    cmd->data.led_part.data[0], cmd->data.led_part.data[1], cmd->data.led_part.len);
         } else {
             LOG_INF("studio_test: boot %d split sent command %d", boot, cmd->type);
         }
@@ -272,6 +284,268 @@ static void log_split(void) {
 
     LOG_INF("studio_test: boot %d split sent %s polls", boot, has_polls ? "some" : "no");
 }
+
+#if IS_ENABLED(CONFIG_ZMK_LED_LINK_CENTRAL)
+
+static void send_split_led_status(uint16_t generation, uint8_t battery) {
+    struct event_payload payload = {
+        .event = {.type = ZMK_SPLIT_TRANSPORT_PERIPHERAL_EVENT_TYPE_LED_STATUS,
+                  .data.led_status = {.generation = generation, .battery = battery}}};
+
+    send_split_payload(&payload, sizeof(payload.event.data.led_status));
+}
+
+// Act as the Bluetooth sender of the LED display, which the tests do not have
+static void run_led_link_ble(uint32_t op) {
+    static struct zmk_led_link_part part;
+    static struct zmk_led_link_ticket ticket;
+
+    switch (op) {
+    case 0:
+        LOG_INF("studio_test: boot %d ble LED session ends", boot);
+        zmk_led_link_central_session_end(ZMK_LED_LINK_TRANSPORT_BLE);
+        break;
+    case 1:
+        LOG_INF("studio_test: boot %d ble LED session starts", boot);
+        zmk_led_link_central_session_start(ZMK_LED_LINK_TRANSPORT_BLE);
+        break;
+    case 2:
+        if (zmk_led_link_central_take_part(ZMK_LED_LINK_TRANSPORT_BLE, &part, &ticket)) {
+            LOG_INF("studio_test: boot %d ble takes LED part %d %d generation %d of %d bytes", boot,
+                    ticket.kind, ticket.part, ticket.generation, part.len);
+        } else {
+            LOG_INF("studio_test: boot %d ble has no LED part to take", boot);
+        }
+        break;
+    case 3:
+        LOG_INF("studio_test: boot %d ble sent LED part %d %d generation %d", boot, ticket.kind,
+                ticket.part, ticket.generation);
+        zmk_led_link_central_part_sent(&ticket);
+        break;
+    default:
+        LOG_INF("studio_test: boot %d ble failed to send LED part %d %d, %s", boot, ticket.kind,
+                ticket.part,
+                zmk_led_link_central_part_failed(&ticket) ? "tries again" : "gives up");
+        break;
+    }
+}
+
+#endif // IS_ENABLED(CONFIG_ZMK_LED_LINK_CENTRAL)
+
+#if IS_ENABLED(CONFIG_ZMK_TEST_LED_LINK_PERIPHERAL)
+
+/*
+ * A model of the other half with this firmware. It takes each message off the emulated cable as
+ * soon as it is sent, runs the receiver of the LED display with it and answers a poll as the
+ * receiver asks. Its LEDs and its send buffer are the log and two values that a test sets.
+ */
+
+static struct {
+    bool is_on;
+    // Nothing that is sent reaches it, as when it hangs or the wires to it are cut
+    bool is_deaf;
+    uint8_t battery;
+    bool has_room;
+    bool is_waiting_for_room;
+    uint32_t parts_to_lose;
+    uint32_t statuses_to_lose;
+    // Polls since the last behavior or LED part, which shows what went out with the same poll
+    uint32_t polls;
+    uint8_t message[sizeof(struct command_envelope) + sizeof(struct msg_postfix)];
+    size_t message_len;
+} right = {.battery = ZMK_LED_LINK_BATTERY_UNKNOWN, .has_room = true};
+
+int zmk_test_led_link_send_status(uint16_t generation) {
+    if (!right.is_on) {
+        return 0;
+    }
+
+    if (!right.has_room) {
+        // Asked again at every poll, so log it once
+        if (!right.is_waiting_for_room) {
+            LOG_INF("studio_test: boot %d right has no room for LED status %d", boot, generation);
+        }
+
+        right.is_waiting_for_room = true;
+        return -ENOSPC;
+    }
+
+    right.is_waiting_for_room = false;
+
+    if (right.statuses_to_lose > 0) {
+        right.statuses_to_lose--;
+        LOG_INF("studio_test: boot %d right LED status %d is lost", boot, generation);
+        return 0;
+    }
+
+    LOG_INF("studio_test: boot %d right sends LED status %d", boot, generation);
+    send_split_led_status(generation, right.battery);
+
+    return 0;
+}
+
+int zmk_test_led_link_show(const struct zmk_led_display *display) {
+    // As the LEDs refuse an effect they do not have
+    if (display->effect && display->effect->effect >= ZMK_LED_EFFECT_LAYERS) {
+        LOG_INF("studio_test: boot %d right refuses effect %d", boot, display->effect->effect);
+        return -EINVAL;
+    }
+
+    // A change of the transport at the start reaches the model before a test turns it on
+    if (right.is_on) {
+        zmk_test_leds_log_shown(display);
+    }
+
+    return 0;
+}
+
+void zmk_test_led_link_warn(void) {
+    LOG_INF("studio_test: boot %d right warns of a low battery", boot);
+}
+
+static void log_led_part(const char *what, const uint8_t *data, const char *after) {
+    static const char *const kinds[] = {"?", "state", "palette", "picture"};
+    const uint8_t kind = data[0] < ARRAY_SIZE(kinds) ? data[0] : 0;
+
+    LOG_INF("studio_test: boot %d right %s %s %d generation %d%s", boot, what, kinds[kind], data[1],
+            sys_get_le16(&data[2]), after);
+}
+
+static void take_right_message(const struct command_envelope *envelope) {
+    const struct zmk_split_transport_central_command *cmd = &envelope->payload.cmd;
+    char after[48];
+
+    switch (cmd->type) {
+    case ZMK_SPLIT_TRANSPORT_CENTRAL_CMD_TYPE_POLL_EVENTS:
+        right.polls++;
+        zmk_led_link_peripheral_poll_seen();
+        break;
+    case ZMK_SPLIT_TRANSPORT_CENTRAL_CMD_TYPE_INVOKE_BEHAVIOR:
+        right.polls = 0;
+        LOG_INF("studio_test: boot %d right gets behavior %.16s %d", boot,
+                cmd->data.invoke_behavior.behavior_dev, cmd->data.invoke_behavior.state);
+        break;
+    case ZMK_SPLIT_TRANSPORT_CENTRAL_CMD_TYPE_LED_PART:
+        // A part that goes out with the same poll as a behavior or another part has no poll here
+        snprintf(after, sizeof(after), ", %d polls after the message before", right.polls);
+        right.polls = 0;
+
+        if (right.parts_to_lose > 0) {
+            right.parts_to_lose--;
+            log_led_part("loses", cmd->data.led_part.data, after);
+            break;
+        }
+
+        log_led_part("gets", cmd->data.led_part.data, after);
+        zmk_led_link_peripheral_receive(NULL, cmd->data.led_part.data, cmd->data.led_part.len);
+        break;
+    default:
+        LOG_INF("studio_test: boot %d right gets command %d", boot, cmd->type);
+        break;
+    }
+}
+
+// Called for every byte that this half sends
+static void split_tx_ready_cb(const struct device *dev, size_t size, void *user_data) {
+    static const uint8_t magic[] = ZMK_SPLIT_WIRED_ENVELOPE_MAGIC_PREFIX;
+    uint8_t byte;
+
+    while (right.is_on && uart_emul_get_tx_data(dev, &byte, 1) == 1) {
+        if (right.is_deaf) {
+            continue;
+        }
+
+        // Search for the start of a message
+        if (right.message_len < sizeof(magic) - 1 && byte != magic[right.message_len]) {
+            LOG_INF("studio_test: boot %d right gets an unknown byte 0x%02x", boot, byte);
+            right.message_len = 0;
+            continue;
+        }
+
+        right.message[right.message_len++] = byte;
+        if (right.message_len < sizeof(struct msg_prefix)) {
+            continue;
+        }
+
+        const struct msg_prefix *prefix = (const struct msg_prefix *)right.message;
+        if (prefix->payload_size > sizeof(struct command_payload)) {
+            LOG_INF("studio_test: boot %d right gets a message that is too long", boot);
+            right.message_len = 0;
+            continue;
+        }
+
+        if (right.message_len < MSG_EXTRA_SIZE + prefix->payload_size) {
+            continue;
+        }
+
+        if (is_intact(right.message, right.message_len)) {
+            struct command_envelope envelope = {0};
+            memcpy(&envelope, right.message, sizeof(*prefix) + prefix->payload_size);
+            take_right_message(&envelope);
+        } else {
+            LOG_INF("studio_test: boot %d right gets a damaged message", boot);
+        }
+
+        right.message_len = 0;
+    }
+}
+
+static void set_split_right(uint32_t mode, uint8_t battery) {
+    static const char *const modes[] = {"off", "on", "deaf"};
+
+    LOG_INF("studio_test: boot %d right is %s", boot, modes[MIN(mode, 2)]);
+
+    right.is_on = mode != 0;
+    right.is_deaf = mode == 2;
+    right.battery = battery;
+    right.message_len = 0;
+    right.polls = 0;
+
+    // Drop what was sent while nobody listened
+    uart_emul_flush_tx_data(split_uart);
+    uart_emul_callback_tx_data_ready_set(split_uart, split_tx_ready_cb, NULL);
+}
+
+static void receive_led_part(const uint32_t *args) {
+    uint8_t data[ZMK_LED_LINK_PART_SIZE] = {args[0], args[1]};
+    const size_t len = MIN(args[4], ZMK_LED_LINK_DATA_SIZE);
+
+    sys_put_le16(args[2], &data[2]);
+    for (size_t i = 0; i < len; i++) {
+        data[ZMK_LED_LINK_HEAD_SIZE + i] = args[3] + i;
+    }
+
+    log_led_part("gets", data, "");
+    zmk_led_link_peripheral_receive(NULL, data, ZMK_LED_LINK_HEAD_SIZE + len);
+}
+
+static void receive_led_state(const uint32_t *args) {
+    // Mode 9 stands for a picture with an effect that the LEDs refuse
+    const bool is_refused = args[1] == 9;
+    uint8_t data[ZMK_LED_LINK_HEAD_SIZE + ZMK_LED_LINK_STATE_SIZE] = {
+        ZMK_LED_LINK_KIND_STATE,
+        0,
+        args[0] & 0xFF,
+        args[0] >> 8,
+        is_refused ? ZMK_LED_LINK_MODE_PICTURE : args[1],
+        args[2],
+        is_refused ? 7 : 1,
+        120,
+        0,
+        100,
+        50,
+        3,
+        args[3] & 0xFF,
+        args[3] >> 8,
+        args[4] & 0xFF,
+        args[4] >> 8,
+    };
+
+    log_led_part("gets", data, "");
+    zmk_led_link_peripheral_receive(NULL, data, sizeof(data));
+}
+
+#endif // IS_ENABLED(CONFIG_ZMK_TEST_LED_LINK_PERIPHERAL)
 
 #endif // DT_HAS_COMPAT_STATUS_OKAY(zmk_wired_split)
 
@@ -547,6 +821,47 @@ static void test_item_cb(struct k_work *work) {
         log_split();
         break;
 #endif // DT_HAS_COMPAT_STATUS_OKAY(zmk_wired_split)
+#if IS_ENABLED(CONFIG_ZMK_LED_LINK_CENTRAL) && DT_HAS_COMPAT_STATUS_OKAY(zmk_wired_split)
+    case COMMAND_send_split_led_status:
+        LOG_INF("studio_test: boot %d split LED status %d, battery %d", boot, item->args[0],
+                item->args[1]);
+        send_split_led_status(item->args[0], item->args[1]);
+        break;
+    case COMMAND_set_led_generation:
+        zmk_led_link_central_test_set_generation(item->args[0]);
+        break;
+    case COMMAND_led_link_ble:
+        run_led_link_ble(item->args[0]);
+        break;
+#endif // IS_ENABLED(CONFIG_ZMK_LED_LINK_CENTRAL) && DT_HAS_COMPAT_STATUS_OKAY(zmk_wired_split)
+#if IS_ENABLED(CONFIG_ZMK_TEST_LED_LINK_PERIPHERAL)
+    case COMMAND_set_split_right:
+        set_split_right(item->args[0], item->args[1]);
+        break;
+    case COMMAND_lose_split_led:
+        right.parts_to_lose = item->args[0];
+        right.statuses_to_lose = item->args[1];
+        break;
+    case COMMAND_set_split_right_room:
+        LOG_INF("studio_test: boot %d right has %s", boot, item->args[0] != 0 ? "room" : "no room");
+        right.has_room = item->args[0] != 0;
+        break;
+    case COMMAND_restart_split_right:
+        LOG_INF("studio_test: boot %d right restarts", boot);
+        zmk_led_link_peripheral_link_lost();
+        break;
+    case COMMAND_receive_led_part:
+        receive_led_part(item->args);
+        break;
+    case COMMAND_receive_led_state:
+        receive_led_state(item->args);
+        break;
+    case COMMAND_send_right_rgb:
+        LOG_INF("studio_test: boot %d right %s RGB command %d", boot,
+                zmk_led_link_peripheral_filter_rgb_command(item->args[0]) ? "ignores" : "runs",
+                item->args[0]);
+        break;
+#endif // IS_ENABLED(CONFIG_ZMK_TEST_LED_LINK_PERIPHERAL)
 #if IS_ENABLED(CONFIG_ZMK_TEST_SPLIT_FALLBACK_TRANSPORT)
     case COMMAND_set_fallback_peripheral:
         set_fallback_peripheral(item->args[0] != 0);

@@ -1,0 +1,66 @@
+#include "../link_board.dtsi"
+
+/*
+ * The other half has older firmware and never answers. This half sends the display three times, six parts each, and
+ * then nothing more in this session, also when the display changes. A change during the second time is sent and
+ * does not start the count again. The RGB keys still reach the other half as behaviors, so it follows them as
+ * before. A new session after the cable was out tries three times again.
+ */
+
+&kscan {
+    events = <
+        /* The first event waits its time twice, so start with releases that do nothing */
+        /* 10 ms */ RELEASE(KEY_UNLOCK, 10)
+        /* 20 ms */ RELEASE(KEY_UNLOCK, 580)
+        /* 600 ms */ PRESS(KEY_BRIGHTER, 10)
+        /* 610 ms */ RELEASE(KEY_BRIGHTER, 790)
+        /* 1400 ms */ PRESS(KEY_BRIGHTER, 10)
+        /* 1410 ms */ RELEASE(KEY_BRIGHTER, 10)
+    >;
+};
+
+&studio_test {
+    /* request_id: 1 settings { write_slot { feature: FEATURE_LED_COLORS slot: 0 led_layer_colors { colors: "\001\002\003\004\005\006\007\010\011\012\013\014\015\016\017\000" } } } */
+    request_100 {
+        at-ms = <100>;
+        frame = [ab 08 01 aa 06 18 1a 16 08 06 32 12 0a 10 01 02 03 04 05 06 07 08 09 0a 0b 0c 0d 0e 0f 00 ad];
+    };
+
+    set_split_cable_300 {
+        at-ms = <300>;
+        command = "set-split-cable";
+        args = <1>;
+    };
+
+    log_split_1300 {
+        at-ms = <1300>;
+        command = "log-split";
+    };
+
+    log_split_1600 {
+        at-ms = <1600>;
+        command = "log-split";
+    };
+
+    set_split_cable_1700 {
+        at-ms = <1700>;
+        command = "set-split-cable";
+        args = <0>;
+    };
+
+    set_split_cable_1800 {
+        at-ms = <1800>;
+        command = "set-split-cable";
+        args = <1>;
+    };
+
+    log_split_2800 {
+        at-ms = <2800>;
+        command = "log-split";
+    };
+
+    exit_2900 {
+        at-ms = <2900>;
+        command = "exit";
+    };
+};

@@ -1,0 +1,63 @@
+#include "../link_board.dtsi"
+
+/*
+ * The LED status that answers the display is lost on its way. After ten polls without it this half sends the whole
+ * display again, and the second answer arrives. Later every answer is lost. A change of the brightness is sent,
+ * then the whole display twice more, and then this half stops. The next change starts again, since the other half
+ * has answered before in this session.
+ */
+
+&kscan {
+    events = <
+        /* The first event waits its time twice, so start with releases that do nothing */
+        /* 10 ms */ RELEASE(KEY_UNLOCK, 10)
+        /* 20 ms */ RELEASE(KEY_UNLOCK, 990)
+        /* 1010 ms */ PRESS(KEY_BRIGHTER, 10)
+        /* 1020 ms */ RELEASE(KEY_BRIGHTER, 990)
+        /* 2010 ms */ PRESS(KEY_BRIGHTER, 10)
+        /* 2020 ms */ RELEASE(KEY_BRIGHTER, 10)
+    >;
+};
+
+&studio_test {
+    /* request_id: 1 settings { write_slot { feature: FEATURE_LED_COLORS slot: 0 led_layer_colors { colors: "\001\002\003\004\005\006\007\010\011\012\013\014\015\016\017\000" } } } */
+    request_100 {
+        at-ms = <100>;
+        frame = [ab 08 01 aa 06 18 1a 16 08 06 32 12 0a 10 01 02 03 04 05 06 07 08 09 0a 0b 0c 0d 0e 0f 00 ad];
+    };
+
+    set_split_right_200 {
+        at-ms = <200>;
+        command = "set-split-right";
+        args = <1 255>;
+    };
+
+    set_split_cable_300 {
+        at-ms = <300>;
+        command = "set-split-cable";
+        args = <1>;
+    };
+
+    lose_split_led_350 {
+        at-ms = <350>;
+        command = "lose-split-led";
+        args = <0 1>;
+    };
+
+    lose_split_led_1000 {
+        at-ms = <1000>;
+        command = "lose-split-led";
+        args = <0 10>;
+    };
+
+    lose_split_led_2000 {
+        at-ms = <2000>;
+        command = "lose-split-led";
+        args = <0 0>;
+    };
+
+    exit_2500 {
+        at-ms = <2500>;
+        command = "exit";
+    };
+};

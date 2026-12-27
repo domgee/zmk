@@ -1,0 +1,32 @@
+/*
+ * Copyright (c) 2026 The ZMK Contributors
+ *
+ * SPDX-License-Identifier: MIT
+ */
+
+/*
+ * The test board with the cable to the other half, which has 20 LEDs here, so its picture travels
+ * in two parts. Its LEDs are under the right four keys of both rows, each key with several LEDs.
+ * A test turns the model of the other half on with set-split-right.
+ */
+
+#include "colors_keymap.dtsi"
+
+/ {
+    split_uart: split_uart {
+        compatible = "zephyr,uart-emul";
+        current-speed = <0>;
+        tx-fifo-size = <4096>;
+    };
+
+    wired_split {
+        compatible = "zmk,wired-split";
+        device = <&split_uart>;
+        half-duplex;
+        detect-gpios = <&gpio0 1 GPIO_ACTIVE_HIGH>;
+    };
+
+    led_map {
+        peripheral-leds = <4 5 6 7 12 13 14 15 4 5 6 7 12 13 14 15 4 5 6 7>;
+    };
+};

@@ -1,0 +1,63 @@
+#include "../link_board.dtsi"
+
+/*
+ * The fast link is asked for only while the other half gives light from a picture. It ends when the LEDs are
+ * switched off, when a layer makes all LEDs of that half black, with a built-in effect, at the timeout and while
+ * the battery key of this half shows digits that are all on this half. It comes back with the layer colors, the key
+ * that wakes the LEDs and the release of the battery key.
+ */
+
+&kscan {
+    events = <
+        /* The first event waits its time twice, so start with releases that do nothing */
+        /* 10 ms */ RELEASE(KEY_UNLOCK, 10)
+        /* 20 ms */ RELEASE(KEY_UNLOCK, 480)
+        /* 500 ms */ PRESS(KEY_TOGGLE, 10)
+        /* 510 ms */ RELEASE(KEY_TOGGLE, 190)
+        /* 700 ms */ PRESS(KEY_TOGGLE, 10)
+        /* 710 ms */ RELEASE(KEY_TOGGLE, 190)
+        /* 900 ms */ PRESS(KEY_LAYER_2, 10)
+        /* 910 ms */ RELEASE(KEY_LAYER_2, 190)
+        /* 1100 ms */ PRESS(KEY_LAYER_2, 10)
+        /* 1110 ms */ RELEASE(KEY_LAYER_2, 190)
+        /* 1300 ms */ PRESS(KEY_NEXT_EFFECT, 10)
+        /* 1310 ms */ RELEASE(KEY_NEXT_EFFECT, 90)
+        /* 1400 ms */ PRESS(KEY_NEXT_EFFECT, 10)
+        /* 1410 ms */ RELEASE(KEY_NEXT_EFFECT, 90)
+        /* 1500 ms */ PRESS(KEY_NEXT_EFFECT, 10)
+        /* 1510 ms */ RELEASE(KEY_NEXT_EFFECT, 90)
+        /* 1600 ms */ PRESS(KEY_NEXT_EFFECT, 10)
+        /* 1610 ms */ RELEASE(KEY_NEXT_EFFECT, 90)
+        /* 1700 ms */ PRESS(KEY_NEXT_EFFECT, 10)
+        /* 1710 ms */ RELEASE(KEY_NEXT_EFFECT, 5290)
+        /* 7000 ms */ PRESS(KEY_A, 10)
+        /* 7010 ms */ RELEASE(KEY_A, 190)
+        /* 7200 ms */ PRESS(KEY_LEFT_BATTERY, 200)
+        /* 7400 ms */ RELEASE(KEY_LEFT_BATTERY, 10)
+    >;
+};
+
+&studio_test {
+    /* request_id: 1 settings { write_slot { feature: FEATURE_LED_COLORS slot: 0 led_layer_colors { colors: "\001\002\003\004\005\006\007\010\011\012\013\014\015\016\017\000" } } } */
+    request_100 {
+        at-ms = <100>;
+        frame = [ab 08 01 aa 06 18 1a 16 08 06 32 12 0a 10 01 02 03 04 05 06 07 08 09 0a 0b 0c 0d 0e 0f 00 ad];
+    };
+
+    /* request_id: 2 settings { write_slot { feature: FEATURE_LED_COLORS slot: 2 led_layer_colors { colors: "\001\001\001\001\000\000\000\000\001\001\001\001\000\000\000\000" } } } */
+    request_110 {
+        at-ms = <110>;
+        frame = [ab 08 02 aa 06 1a 1a 18 08 06 10 02 32 12 0a 10 01 01 01 01 00 00 00 00 01 01 01 01 00 00 00 00 ad];
+    };
+
+    /* request_id: 3 settings { write_slot { feature: FEATURE_LED_OPTIONS slot: 0 led_options { timeout_s: 5 digit_positions: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9] tens_color: 10 ones_color: 6 both_color: 4 background_color: 255 } } } */
+    request_120 {
+        at-ms = <120>;
+        frame = [ab 08 03 aa 06 1d 1a 1b 08 08 42 17 08 05 12 0a 00 01 02 03 04 05 06 07 08 09 18 0a 20 06 28 04 30 ff 01 ad];
+    };
+
+    exit_7600 {
+        at-ms = <7600>;
+        command = "exit";
+    };
+};

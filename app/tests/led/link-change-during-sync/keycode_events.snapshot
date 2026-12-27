@@ -1,0 +1,42 @@
+link fast
+boot 0 usb reply ab0a070801aa06021800ad
+boot 0 usb reply ab12042a020801ad
+boot 0 usb reply ab0a070802aa06021800ad
+boot 0 ble LED session starts
+link session over Bluetooth
+boot 0 ble takes LED part 2 0 generation 1 of 20 bytes
+boot 0 ble sent LED part 2 0 generation 1
+boot 0 ble takes LED part 2 1 generation 1 of 20 bytes
+boot 0 ble sent LED part 2 1 generation 1
+boot 0 ble takes LED part 2 2 generation 1 of 20 bytes
+boot 0 ble sent LED part 2 2 generation 1
+boot 0 ble takes LED part 3 0 generation 2 of 20 bytes
+boot 0 ble sent LED part 3 0 generation 2
+boot 0 ble takes LED part 3 0 generation 4 of 20 bytes
+boot 0 ble sent LED part 3 0 generation 4
+boot 0 ble takes LED part 3 1 generation 4 of 8 bytes
+link slow
+boot 0 ble sent LED part 3 1 generation 4
+boot 0 ble takes LED part 1 0 generation 6 of 16 bytes
+boot 0 ble sent LED part 1 0 generation 6
+boot 0 ble has no LED part to take
+link fast
+boot 0 ble takes LED part 3 0 generation 7 of 20 bytes
+boot 0 ble failed to send LED part 3 0, tries again
+boot 0 ble takes LED part 3 0 generation 7 of 20 bytes
+boot 0 ble failed to send LED part 3 0, tries again
+boot 0 ble takes LED part 3 0 generation 7 of 20 bytes
+link stopped after 3 failed writes
+boot 0 ble failed to send LED part 3 0, gives up
+boot 0 ble has no LED part to take
+boot 0 ble takes LED part 2 0 generation 9 of 20 bytes
+boot 0 ble LED session ends
+boot 0 ble has no LED part to take
+boot 0 ble LED session starts
+link session over Bluetooth
+boot 0 ble takes LED part 2 0 generation 12 of 20 bytes
+boot 0 ble LED session starts
+link session over Bluetooth
+boot 0 ble sent LED part 2 0 generation 12
+boot 0 ble takes LED part 2 0 generation 12 of 20 bytes
+boot 0 exit

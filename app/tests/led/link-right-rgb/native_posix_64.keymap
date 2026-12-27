@@ -1,0 +1,94 @@
+#include "../link_board.dtsi"
+
+/*
+ * Before the first state of a session an RGB command runs on the other half as with older firmware, and that half
+ * shows its own RGB state. From the first state on the commands are ignored, since the state has all values. The
+ * command that turns the LEDs on asks for the low battery warning. When it comes while the LEDs are dark, it waits
+ * up to a second for the state that lights them. After the link is lost the commands run again.
+ */
+
+&kscan {
+    events = <
+        /* The first event waits its time twice, so start with releases that do nothing */
+        /* 10 ms */ RELEASE(KEY_UNLOCK, 10)
+        /* 20 ms */ RELEASE(KEY_UNLOCK, 10)
+    >;
+};
+
+&studio_test {
+    set_split_right_100 {
+        at-ms = <100>;
+        command = "set-split-right";
+        args = <1 255>;
+    };
+
+    send_right_rgb_200 {
+        at-ms = <200>;
+        command = "send-right-rgb";
+        args = <1>;
+    };
+
+    receive_led_state_210 {
+        at-ms = <210>;
+        command = "receive-led-state";
+        args = <1 0 0 0 0>;
+    };
+
+    send_right_rgb_220 {
+        at-ms = <220>;
+        command = "send-right-rgb";
+        args = <3>;
+    };
+
+    send_right_rgb_230 {
+        at-ms = <230>;
+        command = "send-right-rgb";
+        args = <1>;
+    };
+
+    receive_led_state_300 {
+        at-ms = <300>;
+        command = "receive-led-state";
+        args = <2 1 0 0 0>;
+    };
+
+    send_right_rgb_310 {
+        at-ms = <310>;
+        command = "send-right-rgb";
+        args = <1>;
+    };
+
+    receive_led_state_400 {
+        at-ms = <400>;
+        command = "receive-led-state";
+        args = <3 0 0 0 0>;
+    };
+
+    send_right_rgb_410 {
+        at-ms = <410>;
+        command = "send-right-rgb";
+        args = <1>;
+    };
+
+    receive_led_state_1500 {
+        at-ms = <1500>;
+        command = "receive-led-state";
+        args = <4 1 0 0 0>;
+    };
+
+    restart_split_right_1600 {
+        at-ms = <1600>;
+        command = "restart-split-right";
+    };
+
+    send_right_rgb_1610 {
+        at-ms = <1610>;
+        command = "send-right-rgb";
+        args = <2>;
+    };
+
+    exit_1700 {
+        at-ms = <1700>;
+        command = "exit";
+    };
+};

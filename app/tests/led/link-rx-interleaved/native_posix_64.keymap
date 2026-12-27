@@ -1,0 +1,106 @@
+#include "../link_board.dtsi"
+
+/*
+ * The parts of a palette and a picture come mixed and both are complete at the end. A part of another generation
+ * starts its palette again, and so does the first part of the same generation, since the sender always starts a
+ * palette at its first part. The state that names the new palette is shown when that palette is complete.
+ */
+
+&kscan {
+    events = <
+        /* The first event waits its time twice, so start with releases that do nothing */
+        /* 10 ms */ RELEASE(KEY_UNLOCK, 10)
+        /* 20 ms */ RELEASE(KEY_UNLOCK, 10)
+    >;
+};
+
+&studio_test {
+    set_split_right_100 {
+        at-ms = <100>;
+        command = "set-split-right";
+        args = <1 255>;
+    };
+
+    receive_led_part_200 {
+        at-ms = <200>;
+        command = "receive-led-part";
+        args = <2 0 1 0 16>;
+    };
+
+    receive_led_part_210 {
+        at-ms = <210>;
+        command = "receive-led-part";
+        args = <3 0 2 0 16>;
+    };
+
+    receive_led_part_220 {
+        at-ms = <220>;
+        command = "receive-led-part";
+        args = <2 1 1 16 16>;
+    };
+
+    receive_led_part_230 {
+        at-ms = <230>;
+        command = "receive-led-part";
+        args = <3 1 2 0 4>;
+    };
+
+    receive_led_state_240 {
+        at-ms = <240>;
+        command = "receive-led-state";
+        args = <3 2 0 1 2>;
+    };
+
+    receive_led_part_250 {
+        at-ms = <250>;
+        command = "receive-led-part";
+        args = <2 2 1 32 16>;
+    };
+
+    receive_led_part_300 {
+        at-ms = <300>;
+        command = "receive-led-part";
+        args = <2 0 4 100 16>;
+    };
+
+    receive_led_part_310 {
+        at-ms = <310>;
+        command = "receive-led-part";
+        args = <2 1 5 116 16>;
+    };
+
+    receive_led_part_320 {
+        at-ms = <320>;
+        command = "receive-led-part";
+        args = <2 2 5 132 16>;
+    };
+
+    receive_led_state_330 {
+        at-ms = <330>;
+        command = "receive-led-state";
+        args = <6 2 0 5 2>;
+    };
+
+    receive_led_part_340 {
+        at-ms = <340>;
+        command = "receive-led-part";
+        args = <2 0 5 100 16>;
+    };
+
+    receive_led_part_350 {
+        at-ms = <350>;
+        command = "receive-led-part";
+        args = <2 1 5 116 16>;
+    };
+
+    receive_led_part_360 {
+        at-ms = <360>;
+        command = "receive-led-part";
+        args = <2 2 5 132 16>;
+    };
+
+    exit_500 {
+        at-ms = <500>;
+        command = "exit";
+    };
+};

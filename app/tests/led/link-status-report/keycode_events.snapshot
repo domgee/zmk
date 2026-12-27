@@ -1,0 +1,76 @@
+display dark
+right state: effect 0, color 0 100 16, speed 3
+right dark
+display dark
+display dark
+display layers
+right palette 0,0,0 255,255,255 255,0,0 255,96,0 255,200,0 128,255,0 0,255,0 0,255,128 0,255,255 0,128,255 0,0,255 128,0,255 255,0,255 255,0,128 255,160,64 64,64,64
+right picture 1x5 1x6 1x7 1x8 1x13 1x14 1x15 1x0 1x5 1x6 1x7 1x8 1x13 1x14 1x15 1x0 1x5 1x6 1x7 1x8
+link fast
+boot 0 usb reply ab0a070801aa06021800ad
+boot 0 usb reply ab12042a020801ad
+boot 0 split cable in
+link session over the cable
+link stopped without an answer
+boot 0 split sent LED part 2 0 of 20 bytes
+boot 0 split sent LED part 2 1 of 20 bytes
+boot 0 split sent LED part 2 2 of 20 bytes
+boot 0 split sent LED part 3 0 of 20 bytes
+boot 0 split sent LED part 3 1 of 8 bytes
+boot 0 split sent LED part 1 0 of 16 bytes
+boot 0 split sent LED part 2 0 of 20 bytes
+boot 0 split sent LED part 2 1 of 20 bytes
+boot 0 split sent LED part 2 2 of 20 bytes
+boot 0 split sent LED part 3 0 of 20 bytes
+boot 0 split sent LED part 3 1 of 8 bytes
+boot 0 split sent LED part 1 0 of 16 bytes
+boot 0 split sent LED part 2 0 of 20 bytes
+boot 0 split sent LED part 2 1 of 20 bytes
+boot 0 split sent LED part 2 2 of 20 bytes
+boot 0 split sent LED part 3 0 of 20 bytes
+boot 0 split sent LED part 3 1 of 8 bytes
+boot 0 split sent LED part 1 0 of 16 bytes
+boot 0 split sent some polls
+boot 0 split LED status 999, battery 80
+link status 999
+display layers
+boot 0 split sent some polls
+display battery
+right picture 20x-, forced
+link slow
+boot 0 split sent LED part 2 0 of 20 bytes
+boot 0 split sent LED part 2 1 of 20 bytes
+boot 0 split sent LED part 2 2 of 20 bytes
+boot 0 split sent some polls
+display layers
+right picture 1x5 1x6 1x7 1x8 1x13 1x14 1x15 1x0 1x5 1x6 1x7 1x8 1x13 1x14 1x15 1x0 1x5 1x6 1x7 1x8
+link fast
+link stopped without an answer
+boot 0 split sent LED part 3 0 of 20 bytes
+boot 0 split sent LED part 3 1 of 8 bytes
+boot 0 split sent LED part 1 0 of 16 bytes
+boot 0 split sent LED part 3 0 of 20 bytes
+boot 0 split sent LED part 3 1 of 8 bytes
+boot 0 split sent LED part 1 0 of 16 bytes
+boot 0 split sent LED part 2 0 of 20 bytes
+boot 0 split sent LED part 2 1 of 20 bytes
+boot 0 split sent LED part 2 2 of 20 bytes
+boot 0 split sent LED part 3 0 of 20 bytes
+boot 0 split sent LED part 3 1 of 8 bytes
+boot 0 split sent LED part 1 0 of 16 bytes
+boot 0 split sent LED part 2 0 of 20 bytes
+boot 0 split sent LED part 2 1 of 20 bytes
+boot 0 split sent LED part 2 2 of 20 bytes
+boot 0 split sent LED part 3 0 of 20 bytes
+boot 0 split sent LED part 3 1 of 8 bytes
+boot 0 split sent LED part 1 0 of 16 bytes
+boot 0 split sent some polls
+boot 0 split LED status 0, battery 255
+link status 0
+boot 0 split sent LED part 2 0 of 20 bytes
+boot 0 split sent LED part 2 1 of 20 bytes
+boot 0 split sent LED part 2 2 of 20 bytes
+boot 0 split sent LED part 3 0 of 20 bytes
+boot 0 split sent LED part 3 1 of 8 bytes
+boot 0 split sent some polls
+boot 0 exit

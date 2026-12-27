@@ -1,0 +1,61 @@
+#include "../link_board.dtsi"
+
+/*
+ * Only what changed is sent. A layer with other colors sends the two parts of the picture and the state, a changed
+ * palette color the three parts of the palette and the state, and the brightness key the state alone. A key without
+ * an effect on the LEDs sends nothing. A layer that goes on and off again within two polls sends one part of its
+ * picture, which the picture after it replaces, so the other half never shows it.
+ */
+
+&kscan {
+    events = <
+        /* The first event waits its time twice, so start with releases that do nothing */
+        /* 10 ms */ RELEASE(KEY_UNLOCK, 10)
+        /* 20 ms */ RELEASE(KEY_UNLOCK, 680)
+        /* 700 ms */ PRESS(KEY_LAYER_1, 200)
+        /* 900 ms */ RELEASE(KEY_LAYER_1, 400)
+        /* 1300 ms */ PRESS(KEY_BRIGHTER, 10)
+        /* 1310 ms */ RELEASE(KEY_BRIGHTER, 190)
+        /* 1500 ms */ PRESS(KEY_A, 10)
+        /* 1510 ms */ RELEASE(KEY_A, 190)
+        /* 1700 ms */ PRESS(KEY_LAYER_1, 2)
+        /* 1702 ms */ RELEASE(KEY_LAYER_1, 10)
+    >;
+};
+
+&studio_test {
+    /* request_id: 1 settings { write_slot { feature: FEATURE_LED_COLORS slot: 0 led_layer_colors { colors: "\001\002\003\004\005\006\007\010\011\012\013\014\015\016\017\000" } } } */
+    request_100 {
+        at-ms = <100>;
+        frame = [ab 08 01 aa 06 18 1a 16 08 06 32 12 0a 10 01 02 03 04 05 06 07 08 09 0a 0b 0c 0d 0e 0f 00 ad];
+    };
+
+    /* request_id: 2 settings { write_slot { feature: FEATURE_LED_COLORS slot: 1 led_layer_colors { colors: "\002\002\002\002\002\002\002\002\002\002\002\002\002\002\002\002" } } } */
+    request_110 {
+        at-ms = <110>;
+        frame = [ab 08 02 aa 06 1a 1a 18 08 06 10 01 32 12 0a 10 02 02 02 02 02 02 02 02 02 02 02 02 02 02 02 02 ad];
+    };
+
+    set_split_right_200 {
+        at-ms = <200>;
+        command = "set-split-right";
+        args = <1 255>;
+    };
+
+    set_split_cable_300 {
+        at-ms = <300>;
+        command = "set-split-cable";
+        args = <1>;
+    };
+
+    /* request_id: 3 settings { write_slot { feature: FEATURE_LED_PALETTE slot: 0 led_palette { rgb: "\000\000\000\377\377\377\377\000\000\377\140\000\377\310\000\012\024\036\000\377\000\000\377\200\000\377\377\000\200\377\000\000\377\200\000\377\377\000\377\377\000\200\377\240\100\100\100\100" } } } */
+    request_1100 {
+        at-ms = <1100>;
+        frame = [ab 08 03 aa 06 38 1a 36 08 07 3a 32 0a 30 00 00 00 ff ff ff ff 00 00 ff 60 00 ff c8 00 0a 14 1e 00 ff 00 00 ff 80 00 ff ff 00 80 ff 00 00 ff 80 00 ff ff 00 ff ff 00 80 ff a0 40 40 40 40 ad];
+    };
+
+    exit_2000 {
+        at-ms = <2000>;
+        command = "exit";
+    };
+};

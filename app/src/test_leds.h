@@ -37,6 +37,11 @@ struct zmk_led_display;
  */
 void zmk_test_leds_log_peripheral(const struct zmk_led_display *display, size_t led_count);
 
+/**
+ * @brief Log a display that the model of the peripheral half shows, with "shown" in front.
+ */
+void zmk_test_leds_log_shown(const struct zmk_led_display *display);
+
 #endif // IS_ENABLED(CONFIG_ZMK_LED_COLORS)
 
 /**

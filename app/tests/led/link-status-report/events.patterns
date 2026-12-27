@@ -1,0 +1,5 @@
+s/.*studio_test: //p
+s/.*led_test: \(shown\|right\)/\1/p
+s/.*LED display: /display /p
+s/.*LED link: /link /p
+s/.*hid_listener_keycode_//p
