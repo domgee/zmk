@@ -1,0 +1,75 @@
+#include "../led_keymap.dtsi"
+
+/*
+ * Sleep cuts the power and suspends the bus of a lit color. When the sleep is aborted, the next key
+ * brings the light back. A new color from before that key waits for it, and not even a forced picture
+ * is drawn.
+ */
+
+&kscan {
+    events = <
+        /* 90 ms */
+        FIRST_TAP(KEY_NEXT_EFFECT, 90, 110)
+        /* 200 ms */
+        TAP(KEY_ON, 4800)
+        /* 5000 ms */
+        TAP(KEY_A, 100)
+    >;
+};
+
+&studio_test {
+    log_leds_400 {
+        at-ms = <400>;
+        command = "log-leds";
+    };
+
+    block_sleep_500 {
+        at-ms = <500>;
+        command = "block-sleep";
+        args = <1>;
+    };
+
+    log_leds_4100 {
+        at-ms = <4100>;
+        command = "log-leds";
+    };
+
+    set_led_display_4200 {
+        at-ms = <4200>;
+        command = "set-led-display";
+        args = <0 0 0 0 3>;
+    };
+
+    set_led_display_4300 {
+        at-ms = <4300>;
+        command = "set-led-display";
+        args = <3 1 2 1 0>;
+    };
+
+    set_led_display_4500 {
+        at-ms = <4500>;
+        command = "set-led-display";
+        args = <0 0 0 0 0>;
+    };
+
+    log_leds_4900 {
+        at-ms = <4900>;
+        command = "log-leds";
+    };
+
+    log_leds_5400 {
+        at-ms = <5400>;
+        command = "log-leds";
+    };
+
+    block_sleep_5500 {
+        at-ms = <5500>;
+        command = "block-sleep";
+        args = <0>;
+    };
+
+    exit_20000 {
+        at-ms = <20000>;
+        command = "exit";
+    };
+};

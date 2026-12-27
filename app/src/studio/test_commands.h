@@ -31,6 +31,8 @@ enum test_command {
     COMMAND_log_leds,
     COMMAND_set_led_display,
     COMMAND_put_underglow_state,
+    COMMAND_fail_led_bus,
+    COMMAND_block_sleep,
     COMMAND_set_battery,
     COMMAND_exit,
 

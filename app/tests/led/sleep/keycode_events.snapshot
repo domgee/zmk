@@ -1,0 +1,36 @@
+power is off
+power is off
+bus off
+battery event 100
+key 1
+key 9
+bus on
+power is on
+frame 8x20,0,0
+same frame 2 more times
+power on, bus on, timer stopped, tick none
+sleep blocked
+save power as off
+save underglow
+power is off
+bus off
+sleep aborted
+sleep aborted
+power off, bus off, timer stopped, tick none
+display 0 0 0 0 3: 0
+display 3 1 2 1 0: 0
+display 0 0 0 0 0: 0
+power off, bus off, timer stopped, tick none
+sleep aborted
+key 14
+bus on
+power is on
+frame 8x0,0,53
+same frame 2 more times
+power on, bus on, timer stopped, tick none
+sleep allowed
+power is off
+bus off
+power is off
+power off, bus off, timer stopped, tick pending
+asleep

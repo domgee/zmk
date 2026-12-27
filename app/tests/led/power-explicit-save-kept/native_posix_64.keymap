@@ -1,65 +1,85 @@
 #include "../led_keymap.dtsi"
 
 /*
- * The external power keys still save what they set. The next frame brings the power in line with the
- * LEDs: off when it was switched on while they are dark, and on when it was switched off while they
- * are lit.
+ * The external power keys still save what they set. The power is brought in line with the LEDs at
+ * once, also when no frame is due: off when it was switched on while they are dark, and on when it was
+ * switched off while they are lit.
  */
 
 &kscan {
     events = <
         /* 100 ms */
-        FIRST_TAP(KEY_POWER_ON, 100, 200)
-        /* 300 ms */
-        TAP(KEY_BRIGHTER, 900)
-        /* 1200 ms */
+        FIRST_TAP(KEY_POWER_ON, 100, 900)
+        /* 1000 ms */
         TAP(KEY_NEXT_EFFECT, 100)
-        /* 1300 ms */
-        TAP(KEY_ON, 300)
-        /* 1600 ms */
-        TAP(KEY_POWER_OFF, 200)
-        /* 1800 ms */
-        TAP(KEY_BRIGHTER, 900)
-        /* 2700 ms */
-        TAP(KEY_POWER_ON, 100)
-        /* 2800 ms */
+        /* 1100 ms */
+        TAP(KEY_ON, 900)
+        /* 2000 ms */
+        TAP(KEY_POWER_OFF, 1000)
+        /* 3000 ms */
+        TAP(KEY_POWER_ON, 1000)
+        /* 4000 ms */
+        TAP(KEY_POWER_TOGGLE, 1000)
+        /* 5000 ms */
+        TAP(KEY_POWER_TOGGLE, 100)
+        /* 5100 ms */
         TAP(KEY_OFF, 100)
     >;
 };
 
 &studio_test {
-    log_leds_200_boot_0 {
-        at-ms = <200>;
+    log_leds_110_boot_0 {
+        at-ms = <110>;
         command = "log-leds";
     };
 
-    log_leds_400_boot_0 {
-        at-ms = <400>;
+    log_leds_900_boot_0 {
+        at-ms = <900>;
         command = "log-leds";
     };
 
-    log_leds_1500_boot_0 {
-        at-ms = <1500>;
+    log_leds_1900_boot_0 {
+        at-ms = <1900>;
         command = "log-leds";
     };
 
-    log_leds_1700_boot_0 {
-        at-ms = <1700>;
+    log_leds_2010_boot_0 {
+        at-ms = <2010>;
         command = "log-leds";
     };
 
-    log_leds_2100_boot_0 {
-        at-ms = <2100>;
+    log_leds_2050_boot_0 {
+        at-ms = <2050>;
         command = "log-leds";
     };
 
-    log_leds_2900_boot_0 {
-        at-ms = <2900>;
+    log_leds_2500_boot_0 {
+        at-ms = <2500>;
         command = "log-leds";
     };
 
-    exit_4000_boot_0 {
-        at-ms = <4000>;
+    log_leds_3010_boot_0 {
+        at-ms = <3010>;
+        command = "log-leds";
+    };
+
+    log_leds_3500_boot_0 {
+        at-ms = <3500>;
+        command = "log-leds";
+    };
+
+    log_leds_4500_boot_0 {
+        at-ms = <4500>;
+        command = "log-leds";
+    };
+
+    log_leds_5500_boot_0 {
+        at-ms = <5500>;
+        command = "log-leds";
+    };
+
+    exit_6000_boot_0 {
+        at-ms = <6000>;
         command = "exit";
     };
 

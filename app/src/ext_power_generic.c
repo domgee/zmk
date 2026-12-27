@@ -17,6 +17,7 @@
 #include <drivers/ext_power.h>
 
 #include <zmk/ext_power_generic.h>
+#include <zmk/rgb_underglow.h>
 
 #if DT_HAS_COMPAT_STATUS_OKAY(DT_DRV_COMPAT)
 
@@ -34,7 +35,9 @@ struct ext_power_generic_data {
     bool status;
     // Real state of the pins, which zmk_ext_power_generic_set_unsaved changes too
     bool is_on;
-    // Keep the pins and is_on in step when two threads switch the power
+    // Uptime of the last change from off to on
+    int64_t on_since;
+    // Keep the pins, is_on and on_since in step when two threads switch the power
     struct k_mutex lock;
 #if IS_ENABLED(CONFIG_SETTINGS)
     bool settings_init;
@@ -81,6 +84,10 @@ static int set_pins(const struct device *dev, bool on) {
     }
 
     if (err == 0) {
+        if (on && !data->is_on) {
+            data->on_since = k_uptime_get();
+        }
+
         data->is_on = on;
         LOG_DBG("External power is %s", on ? "on" : "off");
     }
@@ -90,28 +97,35 @@ static int set_pins(const struct device *dev, bool on) {
     return err;
 }
 
-static int ext_power_generic_enable(const struct device *dev) {
+static int save_request(const struct device *dev, bool on) {
     struct ext_power_generic_data *data = dev->data;
 
+    data->status = on;
+
+#if IS_ENABLED(CONFIG_ZMK_LED_COLORS)
+    // The LEDs can need the power in the other state
+    zmk_rgb_underglow_power_changed();
+#endif // IS_ENABLED(CONFIG_ZMK_LED_COLORS)
+
+    return ext_power_save_state();
+}
+
+static int ext_power_generic_enable(const struct device *dev) {
     int err = set_pins(dev, true);
     if (err) {
         return err;
     }
 
-    data->status = true;
-    return ext_power_save_state();
+    return save_request(dev, true);
 }
 
 static int ext_power_generic_disable(const struct device *dev) {
-    struct ext_power_generic_data *data = dev->data;
-
     int err = set_pins(dev, false);
     if (err) {
         return err;
     }
 
-    data->status = false;
-    return ext_power_save_state();
+    return save_request(dev, false);
 }
 
 int zmk_ext_power_generic_set_unsaved(const struct device *dev, bool on) {
@@ -121,6 +135,16 @@ int zmk_ext_power_generic_set_unsaved(const struct device *dev, bool on) {
 bool zmk_ext_power_generic_is_on(const struct device *dev) {
     const struct ext_power_generic_data *data = dev->data;
     return data->is_on;
+}
+
+int64_t zmk_ext_power_generic_on_since(const struct device *dev) {
+    struct ext_power_generic_data *data = dev->data;
+
+    k_mutex_lock(&data->lock, K_FOREVER);
+    int64_t on_since = data->on_since;
+    k_mutex_unlock(&data->lock);
+
+    return on_since;
 }
 
 static int ext_power_generic_get(const struct device *dev) {

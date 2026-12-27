@@ -448,6 +448,12 @@ static void test_item_cb(struct k_work *work) {
     case COMMAND_put_underglow_state:
         zmk_test_leds_put_state(item->args);
         break;
+    case COMMAND_fail_led_bus:
+        zmk_test_leds_fail_bus(item->args[0]);
+        break;
+    case COMMAND_block_sleep:
+        zmk_test_leds_block_sleep(item->args[0] != 0);
+        break;
 #if IS_ENABLED(CONFIG_ZMK_LED_COLORS)
     case COMMAND_set_led_display:
         zmk_test_leds_set_display(item->args);

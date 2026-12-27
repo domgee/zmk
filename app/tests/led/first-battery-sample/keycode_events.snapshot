@@ -1,10 +1,26 @@
 power is off
 power is off
 bus off
-key 14
+key 1
+key 9
+bus on
+power is on
+frame 8x20,0,0
 save power as off
+save underglow
+same frame 2 more times
+power on, bus on, timer stopped, tick none
 battery level 0
 battery event 0
+frame 8x0,0,0
+power is off
+bus off
+power off, bus off, timer stopped, tick none
 battery level 40
 battery event 40
+bus on
+power is on
+frame 8x20,0,0
+same frame 2 more times
+power on, bus on, timer stopped, tick none
 boot 0 exit

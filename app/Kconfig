@@ -388,6 +388,8 @@ config ZMK_TEST_LED_STRIP
     default y
     depends on ARCH_POSIX && DT_HAS_ZMK_TEST_LED_STRIP_ENABLED
     select GPIO
+    # For the tests of sleep. The driver ends the boot instead.
+    select HAS_POWEROFF
 
 endif # ZMK_RGB_UNDERGLOW
 

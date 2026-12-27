@@ -1,0 +1,55 @@
+#include "../led_keymap.dtsi"
+
+/*
+ * Earlier firmware saved the external power as on, and the settings switch it on before the first
+ * frame. That frame is still sent twice more, since the LEDs just got their power.
+ */
+
+&led_strip {
+    /* Longer than the time after power on in which frames are sent again */
+    init-delay-ms = <200>;
+};
+
+&kscan {
+    events = <
+        /* 1000 ms */
+        FIRST_TAP(KEY_POWER_ON, 1000, 1010)
+    >;
+};
+
+&studio_test {
+    put_underglow_state_1800_boot_0 {
+        at-ms = <1800>;
+        command = "put-underglow-state";
+        args = <1 0 16 1 0>;
+    };
+
+    exit_1900_boot_0 {
+        at-ms = <1900>;
+        command = "exit";
+    };
+
+    log_leds_220_boot_1 {
+        at-ms = <220>;
+        boot = <1>;
+        command = "log-leds";
+    };
+
+    log_leds_280_boot_1 {
+        at-ms = <280>;
+        boot = <1>;
+        command = "log-leds";
+    };
+
+    log_leds_500_boot_1 {
+        at-ms = <500>;
+        boot = <1>;
+        command = "log-leds";
+    };
+
+    exit_550_boot_1 {
+        at-ms = <550>;
+        boot = <1>;
+        command = "exit";
+    };
+};

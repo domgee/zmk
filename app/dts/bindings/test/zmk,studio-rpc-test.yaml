@@ -90,6 +90,8 @@ child-binding:
         put-underglow-state <on effect brightness version layers>: write the saved underglow as after
           an earlier boot. The version and the layers are those of the saved choice of the effect key,
           and version 0 leaves it out, as firmware without the layer colors does.
+        fail-led-bus <n>: the next n calls to resume the bus of the test LED strip fail.
+        block-sleep <0|1>: whether the test LED strip refuses to be suspended, which aborts sleep.
         set-battery <level>: the level from the next sample on, or 255 when it cannot be read.
         exit: end this boot. Every boot needs one, unless it ends with a restart to the bootloader.
 
@@ -158,6 +160,8 @@ child-binding:
         - log-leds
         - set-led-display
         - put-underglow-state
+        - fail-led-bus
+        - block-sleep
         - set-battery
         - exit
         - log-store

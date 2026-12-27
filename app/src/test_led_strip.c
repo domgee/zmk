@@ -7,6 +7,7 @@
 #define DT_DRV_COMPAT zmk_test_led_strip
 
 #include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
 
 #include <zephyr/device.h>
@@ -18,7 +19,9 @@
 #include <zephyr/logging/log.h>
 #include <zephyr/pm/device.h>
 #include <zephyr/settings/settings.h>
+#include <zephyr/sys/poweroff.h>
 
+#include <zmk/hid_indicators.h>
 #include <zmk/rgb_underglow.h>
 #include <zmk/split/transport/central.h>
 #include <zmk/usb.h>
@@ -116,12 +119,39 @@ static const struct led_strip_driver_api test_strip_api = {
     .update_channels = test_strip_update_channels,
 };
 
-DEVICE_DT_INST_DEFINE(0, NULL, NULL, NULL, NULL, POST_KERNEL, CONFIG_LED_STRIP_INIT_PRIORITY,
-                      &test_strip_api);
+static bool is_sleep_blocked;
+
+void zmk_test_leds_block_sleep(bool blocked) {
+    LOG_INF("led_test: sleep %s", blocked ? "blocked" : "allowed");
+    is_sleep_blocked = blocked;
+}
+
+static int test_strip_pm_action(const struct device *dev, enum pm_device_action action) {
+    if (action == PM_DEVICE_ACTION_SUSPEND && is_sleep_blocked) {
+        LOG_INF("led_test: sleep aborted");
+        return -EBUSY;
+    }
+
+    return 0;
+}
+
+PM_DEVICE_DT_INST_DEFINE(0, test_strip_pm_action);
+DEVICE_DT_INST_DEFINE(0, NULL, PM_DEVICE_DT_INST_GET(0), NULL, NULL, POST_KERNEL,
+                      CONFIG_LED_STRIP_INIT_PRIORITY, &test_strip_api);
+
+static uint32_t bus_failures;
+
+void zmk_test_leds_fail_bus(uint32_t count) { bus_failures = count; }
 
 static int test_bus_pm_action(const struct device *dev, enum pm_device_action action) {
     switch (action) {
     case PM_DEVICE_ACTION_RESUME:
+        if (bus_failures > 0) {
+            bus_failures--;
+            LOG_INF("led_test: bus fails");
+            return -EIO;
+        }
+
         LOG_INF("led_test: bus on");
         return 0;
     case PM_DEVICE_ACTION_SUSPEND:
@@ -246,6 +276,24 @@ static const struct zmk_split_transport_central_api test_transport_api = {
 ZMK_SPLIT_TRANSPORT_CENTRAL_REGISTER(test_transport, &test_transport_api, 99);
 
 #endif // DT_HAS_COMPAT_STATUS_OKAY(zmk_wired_split) && !IS_ENABLED(CONFIG_ZMK_BLE)
+
+#if IS_ENABLED(CONFIG_POWEROFF)
+
+FUNC_NORETURN void z_sys_poweroff(void) {
+    zmk_test_leds_log();
+    LOG_INF("led_test: asleep");
+    exit(0);
+}
+
+#endif // IS_ENABLED(CONFIG_POWEROFF)
+
+#if !IS_ENABLED(CONFIG_ZMK_HID_INDICATORS)
+
+// The real one keeps the indicators per endpoint, and a build without USB and Bluetooth has none.
+// Caps Lock is on.
+zmk_hid_indicators_t zmk_hid_indicators_get_current_profile(void) { return BIT(1); }
+
+#endif // !IS_ENABLED(CONFIG_ZMK_HID_INDICATORS)
 
 #if !IS_ENABLED(CONFIG_USB_DEVICE_STACK)
 

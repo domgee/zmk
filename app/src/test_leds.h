@@ -24,6 +24,16 @@ void zmk_test_leds_log(void);
 void zmk_test_leds_set_display(const uint32_t *args);
 
 /**
+ * @brief Let the next calls to resume the bus fail.
+ */
+void zmk_test_leds_fail_bus(uint32_t count);
+
+/**
+ * @brief Keep the strip from being suspended, which aborts the sleep of the keyboard.
+ */
+void zmk_test_leds_block_sleep(bool blocked);
+
+/**
  * @brief Write the saved underglow as after an earlier boot.
  *
  * @param args The arguments of the command put-underglow-state.

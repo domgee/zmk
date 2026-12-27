@@ -1,0 +1,15 @@
+power is off
+power is off
+bus off
+battery event 100
+put state: 0
+boot 0 exit
+power is off
+power is off
+power is on
+frame 8x0,10,0
+battery event 100
+key 14
+same frame 3 more times
+power on, bus on, timer stopped, tick none
+boot 1 exit

@@ -1,0 +1,49 @@
+#include "../led_keymap.dtsi"
+
+/*
+ * An effect that the owner of the LEDs sets before the settings are loaded wins over the saved one.
+ * Whether the underglow is on still comes from the settings.
+ */
+
+&led_strip {
+    init-delay-ms = <10>;
+};
+
+&kscan {
+    events = <
+        /* 100 ms */
+        FIRST_TAP(KEY_A, 100, 110)
+    >;
+};
+
+&studio_test {
+    put_underglow_state_50_boot_0 {
+        at-ms = <50>;
+        command = "put-underglow-state";
+        args = <1 1 60 1 0>;
+    };
+
+    exit_90_boot_0 {
+        at-ms = <90>;
+        command = "exit";
+    };
+
+    set_led_display_5_boot_1 {
+        at-ms = <5>;
+        boot = <1>;
+        command = "set-led-display";
+        args = <0 0 0 0 3>;
+    };
+
+    log_leds_300_boot_1 {
+        at-ms = <300>;
+        boot = <1>;
+        command = "log-leds";
+    };
+
+    exit_400_boot_1 {
+        at-ms = <400>;
+        boot = <1>;
+        command = "exit";
+    };
+};

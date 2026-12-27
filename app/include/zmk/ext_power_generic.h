@@ -7,6 +7,7 @@
 #pragma once
 
 #include <stdbool.h>
+#include <stdint.h>
 
 #include <zephyr/device.h>
 
@@ -25,3 +26,8 @@ int zmk_ext_power_generic_set_unsaved(const struct device *dev, bool on);
  * @brief Get whether the power is really on, whoever switched it last.
  */
 bool zmk_ext_power_generic_is_on(const struct device *dev);
+
+/**
+ * @brief Get the uptime in milliseconds of the last time the power came on, whoever switched it.
+ */
+int64_t zmk_ext_power_generic_on_since(const struct device *dev);

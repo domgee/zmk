@@ -78,7 +78,8 @@ struct zmk_led_display {
 /**
  * @brief Set what the LEDs of this half show. Can be called from any context.
  *
- * An animation goes on where it was unless the effect changes.
+ * An animation goes on where it was unless the effect changes. An effect set before the settings
+ * are loaded wins over the saved one.
  *
  * @retval -EINVAL if the show or a value of the effect is unknown. Nothing changes then.
  */
@@ -90,6 +91,11 @@ int zmk_rgb_underglow_set_display(const struct zmk_led_display *display);
  * Everything set before is kept until then.
  */
 void zmk_rgb_underglow_start(void);
+
+/**
+ * @brief Bring the external power in line with the LEDs after something else switched it.
+ */
+void zmk_rgb_underglow_power_changed(void);
 
 #endif // IS_ENABLED(CONFIG_ZMK_LED_COLORS)
 

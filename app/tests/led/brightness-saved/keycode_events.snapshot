@@ -18,11 +18,9 @@ save underglow
 boot 0 exit
 power is off
 power is off
-bus off
-battery event 100
-bus on
 power is on
 frame 8x38,0,0
-same frame 1 more times
+battery event 100
+same frame 2 more times
 power on, bus on, timer stopped, tick pending
 boot 1 exit

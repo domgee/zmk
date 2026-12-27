@@ -1,0 +1,54 @@
+#include "../led_keymap.dtsi"
+
+/*
+ * While the bus cannot be resumed there is no frame, no power and no frame timer. The next change that
+ * wants light tries again.
+ */
+
+&kscan {
+    events = <
+        /* 90 ms */
+        FIRST_TAP(KEY_NEXT_EFFECT, 90, 110)
+        /* 200 ms */
+        TAP(KEY_ON, 800)
+        /* 1000 ms */
+        TAP(KEY_NEXT_EFFECT, 1000)
+        /* 2000 ms */
+        TAP(KEY_BRIGHTER, 100)
+        /* 2100 ms */
+        TAP(KEY_OFF, 100)
+    >;
+};
+
+&studio_test {
+    fail_led_bus_50 {
+        at-ms = <50>;
+        command = "fail-led-bus";
+        args = <2>;
+    };
+
+    log_leds_900 {
+        at-ms = <900>;
+        command = "log-leds";
+    };
+
+    log_leds_1900 {
+        at-ms = <1900>;
+        command = "log-leds";
+    };
+
+    log_leds_2050 {
+        at-ms = <2050>;
+        command = "log-leds";
+    };
+
+    log_leds_2500 {
+        at-ms = <2500>;
+        command = "log-leds";
+    };
+
+    exit_2600 {
+        at-ms = <2600>;
+        command = "exit";
+    };
+};
