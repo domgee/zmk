@@ -1212,11 +1212,15 @@ static int split_central_bt_get_available_source_ids(uint8_t *sources) {
     return count;
 }
 
+static void release_held_positions(void);
+
 static int split_central_bt_set_enabled(bool enabled) {
     is_enabled = enabled;
     if (enabled) {
         return start_scanning();
     } else {
+        release_held_positions();
+
         int err = stop_scanning();
         if (err < 0) {
             LOG_WRN("Failed to stop scanning for peripherals (%d)", err);
@@ -1304,5 +1308,34 @@ void peripheral_event_work_callback(struct k_work *work) {
         LOG_DBG("Trigger key position state change for %d",
                 ev.event.data.key_position_event.position);
         zmk_split_transport_central_peripheral_event_handler(&bt_central, ev.source, ev.event);
+    }
+}
+
+// Release the held keys while this transport is still in use, since the releases at the disconnect
+// come too late and are ignored
+static void release_held_positions(void) {
+    // Handle what was received first, since a release in it is ignored later
+    peripheral_event_work_callback(NULL);
+
+    for (int source = 0; source < ZMK_SPLIT_BLE_PERIPHERAL_COUNT; source++) {
+        for (int i = 0; i < POSITION_STATE_DATA_LEN; i++) {
+            // The Bluetooth thread writes it too
+            unsigned int key = irq_lock();
+            uint8_t held = peripherals[source].position_state[i];
+            peripherals[source].position_state[i] = 0;
+            irq_unlock(key);
+
+            for (int j = 0; j < 8; j++) {
+                if (!(held & BIT(j))) {
+                    continue;
+                }
+
+                struct zmk_split_transport_peripheral_event ev = {
+                    .type = ZMK_SPLIT_TRANSPORT_PERIPHERAL_EVENT_TYPE_KEY_POSITION_EVENT,
+                    .data = {.key_position_event = {.position = (i * 8) + j, .pressed = false}}};
+
+                zmk_split_transport_central_peripheral_event_handler(&bt_central, source, ev);
+            }
+        }
     }
 }

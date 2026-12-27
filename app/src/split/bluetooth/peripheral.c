@@ -171,6 +171,10 @@ static int split_peripheral_bt_set_enabled(bool en) {
 
     enabled = en;
     if (en) {
+        // Forget a key that was released over another transport, since the next key event sends
+        // the state of all keys. The central has released them all.
+        zmk_split_transport_peripheral_bt_clear_positions();
+
         k_work_submit(&advertising_work);
         return 0;
     } else {

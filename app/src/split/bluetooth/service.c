@@ -258,6 +258,11 @@ static int zmk_split_bt_position_released(uint8_t position) {
     return send_position_state();
 }
 
+void zmk_split_transport_peripheral_bt_clear_positions(void) {
+    memset(position_state, 0, sizeof(position_state));
+    k_msgq_purge(&position_state_msgq);
+}
+
 #if ZMK_KEYMAP_HAS_SENSORS
 K_MSGQ_DEFINE(sensor_state_msgq, sizeof(struct sensor_event),
               CONFIG_ZMK_SPLIT_BLE_PERIPHERAL_POSITION_QUEUE_SIZE, 4);

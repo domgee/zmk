@@ -7,8 +7,9 @@
  * message has and half a message each come before a whole message. A cable that is out for a moment, a session
  * start of the other half and a pulled cable each release a held key once, and the later release of the other
  * half has no effect. So is a key released whose press arrives just as the cable is out for a moment. Half a
- * message without more does not hold up the session start after the next poll, and an event of an unknown type
- * releases nothing. The release of a key that was pressed another way, as over Bluetooth, is passed on.
+ * message without more does not hold up the session start after the next poll, and does not hide one that is
+ * right behind it. An event of an unknown type releases nothing. The release of a key that was pressed another
+ * way, as over Bluetooth, is passed on.
  */
 
 #include <dt-bindings/gpio/gpio.h>
@@ -258,8 +259,37 @@
         command = "log-split";
     };
 
-    exit_950 {
-        at-ms = <950>;
+    send_split_key_1000 {
+        at-ms = <1000>;
+        command = "send-split-key";
+        args = <0 1>;
+    };
+
+    send_split_header_1020 {
+        at-ms = <1020>;
+        command = "send-split-header";
+        args = <14>;
+    };
+
+    send_split_event_1020 {
+        at-ms = <1020>;
+        command = "send-split-event";
+        args = <0x41>;
+    };
+
+    log_split_1070 {
+        at-ms = <1070>;
+        command = "log-split";
+    };
+
+    send_split_key_1080 {
+        at-ms = <1080>;
+        command = "send-split-key";
+        args = <0 0>;
+    };
+
+    exit_1150 {
+        at-ms = <1150>;
         command = "exit";
     };
 };

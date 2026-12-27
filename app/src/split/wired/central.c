@@ -302,19 +302,28 @@ void rx_done_cb(struct k_work *work);
 
 static K_WORK_DELAYABLE_DEFINE(rx_done_work, rx_done_cb);
 
-void rx_done_cb(struct k_work *work) {
+static void handle_received_events(void);
+
+// Leave the data alone when some just came in, since the work for it runs next
+static bool drop_received_byte(void) {
     unsigned int key = irq_lock();
+    bool is_dropped = !k_work_is_pending(&publish_events) && ring_buf_get(&rx_buf, NULL, 1) == 1;
+    irq_unlock(key);
+
+    return is_dropped;
+}
+
+void rx_done_cb(struct k_work *work) {
+    // Drop half a message, since the peripheral sends nothing more until the next poll. It would
+    // hold up the next message. Search on behind it, since it can hide a whole one.
+    while (drop_received_byte()) {
+        handle_received_events();
+    }
 
     // Handle what just came in first. That work schedules this one again.
     if (k_work_is_pending(&publish_events)) {
-        irq_unlock(key);
         return;
     }
-
-    // Drop half a message, since the peripheral sends nothing more until the next poll. It would
-    // hold up the next message.
-    ring_buf_reset(&rx_buf);
-    irq_unlock(key);
 
     k_sem_give(&tx_sem);
 
@@ -395,7 +404,6 @@ static uint8_t held_positions[(UINT8_MAX + 1) / 8];
 static uint8_t released_positions[sizeof(held_positions)];
 
 static void release_held_positions(void);
-static void handle_received_events(void);
 
 static void release_work_cb(struct k_work *work) { release_held_positions(); }
 
