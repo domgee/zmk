@@ -122,6 +122,25 @@ void zmk_split_wired_fifo_fill(const struct device *dev, struct ring_buf *tx_buf
 
 #if IS_ENABLED(CONFIG_ZMK_SPLIT_WIRED_UART_MODE_ASYNC)
 
+#define SPLIT_UART DT_PHANDLE(DT_COMPAT_GET_ANY_STATUS_OKAY(zmk_wired_split), device)
+
+// 1 when the split uses this UART and the UART has the async API, 0 otherwise
+#define SPLIT_UART_HAS_ASYNC(n)                                                                    \
+    COND_CODE_1(DT_NODE_EXISTS(DT_NODELABEL(uart##n)),                                             \
+                ((DT_SAME_NODE(SPLIT_UART, DT_NODELABEL(uart##n)) &&                               \
+                  IS_ENABLED(CONFIG_UART_##n##_ASYNC))),                                           \
+                (0))
+
+// The nRF drivers choose the API for each UART, and leave out the async one when the interrupt
+// driven one is on. The split would then build and never use the cable.
+#if DT_NODE_HAS_COMPAT(SPLIT_UART, nordic_nrf_uarte) ||                                            \
+    DT_NODE_HAS_COMPAT(SPLIT_UART, nordic_nrf_uart)
+BUILD_ASSERT(SPLIT_UART_HAS_ASYNC(0) || SPLIT_UART_HAS_ASYNC(1) || SPLIT_UART_HAS_ASYNC(2) ||
+                 SPLIT_UART_HAS_ASYNC(3),
+             "The UART of the wired split needs CONFIG_UART_n_ASYNC in async mode. Turn off "
+             "CONFIG_UART_n_INTERRUPT_DRIVEN for it.");
+#endif
+
 enum ASYNC_STATE_BITS {
     ASYNC_STATE_BIT_RXBUF0_USED = 0,
     ASYNC_STATE_BIT_RXBUF1_USED,

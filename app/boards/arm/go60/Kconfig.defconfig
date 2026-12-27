@@ -28,8 +28,10 @@ endif # BOARD_GO60_RH
 
 if BOARD_GO60_LH || BOARD_GO60_RH
 
+# The USB serial port of Studio turns on the interrupt driven API for every UART, and the UART of the
+# split cable then loses its async API.
 config UART_0_INTERRUPT_DRIVEN
-    depends on !ZMK_SPLIT_WIRED_UART_MODE_ASYNC
+    default n if ZMK_SPLIT_WIRED_UART_MODE_ASYNC
 
 config ZMK_SPLIT
     default y
