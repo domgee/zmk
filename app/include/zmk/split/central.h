@@ -62,8 +62,24 @@ int zmk_split_central_update_hid_indicator(zmk_hid_indicators_t indicators);
 
 #endif // IS_ENABLED(CONFIG_ZMK_SPLIT_PERIPHERAL_HID_INDICATORS)
 
-#if IS_ENABLED(CONFIG_ZMK_SPLIT_BLE_CENTRAL_BATTERY_LEVEL_FETCHING)
+#if IS_ENABLED(CONFIG_ZMK_SPLIT_CENTRAL_BATTERY_LEVELS)
 
 int zmk_split_central_get_peripheral_battery_level(uint8_t source, uint8_t *level);
 
-#endif // IS_ENABLED(CONFIG_ZMK_SPLIT_BLE_CENTRAL_BATTERY_LEVEL_FETCHING)
+#endif // IS_ENABLED(CONFIG_ZMK_SPLIT_CENTRAL_BATTERY_LEVELS)
+
+#if IS_ENABLED(CONFIG_ZMK_LED_COLORS_CENTRAL)
+
+/**
+ * @brief Get the level that a peripheral reported over the transport in use, since it connected.
+ *
+ * @retval -ENODATA if it reported none, also when it is not connected.
+ */
+int zmk_split_central_get_known_peripheral_battery_level(uint8_t source, uint8_t *level);
+
+/**
+ * @brief Forget the level of a peripheral that is gone. Can be called from any context.
+ */
+void zmk_split_central_forget_peripheral_battery_level(uint8_t source);
+
+#endif // IS_ENABLED(CONFIG_ZMK_LED_COLORS_CENTRAL)

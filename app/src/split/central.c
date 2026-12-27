@@ -20,15 +20,86 @@
 #include <zmk/events/sensor_event.h>
 #include <zmk/events/split_transport_changed.h>
 
+#if IS_ENABLED(CONFIG_ZMK_LED_COLORS_CENTRAL)
+#include <zmk/led_display.h>
+#endif // IS_ENABLED(CONFIG_ZMK_LED_COLORS_CENTRAL)
+
 LOG_MODULE_DECLARE(zmk, CONFIG_ZMK_LOG_LEVEL);
 
 const struct zmk_split_transport_central *active_transport;
 
-#if IS_ENABLED(CONFIG_ZMK_SPLIT_BLE_CENTRAL_BATTERY_LEVEL_FETCHING)
+#if IS_ENABLED(CONFIG_ZMK_SPLIT_CENTRAL_BATTERY_LEVELS)
 
 static uint8_t peripheral_battery_levels[ZMK_SPLIT_CENTRAL_PERIPHERAL_COUNT] = {0};
 
-#endif // IS_ENABLED(CONFIG_ZMK_SPLIT_BLE_CENTRAL_BATTERY_LEVEL_FETCHING)
+#endif // IS_ENABLED(CONFIG_ZMK_SPLIT_CENTRAL_BATTERY_LEVELS)
+
+#if IS_ENABLED(CONFIG_ZMK_LED_COLORS_CENTRAL)
+
+// A bit for each peripheral whose level was reported since it connected. The level alone does not
+// tell, since 0 is a level too and also what a lost connection leaves behind.
+static atomic_t known_battery_levels;
+
+BUILD_ASSERT(ZMK_SPLIT_CENTRAL_PERIPHERAL_COUNT <= ATOMIC_BITS,
+             "The known battery levels need a bit for each peripheral");
+
+static bool is_available_source(const struct zmk_split_transport_central *transport,
+                                uint8_t source) {
+    if (!transport->api->get_available_source_ids) {
+        return false;
+    }
+
+    uint8_t source_ids[ZMK_SPLIT_CENTRAL_PERIPHERAL_COUNT];
+    int count = transport->api->get_available_source_ids(source_ids);
+
+    for (int i = 0; i < count; i++) {
+        if (source_ids[i] == source) {
+            return true;
+        }
+    }
+
+    return false;
+}
+
+// A report of a connected peripheral is a real level. The 0 that a lost Bluetooth connection queues
+// is handled after its peripheral is gone, so it does not count.
+static void note_battery_report(const struct zmk_split_transport_central *transport,
+                                uint8_t source) {
+    atomic_set_bit_to(&known_battery_levels, source, is_available_source(transport, source));
+    zmk_led_display_request();
+}
+
+static void forget_battery_levels(void) {
+    if (atomic_clear(&known_battery_levels) != 0) {
+        zmk_led_display_request();
+    }
+}
+
+void zmk_split_central_forget_peripheral_battery_level(uint8_t source) {
+    if (source < ZMK_SPLIT_CENTRAL_PERIPHERAL_COUNT &&
+        atomic_test_and_clear_bit(&known_battery_levels, source)) {
+        zmk_led_display_request();
+    }
+}
+
+int zmk_split_central_get_known_peripheral_battery_level(uint8_t source, uint8_t *level) {
+    if (source >= ARRAY_SIZE(peripheral_battery_levels) ||
+        !atomic_test_bit(&known_battery_levels, source)) {
+        return -ENODATA;
+    }
+
+    *level = peripheral_battery_levels[source];
+    return 0;
+}
+
+#else
+
+static inline void note_battery_report(const struct zmk_split_transport_central *transport,
+                                       uint8_t source) {}
+
+static inline void forget_battery_levels(void) {}
+
+#endif // IS_ENABLED(CONFIG_ZMK_LED_COLORS_CENTRAL)
 
 int zmk_split_transport_central_peripheral_event_handler(
     const struct zmk_split_transport_central *transport, uint8_t source,
@@ -54,20 +125,27 @@ int zmk_split_transport_central_peripheral_event_handler(
             ev.data.input_event.value, ev.data.input_event.sync);
     }
 #endif // IS_ENABLED(CONFIG_ZMK_POINTING)
-#if IS_ENABLED(CONFIG_ZMK_SPLIT_BLE_CENTRAL_BATTERY_LEVEL_FETCHING)
+#if IS_ENABLED(CONFIG_ZMK_SPLIT_CENTRAL_BATTERY_LEVELS)
     case ZMK_SPLIT_TRANSPORT_PERIPHERAL_EVENT_TYPE_BATTERY_EVENT: {
         if (source >= ARRAY_SIZE(peripheral_battery_levels)) {
             return -EINVAL;
         }
 
+        peripheral_battery_levels[source] = ev.data.battery_event.level;
+        note_battery_report(transport, source);
+
+#if IS_ENABLED(CONFIG_ZMK_BATTERY_REPORTING)
         struct zmk_peripheral_battery_state_changed battery_ev = {
             .source = source,
             .state_of_charge = ev.data.battery_event.level,
         };
-        peripheral_battery_levels[source] = ev.data.battery_event.level;
         return raise_zmk_peripheral_battery_state_changed(battery_ev);
+#else
+        // The event only exists with a battery of this half
+        return 0;
+#endif // IS_ENABLED(CONFIG_ZMK_BATTERY_REPORTING)
     }
-#endif
+#endif // IS_ENABLED(CONFIG_ZMK_SPLIT_CENTRAL_BATTERY_LEVELS)
     case ZMK_SPLIT_TRANSPORT_PERIPHERAL_EVENT_TYPE_SENSOR_EVENT: {
         struct zmk_sensor_event sensor_ev = {.sensor_index = ev.data.sensor_event.sensor_index,
                                              .channel_data_size = 1,
@@ -189,7 +267,7 @@ int zmk_split_central_update_hid_indicator(zmk_hid_indicators_t indicators) {
 
 #endif // IS_ENABLED(CONFIG_ZMK_SPLIT_PERIPHERAL_HID_INDICATORS)
 
-#if IS_ENABLED(CONFIG_ZMK_SPLIT_BLE_CENTRAL_BATTERY_LEVEL_FETCHING)
+#if IS_ENABLED(CONFIG_ZMK_SPLIT_CENTRAL_BATTERY_LEVELS)
 
 int zmk_split_central_get_peripheral_battery_level(uint8_t source, uint8_t *level) {
     if (!active_transport || !active_transport->api) {
@@ -208,7 +286,7 @@ int zmk_split_central_get_peripheral_battery_level(uint8_t source, uint8_t *leve
     return 0;
 }
 
-#endif // IS_ENABLED(CONFIG_ZMK_SPLIT_BLE_CENTRAL_BATTERY_LEVEL_FETCHING)
+#endif // IS_ENABLED(CONFIG_ZMK_SPLIT_CENTRAL_BATTERY_LEVELS)
 
 const struct zmk_split_transport_central *zmk_split_central_get_active_transport(void) {
     return active_transport;
@@ -243,6 +321,9 @@ static int select_first_available_transport(void) {
             }
 
             active_transport = t;
+            // The levels came over the old transport
+            forget_battery_levels();
+
             int err = 0;
             if (active_transport->api->set_enabled) {
                 err = active_transport->api->set_enabled(true);
@@ -263,6 +344,9 @@ static int transport_status_changed_cb(const struct zmk_split_transport_central 
         LOG_DBG("Central at %p changed status: enabled %d, available %d, connections %d", central,
                 status.enabled, status.available, status.connections);
         if (status.connections == ZMK_SPLIT_TRANSPORT_CONNECTIONS_STATUS_DISCONNECTED) {
+            // No peripheral is left, also when this transport stays in use
+            forget_battery_levels();
+
             return select_first_available_transport();
         }
     } else {

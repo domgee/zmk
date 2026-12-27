@@ -24,6 +24,13 @@ config ZMK_SPLIT_WIRED
     select RING_BUFFER
     select CRC
 
+# The central keeps the last battery level that each peripheral reported
+config ZMK_SPLIT_CENTRAL_BATTERY_LEVELS
+    bool
+    default y
+    depends on ZMK_SPLIT_ROLE_CENTRAL
+    depends on ZMK_SPLIT_BLE_CENTRAL_BATTERY_LEVEL_FETCHING || ZMK_LED_COLORS_CENTRAL
+
 config ZMK_SPLIT_PERIPHERAL_HID_INDICATORS
     bool "Peripheral HID Indicators"
     depends on ZMK_HID_INDICATORS

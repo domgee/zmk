@@ -24,6 +24,7 @@ LOG_MODULE_DECLARE(zmk, CONFIG_ZMK_LOG_LEVEL);
 #include <zmk/behavior.h>
 #include <zmk/sensors.h>
 #include <zmk/split/transport/central.h>
+#include <zmk/split/central.h>
 #include <zmk/split/bluetooth/uuid.h>
 #include <zmk/split/bluetooth/service.h>
 #include <zmk/event_manager.h>
@@ -960,6 +961,11 @@ static void split_central_disconnected(struct bt_conn *conn, uint8_t reason) {
     // Skip a connection without a slot, such as one to a host
     int slot_index = peripheral_slot_index_for_conn(conn);
     if (slot_index >= 0) {
+#if IS_ENABLED(CONFIG_ZMK_LED_COLORS_CENTRAL)
+        // The 0 below stands for a level that is no longer known
+        zmk_split_central_forget_peripheral_battery_level(slot_index);
+#endif // IS_ENABLED(CONFIG_ZMK_LED_COLORS_CENTRAL)
+
         struct peripheral_event_wrapper ev = {
             .source = slot_index,
             .event = {.type = ZMK_SPLIT_TRANSPORT_PERIPHERAL_EVENT_TYPE_BATTERY_EVENT,
