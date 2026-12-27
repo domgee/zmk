@@ -44,6 +44,14 @@
         right = <6 7 8 9 10 11 18 19 20 21 22 23 30 31 32 33 34 35 42 43 44 45 46 47 51 52 53>;
     };
 
+    /* Each strip starts at the thumb keys and goes on from the inner column to the outer one */
+    led_map {
+        compatible = "zmk,led-map";
+        central-leds = <54 55 56 5 17 29 41 4 16 28 40 50 3 15 27 39 49 2 14 26 38 48 1 13 25 37 0 12 24 36>;
+        peripheral-leds = <59 58 57 6 18 30 42 7 19 31 43 51 8 20 32 44 52 9 21 33 45 53 10 22 34 46 11 23 35 47>;
+        digit-keys = <10 1 2 3 4 5 6 7 8 9>;
+    };
+
     kscan0: kscan {
         compatible = "zmk,kscan-gpio-matrix";
         wakeup-source;

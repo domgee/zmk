@@ -6,6 +6,9 @@
 
 #pragma once
 
+#include <stdbool.h>
+#include <stdint.h>
+
 struct zmk_led_hsb {
     uint16_t h;
     uint8_t s;
@@ -29,3 +32,63 @@ int zmk_rgb_underglow_change_brt(int direction);
 int zmk_rgb_underglow_change_spd(int direction);
 int zmk_rgb_underglow_set_hsb(struct zmk_led_hsb color);
 int zmk_rgb_underglow_status(void);
+
+#if IS_ENABLED(CONFIG_ZMK_LED_COLORS)
+
+#define ZMK_LED_PALETTE_COLORS 16
+
+/** Value of an effect that stands for the colors of the layers */
+#define ZMK_LED_EFFECT_LAYERS 4
+
+enum zmk_led_show {
+    /** The built-in effect while the RGB state is on, until another display is set */
+    ZMK_LED_SHOW_LEGACY,
+    ZMK_LED_SHOW_DARK,
+    /** The built-in effect, whether the RGB state is on or off */
+    ZMK_LED_SHOW_EFFECT,
+    /** One palette color per LED */
+    ZMK_LED_SHOW_PICTURE,
+};
+
+struct zmk_led_rgb {
+    uint8_t r;
+    uint8_t g;
+    uint8_t b;
+};
+
+struct zmk_led_effect {
+    struct zmk_led_hsb color;
+    uint8_t effect;
+    uint8_t speed;
+};
+
+/** What the LEDs of this half show. A part that is NULL stays as it was. */
+struct zmk_led_display {
+    enum zmk_led_show show;
+    /** Show a picture also over the status and with a low battery */
+    bool forced;
+    /** A palette index for each LED of this half, any other value for a dark one */
+    const uint8_t *picture;
+    /** ZMK_LED_PALETTE_COLORS colors at full brightness */
+    const struct zmk_led_rgb *palette;
+    /** Replaces the values of the RGB state, without a save */
+    const struct zmk_led_effect *effect;
+};
+
+/**
+ * @brief Set what the LEDs of this half show. Can be called from any context.
+ *
+ * An animation goes on where it was unless the effect changes.
+ *
+ * @retval -EINVAL if the show or a value of the effect is unknown. Nothing changes then.
+ */
+int zmk_rgb_underglow_set_display(const struct zmk_led_display *display);
+
+/**
+ * @brief Draw for the first time, after the settings are loaded.
+ *
+ * Everything set before is kept until then.
+ */
+void zmk_rgb_underglow_start(void);
+
+#endif // IS_ENABLED(CONFIG_ZMK_LED_COLORS)

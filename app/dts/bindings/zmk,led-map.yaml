@@ -1,0 +1,25 @@
+# Copyright (c) 2026 The ZMK Contributors
+# SPDX-License-Identifier: MIT
+
+description: |
+  The keys that the LEDs of the underglow strips light, a fact of the board. The
+  node holds the lists of both halves, so either half can be built with it.
+
+compatible: "zmk,led-map"
+
+properties:
+  central-leds:
+    type: array
+    required: true
+    description: |
+      The key position of each LED, in the order of the strip on the central
+      half, or on the only half.
+  peripheral-leds:
+    type: array
+    description: The same for the strip on the peripheral half.
+  digit-keys:
+    type: array
+    required: true
+    description: |
+      The key positions that show the digits 0 to 9 of a battery level until
+      the user picks others.

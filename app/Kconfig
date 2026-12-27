@@ -362,6 +362,27 @@ config ZMK_RGB_UNDERGLOW_AUTO_OFF_USB
     bool "Turn off RGB underglow when USB is disconnected"
     depends on USB_DEVICE_STACK
 
+config ZMK_LED_COLORS
+    bool "Colors per key on the RGB underglow"
+    default y if ZMK_SETTINGS_STORE
+    depends on DT_HAS_ZMK_LED_MAP_ENABLED
+    # Needed to suspend the bus of the LEDs while they are dark
+    select PM_DEVICE
+    help
+      Draw the LEDs only when they change and cut their power and suspend their
+      bus while they are dark. The effect key gets the layer colors as its first
+      choice. In a split keyboard both halves need this.
+
+config ZMK_LED_COLORS_CENTRAL
+    bool
+    default y
+    depends on ZMK_LED_COLORS && ZMK_SETTINGS_STORE
+
+config ZMK_LED_COLORS_PERIPHERAL
+    bool
+    default y
+    depends on ZMK_LED_COLORS && ZMK_SPLIT && !ZMK_SPLIT_ROLE_CENTRAL
+
 endif # ZMK_RGB_UNDERGLOW
 
 menuconfig ZMK_BACKLIGHT
@@ -699,6 +720,7 @@ if ZMK_LOW_PRIORITY_WORK_QUEUE
 
 config ZMK_LOW_PRIORITY_THREAD_STACK_SIZE
     int "Low priority thread stack size"
+    default 1024 if ZMK_LED_COLORS
     default 768
 
 config ZMK_LOW_PRIORITY_THREAD_PRIORITY

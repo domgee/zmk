@@ -26,12 +26,15 @@
 #include <zephyr/drivers/led_strip.h>
 #include <drivers/ext_power.h>
 
+#include <zmk/ext_power_generic.h>
+#include <zmk/matrix.h>
 #include <zmk/rgb_underglow.h>
 
 #include <zmk/activity.h>
 #include <zmk/event_manager.h>
 #include <zmk/events/activity_state_changed.h>
 #include <zmk/events/battery_state_changed.h>
+#include <zmk/events/split_transport_changed.h>
 #include <zmk/events/usb_conn_state_changed.h>
 #include <zmk/workqueue.h>
 
@@ -65,6 +68,7 @@ LOG_MODULE_DECLARE(zmk, CONFIG_ZMK_LOG_LEVEL);
 #define HUE_MAX 360
 #define SAT_MAX 100
 #define BRT_MAX 100
+#define SPD_MAX 5
 
 #define FRAME_MILLIS 25
 
@@ -75,6 +79,8 @@ LOG_MODULE_DECLARE(zmk, CONFIG_ZMK_LOG_LEVEL);
 #define STATUS_FADE_OUT_MILLIS 2000
 #define STATUS_FADE_OUT_STEPS (STATUS_FADE_OUT_MILLIS / FRAME_MILLIS)
 #define STATUS_FADE_OUT_START (STATUS_DWELL_STEPS - STATUS_FADE_OUT_STEPS)
+
+#define HALF_BRIGHTNESS_THRESHOLD 20
 
 #if IS_ENABLED(CONFIG_ZMK_BATTERY_REPORTING)
 // Below the low battery threshold, underglow is suppressed
@@ -92,6 +98,52 @@ LOG_MODULE_DECLARE(zmk, CONFIG_ZMK_LOG_LEVEL);
 BUILD_ASSERT(CONFIG_ZMK_RGB_UNDERGLOW_BRT_MIN <= CONFIG_ZMK_RGB_UNDERGLOW_BRT_MAX,
              "ERROR: RGB underglow maximum brightness is less than minimum brightness");
 
+#if IS_ENABLED(CONFIG_ZMK_LED_COLORS)
+
+#define LED_MAP_NODE DT_COMPAT_GET_ANY_STATUS_OKAY(zmk_led_map)
+
+#if IS_ENABLED(CONFIG_ZMK_LED_COLORS_PERIPHERAL)
+#define OWN_LEDS_LEN DT_PROP_LEN_OR(LED_MAP_NODE, peripheral_leds, 0)
+#else
+#define OWN_LEDS_LEN DT_PROP_LEN(LED_MAP_NODE, central_leds)
+#endif // IS_ENABLED(CONFIG_ZMK_LED_COLORS_PERIPHERAL)
+
+// The picture of a half travels over the split link in parts for at most this many LEDs
+#define MAX_LEDS_PER_HALF 64
+
+BUILD_ASSERT(OWN_LEDS_LEN == STRIP_NUM_PIXELS,
+             "The LED map needs one key position for each LED of the strip");
+BUILD_ASSERT(DT_PROP_LEN(LED_MAP_NODE, central_leds) <= MAX_LEDS_PER_HALF &&
+                 DT_PROP_LEN_OR(LED_MAP_NODE, peripheral_leds, 0) <= MAX_LEDS_PER_HALF,
+             "The LED map has too many LEDs for one half");
+BUILD_ASSERT(DT_PROP_LEN(LED_MAP_NODE, digit_keys) == 10,
+             "The LED map needs a key for each digit from 0 to 9");
+
+#define LED_MAP_ASSERT_KEY(n, prop, idx)                                                           \
+    BUILD_ASSERT(DT_PROP_BY_IDX(n, prop, idx) < ZMK_KEYMAP_LEN,                                    \
+                 "The LED map names a key position that is not on the keyboard");
+
+DT_FOREACH_PROP_ELEM(LED_MAP_NODE, central_leds, LED_MAP_ASSERT_KEY)
+DT_FOREACH_PROP_ELEM(LED_MAP_NODE, digit_keys, LED_MAP_ASSERT_KEY)
+#if DT_NODE_HAS_PROP(LED_MAP_NODE, peripheral_leds)
+DT_FOREACH_PROP_ELEM(LED_MAP_NODE, peripheral_leds, LED_MAP_ASSERT_KEY)
+#endif // DT_NODE_HAS_PROP(LED_MAP_NODE, peripheral_leds)
+
+#define STRIP_HAS_SPI_BUS DT_ON_BUS(STRIP_CHOSEN, spi)
+
+#if STRIP_HAS_SPI_BUS
+#define COUNT_CHILD(node_id) +1
+BUILD_ASSERT((0 DT_FOREACH_CHILD_STATUS_OKAY(DT_BUS(STRIP_CHOSEN), COUNT_CHILD)) == 1,
+             "The bus of the strip is suspended while the LEDs are dark, so it needs to be the "
+             "only device there");
+#endif // STRIP_HAS_SPI_BUS
+
+// Send a frame again this long after the power came on, since the LEDs can miss the first one
+#define POWER_ON_REDRAW_1_MILLIS 30
+#define POWER_ON_REDRAW_2_MILLIS 120
+
+#endif // IS_ENABLED(CONFIG_ZMK_LED_COLORS)
+
 enum rgb_underglow_effect {
     UNDERGLOW_EFFECT_SOLID,
     UNDERGLOW_EFFECT_BREATHE,
@@ -99,6 +151,11 @@ enum rgb_underglow_effect {
     UNDERGLOW_EFFECT_SWIRL,
     UNDERGLOW_EFFECT_NUMBER // Used to track number of underglow effects
 };
+
+#if IS_ENABLED(CONFIG_ZMK_LED_COLORS)
+BUILD_ASSERT(ZMK_LED_EFFECT_LAYERS == UNDERGLOW_EFFECT_NUMBER,
+             "The value for the layer colors is taken by an effect");
+#endif // IS_ENABLED(CONFIG_ZMK_LED_COLORS)
 
 struct rgb_underglow_state {
     struct zmk_led_hsb color;
@@ -131,6 +188,25 @@ static struct k_spinlock state_lock;
 static struct rgb_underglow_state state;
 static bool restart_animation;
 
+#if IS_ENABLED(CONFIG_ZMK_LED_COLORS)
+
+// What this half shows, under the same lock as the state
+struct led_input {
+    enum zmk_led_show show;
+    bool forced;
+    // The effect key chose the layer colors instead of a built-in effect
+    bool layers;
+    uint8_t picture[STRIP_NUM_PIXELS];
+    struct zmk_led_rgb palette[ZMK_LED_PALETTE_COLORS];
+};
+
+static struct led_input input = {.show = ZMK_LED_SHOW_LEGACY, .layers = true};
+
+// Set once the settings are loaded. No tick draws before.
+static atomic_t is_started;
+
+#endif // IS_ENABLED(CONFIG_ZMK_LED_COLORS)
+
 // Step of the running animation, only touched by the tick
 static uint16_t animation_step;
 
@@ -154,6 +230,9 @@ static const struct device *const ext_power = DEVICE_DT_GET(DT_INST(0, zmk_ext_p
 #endif
 
 static void zmk_rgb_set_ext_power(bool wanted);
+#if IS_ENABLED(CONFIG_ZMK_LED_COLORS)
+static bool zmk_rgb_has_ext_power(void);
+#endif // IS_ENABLED(CONFIG_ZMK_LED_COLORS)
 
 static struct rgb_underglow_state get_state(void) {
     k_spinlock_key_t key = k_spin_lock(&state_lock);
@@ -330,7 +409,7 @@ static void zmk_led_write_pixels(int status_blend) {
 #endif
 
     // fast paths: all underglow or all status, battery level OK
-    if (bat0 >= 20) {
+    if (bat0 >= HALF_BRIGHTNESS_THRESHOLD) {
         if (status_blend == 0) {
             int err = led_strip_update_rgb(led_strip, pixels, STRIP_NUM_PIXELS);
             if (err < 0) {
@@ -370,7 +449,7 @@ static void zmk_led_write_pixels(int status_blend) {
     }
 
     // battery below 20%, reduce LED brightness
-    if (bat0 < 20) {
+    if (bat0 < HALF_BRIGHTNESS_THRESHOLD) {
         for (int i = 0; i < STRIP_NUM_PIXELS; i++) {
             led_buffer[i].r = led_buffer[i].r >> 1;
             led_buffer[i].g = led_buffer[i].g >> 1;
@@ -540,7 +619,132 @@ static int zmk_led_generate_status(void) {
 
 static void zmk_rgb_underglow_update_timer(bool needed);
 
+#if IS_ENABLED(CONFIG_ZMK_LED_COLORS)
+
+// Whether the display asks for light, whatever keeps the LEDs dark
+static bool is_light_wanted(const struct rgb_underglow_state *from,
+                            const struct led_input *display) {
+    switch (display->show) {
+    case ZMK_LED_SHOW_LEGACY:
+        return from->on && !display->layers;
+    case ZMK_LED_SHOW_DARK:
+        return false;
+    default:
+        return true;
+    }
+}
+
+static bool is_warning_wanted(const struct rgb_underglow_state *from,
+                              const struct led_input *display) {
+    return display->show == ZMK_LED_SHOW_LEGACY ? from->on : display->show != ZMK_LED_SHOW_DARK;
+}
+
+// Draw the palette colors of the picture and return whether any LED is lit
+static bool draw_picture(const struct led_input *display, uint8_t brightness) {
+    const int scale = hsb_scale_min_max((struct zmk_led_hsb){.b = brightness}).b;
+
+    // The lowest value that stays visible when a low battery halves it
+#if IS_ENABLED(CONFIG_ZMK_BATTERY_REPORTING)
+    const int visible = zmk_battery_state_of_charge() < HALF_BRIGHTNESS_THRESHOLD ? 2 : 1;
+#else
+    const int visible = 1;
+#endif // IS_ENABLED(CONFIG_ZMK_BATTERY_REPORTING)
+
+    bool is_lit = false;
+    for (int i = 0; i < STRIP_NUM_PIXELS; i++) {
+        pixels[i] = (struct led_rgb){0};
+        if (display->picture[i] >= ZMK_LED_PALETTE_COLORS) {
+            continue;
+        }
+
+        const struct zmk_led_rgb *color = &display->palette[display->picture[i]];
+        pixels[i].r = color->r * scale / BRT_MAX;
+        pixels[i].g = color->g * scale / BRT_MAX;
+        pixels[i].b = color->b * scale / BRT_MAX;
+
+        is_lit |= MAX(pixels[i].r, MAX(pixels[i].g, pixels[i].b)) >= visible;
+    }
+
+    return is_lit;
+}
+
+// The power, the bus and the redraws belong to the tick. Only the sleep handler touches them too,
+// after it has stopped the tick.
+
+#if STRIP_HAS_SPI_BUS
+
+static void set_bus_active(bool active) {
+    // The driver of the bus starts active
+    static bool is_active = true;
+    if (active == is_active) {
+        return;
+    }
+
+    int err = pm_device_action_run(DEVICE_DT_GET(DT_BUS(STRIP_CHOSEN)),
+                                   active ? PM_DEVICE_ACTION_RESUME : PM_DEVICE_ACTION_SUSPEND);
+    // A driver without power management leaves nothing to do
+    if (err < 0 && err != -EALREADY && err != -ENOSYS && err != -ENOTSUP) {
+        LOG_ERR("Failed to %s the bus of the RGB strip (%d)", active ? "resume" : "suspend", err);
+        return;
+    }
+
+    is_active = active;
+}
+
+#else
+
+static inline void set_bus_active(bool active) {}
+
+#endif // STRIP_HAS_SPI_BUS
+
+// LEDs that keep their power can hold colors from before a restart
+static bool needs_clear = !IS_ENABLED(CONFIG_ZMK_RGB_UNDERGLOW_EXT_POWER);
+static int64_t powered_on_at = -POWER_ON_REDRAW_2_MILLIS;
+
+static void light_up(void) {
+    set_bus_active(true);
+    zmk_rgb_set_ext_power(true);
+    needs_clear = true;
+}
+
+static void go_dark(void) {
+    // LEDs without power have no colors to clear
+    if (needs_clear && zmk_rgb_has_ext_power()) {
+        zmk_led_write_pixels(0);
+    }
+
+    needs_clear = false;
+    zmk_rgb_set_ext_power(false);
+    set_bus_active(false);
+}
+
+static void power_on_redraw_cb(struct k_work *work);
+
+static K_WORK_DELAYABLE_DEFINE(power_on_redraw_work, power_on_redraw_cb);
+
+// Send a frame that no timer repeats again soon after the power came on
+static void update_power_on_redraw(bool needed) {
+    const int64_t elapsed = k_uptime_get() - powered_on_at;
+    if (!needed || elapsed >= POWER_ON_REDRAW_2_MILLIS) {
+        k_work_cancel_delayable(&power_on_redraw_work);
+        return;
+    }
+
+    const int64_t due =
+        elapsed < POWER_ON_REDRAW_1_MILLIS ? POWER_ON_REDRAW_1_MILLIS : POWER_ON_REDRAW_2_MILLIS;
+    k_work_reschedule_for_queue(zmk_workqueue_lowprio_work_q(), &power_on_redraw_work,
+                                K_MSEC(due - elapsed));
+}
+
+#endif // IS_ENABLED(CONFIG_ZMK_LED_COLORS)
+
 static void zmk_rgb_underglow_tick(struct k_work *work) {
+#if IS_ENABLED(CONFIG_ZMK_LED_COLORS)
+    if (!atomic_get(&is_started)) {
+        return;
+    }
+#endif // IS_ENABLED(CONFIG_ZMK_LED_COLORS)
+
     if (atomic_test_bit(&inhibit, RGB_INHIBIT_SLEEP)) {
         return;
     }
@@ -549,11 +753,28 @@ static void zmk_rgb_underglow_tick(struct k_work *work) {
 
     k_spinlock_key_t key = k_spin_lock(&state_lock);
     struct rgb_underglow_state current = state;
+#if IS_ENABLED(CONFIG_ZMK_LED_COLORS)
+    // Keep the copy off the small stack of this queue
+    static struct led_input display;
+    display = input;
+#endif // IS_ENABLED(CONFIG_ZMK_LED_COLORS)
     if (restart_animation) {
         restart_animation = false;
         animation_step = 0;
     }
     k_spin_unlock(&state_lock, key);
+
+#if IS_ENABLED(CONFIG_ZMK_LED_COLORS)
+    const bool is_picture = display.show == ZMK_LED_SHOW_PICTURE;
+    const bool is_forced = is_picture && display.forced;
+    const bool light_wanted = is_light_wanted(&current, &display);
+    __maybe_unused const bool warning_wanted = is_warning_wanted(&current, &display);
+#else
+    const bool is_picture = false;
+    const bool is_forced = false;
+    const bool light_wanted = current.on;
+    __maybe_unused const bool warning_wanted = current.on;
+#endif // IS_ENABLED(CONFIG_ZMK_LED_COLORS)
 
     if (status_state.active) {
         // Submissions to the work queue can be coalesced: recalculate the
@@ -562,6 +783,7 @@ static void zmk_rgb_underglow_tick(struct k_work *work) {
         status_state.animation_step = MIN(elapsed, STATUS_DWELL_MILLIS) / FRAME_MILLIS;
         status_state.active = elapsed < STATUS_DWELL_MILLIS;
     }
+    const bool status_active = status_state.active && !is_forced;
 
     bool warning_active = false;
 #if IS_ENABLED(CONFIG_ZMK_BATTERY_REPORTING)
@@ -576,14 +798,24 @@ static void zmk_rgb_underglow_tick(struct k_work *work) {
     // If the underglow is inhibited by low battery but the user tried to
     // re-enable it, display a warning.
     int64_t warning_elapsed;
-    warning_active = zmk_rgb_underglow_update_low_battery_warning(current.on, &warning_elapsed);
+    warning_active =
+        zmk_rgb_underglow_update_low_battery_warning(warning_wanted, &warning_elapsed) &&
+        !is_forced;
 #endif
 
-    bool underglow_active = current.on && atomic_get(&inhibit) == 0;
-    bool leds_active = underglow_active || warning_active || status_state.active;
-
     static bool pixels_dirty = false;
-    if (underglow_active) {
+    bool underglow_active = light_wanted && (is_forced || atomic_get(&inhibit) == 0);
+#if IS_ENABLED(CONFIG_ZMK_LED_COLORS)
+    if (underglow_active && is_picture) {
+        // An all black picture needs no power
+        underglow_active = draw_picture(&display, current.color.b);
+        pixels_dirty = true;
+    }
+#endif // IS_ENABLED(CONFIG_ZMK_LED_COLORS)
+    const bool draws_effect = underglow_active && !is_picture;
+    bool leds_active = underglow_active || warning_active || status_active;
+
+    if (draws_effect) {
         switch (current.current_effect) {
         case UNDERGLOW_EFFECT_SOLID:
             zmk_rgb_underglow_effect_solid(&current);
@@ -604,13 +836,27 @@ static void zmk_rgb_underglow_tick(struct k_work *work) {
         zmk_rgb_underglow_low_battery_warning(warning_elapsed);
         pixels_dirty = true;
 #endif
-    } else if (pixels_dirty) {
+    } else if (pixels_dirty && !underglow_active) {
         memset(pixels, 0, sizeof(struct led_rgb) * STRIP_NUM_PIXELS);
         pixels_dirty = false;
     }
 
-    int status_blend = status_state.active ? zmk_led_generate_status() : 0;
+    int status_blend = status_active ? zmk_led_generate_status() : 0;
 
+#if IS_ENABLED(CONFIG_ZMK_LED_COLORS)
+    if (leds_active) {
+        light_up();
+        zmk_led_write_pixels(status_blend);
+    } else {
+        go_dark();
+    }
+
+    // Repeat only what moves. Everything else is drawn again when it changes.
+    const bool is_animated = warning_active || status_active ||
+                             (draws_effect && current.current_effect != UNDERGLOW_EFFECT_SOLID);
+    zmk_rgb_underglow_update_timer(is_animated);
+    update_power_on_redraw(leds_active && !is_animated);
+#else
     if (leds_active) {
         zmk_rgb_set_ext_power(true);
     }
@@ -623,9 +869,88 @@ static void zmk_rgb_underglow_tick(struct k_work *work) {
     }
 
     zmk_rgb_underglow_update_timer(leds_active);
+#endif // IS_ENABLED(CONFIG_ZMK_LED_COLORS)
 }
 
 K_WORK_DEFINE(underglow_tick_work, zmk_rgb_underglow_tick);
+
+#if IS_ENABLED(CONFIG_ZMK_LED_COLORS)
+
+static void power_on_redraw_cb(struct k_work *work) {
+    k_work_submit_to_queue(zmk_workqueue_lowprio_work_q(), &underglow_tick_work);
+}
+
+// Draw again after a change of something the brightness depends on
+static __maybe_unused void redraw_if_light_wanted(void) {
+    k_spinlock_key_t key = k_spin_lock(&state_lock);
+    const bool wanted = is_light_wanted(&state, &input);
+    k_spin_unlock(&state_lock, key);
+
+    if (wanted) {
+        k_work_submit_to_queue(zmk_workqueue_lowprio_work_q(), &underglow_tick_work);
+    }
+}
+
+#if IS_ENABLED(CONFIG_ZMK_SPLIT)
+
+// The highest brightness depends on the transport
+static int rgb_underglow_transport_listener(const zmk_event_t *eh) {
+    redraw_if_light_wanted();
+    return ZMK_EV_EVENT_BUBBLE;
+}
+
+ZMK_LISTENER(rgb_underglow_transport, rgb_underglow_transport_listener);
+ZMK_SUBSCRIPTION(rgb_underglow_transport, zmk_split_transport_changed);
+
+#endif // IS_ENABLED(CONFIG_ZMK_SPLIT)
+
+void zmk_rgb_underglow_start(void) {
+    atomic_set(&is_started, 1);
+    k_work_submit_to_queue(zmk_workqueue_lowprio_work_q(), &underglow_tick_work);
+}
+
+int zmk_rgb_underglow_set_display(const struct zmk_led_display *display) {
+    const struct zmk_led_effect *effect = display->effect;
+
+    if (display->show > ZMK_LED_SHOW_PICTURE) {
+        return -EINVAL;
+    }
+
+    if (effect && (effect->effect >= UNDERGLOW_EFFECT_NUMBER || effect->color.h > HUE_MAX ||
+                   effect->color.s > SAT_MAX || effect->color.b > BRT_MAX || effect->speed < 1 ||
+                   effect->speed > SPD_MAX)) {
+        return -EINVAL;
+    }
+
+    k_spinlock_key_t key = k_spin_lock(&state_lock);
+    input.show = display->show;
+    input.forced = display->forced;
+
+    if (display->picture) {
+        memcpy(input.picture, display->picture, sizeof(input.picture));
+    }
+
+    if (display->palette) {
+        memcpy(input.palette, display->palette, sizeof(input.palette));
+    }
+
+    if (effect) {
+        if (state.current_effect != effect->effect) {
+            restart_animation = true;
+        }
+
+        state.current_effect = effect->effect;
+        state.color = effect->color;
+        state.animation_speed = effect->speed;
+    }
+    k_spin_unlock(&state_lock, key);
+
+    k_work_submit_to_queue(zmk_workqueue_lowprio_work_q(), &underglow_tick_work);
+
+    return 0;
+}
+
+#endif // IS_ENABLED(CONFIG_ZMK_LED_COLORS)
 
 static void zmk_rgb_underglow_tick_handler(struct k_timer *timer) {
     k_work_submit_to_queue(zmk_workqueue_lowprio_work_q(), &underglow_tick_work);
@@ -649,9 +974,14 @@ static void zmk_rgb_underglow_update_timer(bool needed) {
 // so we need to manually wake it up by scheduling a tick if the battery level
 // changes.
 static int rgb_underglow_battery_listener(const zmk_event_t *eh) {
+#if IS_ENABLED(CONFIG_ZMK_LED_COLORS)
+    // Fixed colors have no timer that picks up the new level
+    redraw_if_light_wanted();
+#else
     if (get_state().on && atomic_test_bit(&inhibit, RGB_INHIBIT_LOW_BATTERY)) {
         k_work_submit_to_queue(zmk_workqueue_lowprio_work_q(), &underglow_tick_work);
     }
+#endif // IS_ENABLED(CONFIG_ZMK_LED_COLORS)
     return ZMK_EV_EVENT_BUBBLE;
 }
 
@@ -691,6 +1021,11 @@ static void zmk_rgb_underglow_sleep(void) {
 #endif
     zmk_rgb_underglow_update_timer(false);
     zmk_rgb_set_ext_power(false);
+#if IS_ENABLED(CONFIG_ZMK_LED_COLORS)
+    update_power_on_redraw(false);
+    needs_clear = false;
+    set_bus_active(false);
+#endif // IS_ENABLED(CONFIG_ZMK_LED_COLORS)
 }
 
 // Because sleep is implemented by sys_poweroff(), we can only recover from
@@ -747,6 +1082,50 @@ ZMK_SUBSCRIPTION(rgb_underglow_usb, zmk_usb_conn_state_changed);
 #endif
 
 #if IS_ENABLED(CONFIG_SETTINGS)
+
+#if IS_ENABLED(CONFIG_ZMK_LED_COLORS)
+
+// Saved beside the state, since other firmware reads the state too and has no value for the layers
+struct rgb_underglow_mode {
+    uint8_t version;
+    uint8_t layers;
+};
+
+#define UNDERGLOW_MODE_VERSION 1
+
+static int load_mode(size_t len, settings_read_cb read_cb, void *cb_arg) {
+    struct rgb_underglow_mode mode;
+    if (len != sizeof(mode)) {
+        return -EINVAL;
+    }
+
+    int rc = read_cb(cb_arg, &mode, sizeof(mode));
+    if (rc != sizeof(mode)) {
+        return rc < 0 ? rc : -EINVAL;
+    }
+
+    if (mode.version != UNDERGLOW_MODE_VERSION) {
+        return -ENOTSUP;
+    }
+
+    k_spinlock_key_t key = k_spin_lock(&state_lock);
+    input.layers = mode.layers != 0;
+    k_spin_unlock(&state_lock, key);
+
+    return 0;
+}
+
+static void save_mode(void) {
+    k_spinlock_key_t key = k_spin_lock(&state_lock);
+    const struct rgb_underglow_mode mode = {.version = UNDERGLOW_MODE_VERSION,
+                                            .layers = input.layers};
+    k_spin_unlock(&state_lock, key);
+
+    settings_save_one("rgb/underglow/mode", &mode, sizeof(mode));
+}
+
+#endif // IS_ENABLED(CONFIG_ZMK_LED_COLORS)
+
 static int rgb_settings_set(const char *name, size_t len, settings_read_cb read_cb, void *cb_arg) {
     const char *next;
     int rc;
@@ -776,6 +1155,12 @@ static int rgb_settings_set(const char *name, size_t len, settings_read_cb read_
         return 0;
     }
 
+#if IS_ENABLED(CONFIG_ZMK_LED_COLORS)
+    if (settings_name_steq(name, "mode", &next) && !next) {
+        return load_mode(len, read_cb, cb_arg);
+    }
+#endif // IS_ENABLED(CONFIG_ZMK_LED_COLORS)
+
     return -ENOENT;
 }
 
@@ -784,7 +1169,11 @@ SETTINGS_STATIC_HANDLER_DEFINE(rgb_underglow, "rgb/underglow", NULL, rgb_setting
 static void zmk_rgb_underglow_save_state_work(struct k_work *_work) {
     struct rgb_underglow_state saved_state = get_state();
 
+    LOG_DBG("Save the underglow");
     settings_save_one("rgb/underglow/state", &saved_state, sizeof(saved_state));
+#if IS_ENABLED(CONFIG_ZMK_LED_COLORS)
+    save_mode();
+#endif // IS_ENABLED(CONFIG_ZMK_LED_COLORS)
 }
 
 static struct k_work_delayable underglow_save_work;
@@ -846,6 +1235,47 @@ int zmk_rgb_underglow_get_state(bool *on_off) {
     return 0;
 }
 
+#if IS_ENABLED(CONFIG_ZMK_RGB_UNDERGLOW_EXT_POWER)
+
+#if IS_ENABLED(CONFIG_ZMK_LED_COLORS)
+
+// Compare with the real power, and leave the saved state to the external power keys. The LEDs go
+// dark far too often to write that to flash.
+static int get_ext_power(void) { return zmk_ext_power_generic_is_on(ext_power); }
+
+static int switch_ext_power(bool on) {
+    int rc = zmk_ext_power_generic_set_unsaved(ext_power, on);
+    if (rc == 0 && on) {
+        powered_on_at = k_uptime_get();
+    }
+
+    return rc;
+}
+
+#else
+
+static int get_ext_power(void) { return ext_power_get(ext_power); }
+
+static int switch_ext_power(bool on) {
+    return on ? ext_power_enable(ext_power) : ext_power_disable(ext_power);
+}
+
+#endif // IS_ENABLED(CONFIG_ZMK_LED_COLORS)
+
+#endif // IS_ENABLED(CONFIG_ZMK_RGB_UNDERGLOW_EXT_POWER)
+
+#if IS_ENABLED(CONFIG_ZMK_LED_COLORS)
+
+static bool zmk_rgb_has_ext_power(void) {
+#if IS_ENABLED(CONFIG_ZMK_RGB_UNDERGLOW_EXT_POWER)
+    return get_ext_power() > 0;
+#else
+    return true;
+#endif // IS_ENABLED(CONFIG_ZMK_RGB_UNDERGLOW_EXT_POWER)
+}
+
+#endif // IS_ENABLED(CONFIG_ZMK_LED_COLORS)
+
 static void zmk_rgb_set_ext_power(bool wanted) {
 #if IS_ENABLED(CONFIG_ZMK_RGB_UNDERGLOW_EXT_POWER)
     static int last_rc = 0;
@@ -853,7 +1283,7 @@ static void zmk_rgb_set_ext_power(bool wanted) {
     if (ext_power == NULL)
         return;
 
-    int current_power = ext_power_get(ext_power);
+    int current_power = get_ext_power();
     if (current_power < 0) {
         LOG_ERR("Unable to examine EXT_POWER: %d", current_power);
         current_power = 0;
@@ -862,12 +1292,12 @@ static void zmk_rgb_set_ext_power(bool wanted) {
     // Called every frame, so only log errors once
     int rc = 0;
     if (wanted && !current_power) {
-        rc = ext_power_enable(ext_power);
+        rc = switch_ext_power(true);
         if (rc != 0 && rc != last_rc) {
             LOG_ERR("Unable to enable EXT_POWER: %d", rc);
         }
     } else if (!wanted && current_power) {
-        rc = ext_power_disable(ext_power);
+        rc = switch_ext_power(false);
         if (rc != 0 && rc != last_rc) {
             LOG_ERR("Unable to disable EXT_POWER: %d", rc);
         }
@@ -915,23 +1345,70 @@ int zmk_rgb_underglow_off(void) {
     return zmk_rgb_underglow_save_state();
 }
 
+// Without the feature the frame timer runs as long as the LEDs are lit and picks up the change
+static void redraw_after_change(void) {
+#if IS_ENABLED(CONFIG_ZMK_LED_COLORS)
+    k_work_submit_to_queue(zmk_workqueue_lowprio_work_q(), &underglow_tick_work);
+#endif // IS_ENABLED(CONFIG_ZMK_LED_COLORS)
+}
+
+static void set_color(struct zmk_led_hsb color) {
+    k_spinlock_key_t key = k_spin_lock(&state_lock);
+    state.color = color;
+    k_spin_unlock(&state_lock, key);
+
+    redraw_after_change();
+}
+
+#if IS_ENABLED(CONFIG_ZMK_LED_COLORS)
+
+// Step through the layer colors and then the effects in their own order
+int zmk_rgb_underglow_calc_effect(int direction) {
+    const int choices = UNDERGLOW_EFFECT_NUMBER + 1;
+
+    k_spinlock_key_t key = k_spin_lock(&state_lock);
+    const int current = input.layers ? 0 : state.current_effect + 1;
+    k_spin_unlock(&state_lock, key);
+
+    const int next = (current + choices + direction) % choices;
+
+    return next == 0 ? ZMK_LED_EFFECT_LAYERS : next - 1;
+}
+
+#else
+
 int zmk_rgb_underglow_calc_effect(int direction) {
     return (get_state().current_effect + UNDERGLOW_EFFECT_NUMBER + direction) %
            UNDERGLOW_EFFECT_NUMBER;
 }
 
+#endif // IS_ENABLED(CONFIG_ZMK_LED_COLORS)
+
 int zmk_rgb_underglow_select_effect(int effect) {
     if (!led_strip)
         return -ENODEV;
 
-    if (effect < 0 || effect >= UNDERGLOW_EFFECT_NUMBER) {
+#if IS_ENABLED(CONFIG_ZMK_LED_COLORS)
+    const bool is_layers = effect == ZMK_LED_EFFECT_LAYERS;
+#else
+    const bool is_layers = false;
+#endif // IS_ENABLED(CONFIG_ZMK_LED_COLORS)
+
+    if (!is_layers && (effect < 0 || effect >= UNDERGLOW_EFFECT_NUMBER)) {
         return -EINVAL;
     }
 
     k_spinlock_key_t key = k_spin_lock(&state_lock);
-    state.current_effect = effect;
-    restart_animation = true;
+    if (!is_layers) {
+        state.current_effect = effect;
+        restart_animation = true;
+    }
+#if IS_ENABLED(CONFIG_ZMK_LED_COLORS)
+    input.layers = is_layers;
+#endif // IS_ENABLED(CONFIG_ZMK_LED_COLORS)
     k_spin_unlock(&state_lock, key);
+
+    redraw_after_change();
 
     return zmk_rgb_underglow_save_state();
 }
@@ -983,15 +1460,14 @@ int zmk_rgb_underglow_status(void) {
         return -ENODEV;
     }
 
+    // Leave the LEDs of a half without indicators alone
+    if (IS_ENABLED(CONFIG_ZMK_LED_COLORS) && !UNDERGLOW_INDICATORS_ENABLED) {
+        return 0;
+    }
+
     // restart in the low priority workqueue to avoid racing an in-progress frame
     int ret = k_work_submit_to_queue(zmk_workqueue_lowprio_work_q(), &underglow_status_start_work);
     return MIN(ret, 0);
-}
-
-static void set_color(struct zmk_led_hsb color) {
-    k_spinlock_key_t key = k_spin_lock(&state_lock);
-    state.color = color;
-    k_spin_unlock(&state_lock, key);
 }
 
 int zmk_rgb_underglow_set_hsb(struct zmk_led_hsb color) {
@@ -1001,7 +1477,12 @@ int zmk_rgb_underglow_set_hsb(struct zmk_led_hsb color) {
 
     set_color(color);
 
+#if IS_ENABLED(CONFIG_ZMK_LED_COLORS)
+    // The color and brightness keys end up here and not in the functions below, which do save
+    return zmk_rgb_underglow_save_state();
+#else
     return 0;
+#endif // IS_ENABLED(CONFIG_ZMK_LED_COLORS)
 }
 
 struct zmk_led_hsb zmk_rgb_underglow_calc_hue(int direction) {
@@ -1075,10 +1556,12 @@ int zmk_rgb_underglow_change_spd(int direction) {
 
     state.animation_speed += direction;
 
-    if (state.animation_speed > 5) {
-        state.animation_speed = 5;
+    if (state.animation_speed > SPD_MAX) {
+        state.animation_speed = SPD_MAX;
     }
     k_spin_unlock(&state_lock, key);
+
+    redraw_after_change();
 
     return zmk_rgb_underglow_save_state();
 }
