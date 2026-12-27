@@ -35,6 +35,10 @@ enum zmk_settings_feature_id {
     ZMK_SETTINGS_FEATURE_KEY_ACTIONS = 3,
     ZMK_SETTINGS_FEATURE_HOLD_TAP_GLOBAL = 4,
     ZMK_SETTINGS_FEATURE_HOLD_TAP_POSITIONS = 5,
+    ZMK_SETTINGS_FEATURE_LED_COLORS = 6,
+    ZMK_SETTINGS_FEATURE_LED_PALETTE = 7,
+    ZMK_SETTINGS_FEATURE_LED_OPTIONS = 8,
+    // 9 is kept for LED effects
 };
 
 // Every stored record starts with the format version of its feature and ends with a CRC32

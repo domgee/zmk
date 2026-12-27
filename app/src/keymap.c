@@ -24,6 +24,10 @@ LOG_MODULE_DECLARE(zmk, CONFIG_ZMK_LOG_LEVEL);
 #include <zmk/combo_runtime.h>
 #endif
 
+#if IS_ENABLED(CONFIG_ZMK_LED_COLORS_CENTRAL)
+#include <zmk/led_colors.h>
+#endif // IS_ENABLED(CONFIG_ZMK_LED_COLORS_CENTRAL)
+
 #include <zmk/event_manager.h>
 #include <zmk/events/position_state_changed.h>
 #include <zmk/events/layer_state_changed.h>
@@ -41,9 +45,11 @@ static zmk_keymap_layer_id_t _zmk_keymap_layer_default = 0;
 #endif
 
 #define TRANSFORMED_LAYER(node)                                                                    \
-    {COND_CODE_1(DT_NODE_HAS_PROP(node, bindings),                                                 \
-                 (LISTIFY(DT_PROP_LEN(node, bindings), ZMK_KEYMAP_EXTRACT_BINDING, (, ), node)),   \
-                 ())}
+    {                                                                                              \
+        COND_CODE_1(                                                                               \
+            DT_NODE_HAS_PROP(node, bindings),                                                      \
+            (LISTIFY(DT_PROP_LEN(node, bindings), ZMK_KEYMAP_EXTRACT_BINDING, (, ), node)), ())    \
+    }
 
 #if ZMK_KEYMAP_HAS_SENSORS
 #define _TRANSFORM_SENSOR_ENTRY(idx, layer)                                                        \
@@ -215,6 +221,11 @@ bool zmk_keymap_layer_active_with_state(zmk_keymap_layer_id_t layer,
 bool zmk_keymap_layer_active(zmk_keymap_layer_id_t layer) {
     return zmk_keymap_layer_active_with_state(layer, _zmk_keymap_layer_state);
 };
+
+bool zmk_keymap_layer_in_order(zmk_keymap_layer_id_t layer_id) {
+    return layer_id < ZMK_KEYMAP_LAYERS_LEN &&
+           LAYER_ID_TO_INDEX(layer_id) != ZMK_KEYMAP_LAYER_ID_INVAL;
+}
 
 zmk_keymap_layer_index_t zmk_keymap_highest_layer_active(void) {
     for (int layer_idx = ZMK_KEYMAP_LAYERS_LEN - 1;
@@ -511,6 +522,11 @@ int zmk_keymap_add_layer(void) {
     zmk_combo_clear_layer(id);
 #endif // IS_ENABLED(CONFIG_ZMK_COMBO_RUNTIME)
 
+#if IS_ENABLED(CONFIG_ZMK_LED_COLORS_CENTRAL)
+    // Nor a color of an earlier layer with this id
+    zmk_led_colors_clear_layer(id);
+#endif // IS_ENABLED(CONFIG_ZMK_LED_COLORS_CENTRAL)
+
     // A key or a conditional layer can turn on an id that no layer has
     zmk_keymap_layer_deactivate(id);
 
@@ -522,6 +538,10 @@ int zmk_keymap_add_layer(void) {
     WRITE_BIT(removed_layers, id, 0);
     WRITE_BIT(changed_layers, id, 1);
 #endif // IS_ENABLED(CONFIG_ZMK_SETTINGS_STORE)
+
+#if IS_ENABLED(CONFIG_ZMK_LED_COLORS_CENTRAL)
+    zmk_led_colors_layer_changed(id);
+#endif // IS_ENABLED(CONFIG_ZMK_LED_COLORS_CENTRAL)
 
     return index;
 }
@@ -553,6 +573,11 @@ int zmk_keymap_remove_layer(zmk_keymap_layer_index_t index) {
     // The next save drops its record
     WRITE_BIT(changed_layers, id, 1);
 #endif // IS_ENABLED(CONFIG_ZMK_SETTINGS_STORE)
+
+#if IS_ENABLED(CONFIG_ZMK_LED_COLORS_CENTRAL)
+    // The layer keeps its colors for an undo, and the next save drops their record too
+    zmk_led_colors_layer_changed(id);
+#endif // IS_ENABLED(CONFIG_ZMK_LED_COLORS_CENTRAL)
 
     LOG_DBG("Removing layer index %d which is ID %d", index, keymap_layer_orders[index]);
     LOG_HEXDUMP_DBG(keymap_layer_orders, ZMK_KEYMAP_LAYERS_LEN, "Order");
@@ -602,6 +627,10 @@ int zmk_keymap_restore_layer(zmk_keymap_layer_id_t id, zmk_keymap_layer_index_t 
     WRITE_BIT(removed_layers, id, 0);
     WRITE_BIT(changed_layers, id, 1);
 #endif // IS_ENABLED(CONFIG_ZMK_SETTINGS_STORE)
+
+#if IS_ENABLED(CONFIG_ZMK_LED_COLORS_CENTRAL)
+    zmk_led_colors_layer_changed(id);
+#endif // IS_ENABLED(CONFIG_ZMK_LED_COLORS_CENTRAL)
 
     return 0;
 }
@@ -694,9 +723,7 @@ static void reload_from_stock_keymap(void) {
 
 static bool is_layer_changed(uint16_t layer_id) { return (changed_layers & BIT(layer_id)) != 0; }
 
-static bool is_layer_in_order(uint16_t layer_id) {
-    return LAYER_ID_TO_INDEX(layer_id) != ZMK_KEYMAP_LAYER_ID_INVAL;
-}
+static bool is_layer_in_order(uint16_t layer_id) { return zmk_keymap_layer_in_order(layer_id); }
 
 static size_t encode_layer(uint16_t layer_id, uint8_t *buf) {
     size_t name_len = strlen(zmk_keymap_layer_names[layer_id]);
@@ -1168,6 +1195,17 @@ static bool is_plain_transparent(const struct zmk_behavior_binding *binding) {
 #else
     return false;
 #endif
+}
+
+bool zmk_keymap_position_passes_press(zmk_keymap_layer_id_t layer_id, uint32_t position) {
+    if (position >= ZMK_KEYMAP_LEN) {
+        return false;
+    }
+
+    const struct zmk_behavior_binding *binding =
+        zmk_keymap_get_layer_binding_at_idx(layer_id, position);
+
+    return !binding || !binding->behavior_dev || is_plain_transparent(binding);
 }
 
 /**

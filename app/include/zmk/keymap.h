@@ -37,6 +37,11 @@ zmk_keymap_layer_id_t zmk_keymap_layer_index_to_id(zmk_keymap_layer_index_t laye
 zmk_keymap_layer_id_t zmk_keymap_layer_default(void);
 zmk_keymap_layers_state_t zmk_keymap_layer_state(void);
 bool zmk_keymap_layer_active(zmk_keymap_layer_id_t layer);
+
+/**
+ * @brief Whether a layer of the keymap has this id, in any place of the layer order.
+ */
+bool zmk_keymap_layer_in_order(zmk_keymap_layer_id_t layer_id);
 zmk_keymap_layer_index_t zmk_keymap_highest_layer_active(void);
 int zmk_keymap_layer_activate(zmk_keymap_layer_id_t layer);
 int zmk_keymap_layer_deactivate(zmk_keymap_layer_id_t layer);
@@ -126,6 +131,12 @@ int zmk_keymap_position_state_changed(uint8_t source, uint32_t position, bool pr
  *        without pressing it. NULL when no layer has one.
  */
 const struct zmk_behavior_binding *zmk_keymap_peek_binding(uint32_t position);
+
+/**
+ * @brief Whether a press of the position on this layer goes on to the next active layer below, as
+ *        for a transparent key.
+ */
+bool zmk_keymap_position_passes_press(zmk_keymap_layer_id_t layer_id, uint32_t position);
 
 #define ZMK_KEYMAP_EXTRACT_BINDING(idx, drv_inst)                                                  \
     {                                                                                              \
