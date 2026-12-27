@@ -32,9 +32,14 @@ enum zmk_split_transport_peripheral_event_type {
     ZMK_SPLIT_TRANSPORT_PERIPHERAL_EVENT_TYPE_BATTERY_EVENT,
 
     // Set the values below by hand, since they are apart from those of upstream.
+    // The display that the peripheral shows, see zmk/led_link.h. Only sent over the cable.
+    ZMK_SPLIT_TRANSPORT_PERIPHERAL_EVENT_TYPE_LED_STATUS = 0x40,
     // Sent first after the cable was out, so the central releases what the peripheral held.
     ZMK_SPLIT_TRANSPORT_PERIPHERAL_EVENT_TYPE_SESSION_START = 0x41,
 };
+
+// Bytes of a part of the display for the LEDs of the peripheral, see zmk/led_link.h
+#define ZMK_SPLIT_TRANSPORT_LED_PART_SIZE 20
 
 struct zmk_split_transport_peripheral_event {
     enum zmk_split_transport_peripheral_event_type type;
@@ -62,14 +67,29 @@ struct zmk_split_transport_peripheral_event {
         struct {
             uint8_t level;
         } battery_event;
+
+        struct {
+            // Generation of the state that is shown, 0 when the peripheral has none
+            uint16_t generation;
+            // 0 to 100, or 0xFF before the first sample
+            uint8_t battery;
+        } led_status;
     } data;
 } __packed;
+
+// An older half takes a message only when it is no longer than the ones it knows
+BUILD_ASSERT(sizeof(((struct zmk_split_transport_peripheral_event *)0)->data.led_status) <=
+                 sizeof(((struct zmk_split_transport_peripheral_event *)0)->data.input_event),
+             "The LED status makes the events of the peripheral longer");
 
 enum zmk_split_transport_central_command_type {
     ZMK_SPLIT_TRANSPORT_CENTRAL_CMD_TYPE_POLL_EVENTS,
     ZMK_SPLIT_TRANSPORT_CENTRAL_CMD_TYPE_INVOKE_BEHAVIOR,
     ZMK_SPLIT_TRANSPORT_CENTRAL_CMD_TYPE_SET_PHYSICAL_LAYOUT,
     ZMK_SPLIT_TRANSPORT_CENTRAL_CMD_TYPE_SET_HID_INDICATORS,
+
+    // Set the values below by hand, since they are apart from those of upstream.
+    ZMK_SPLIT_TRANSPORT_CENTRAL_CMD_TYPE_LED_PART = 0x40,
 } __packed;
 
 struct zmk_split_transport_central_command {
@@ -91,5 +111,14 @@ struct zmk_split_transport_central_command {
         struct {
             zmk_hid_indicators_t indicators;
         } set_hid_indicators;
+
+        struct {
+            uint8_t len;
+            uint8_t data[ZMK_SPLIT_TRANSPORT_LED_PART_SIZE];
+        } led_part;
     } data;
 } __packed;
+
+BUILD_ASSERT(sizeof(((struct zmk_split_transport_central_command *)0)->data.led_part) <=
+                 sizeof(((struct zmk_split_transport_central_command *)0)->data.invoke_behavior),
+             "The LED part makes the commands of the central longer");
