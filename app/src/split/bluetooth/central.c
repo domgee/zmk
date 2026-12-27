@@ -35,6 +35,10 @@ LOG_MODULE_DECLARE(zmk, CONFIG_ZMK_LOG_LEVEL);
 #include <zmk/hid_indicators_types.h>
 #include <zmk/physical_layouts.h>
 
+#if IS_ENABLED(CONFIG_ZMK_LED_LINK_CENTRAL)
+#include <zmk/led_link.h>
+#endif // IS_ENABLED(CONFIG_ZMK_LED_LINK_CENTRAL)
+
 static int start_scanning(void);
 
 #define POSITION_STATE_DATA_LEN 16
@@ -61,6 +65,13 @@ struct peripheral_slot {
     uint16_t update_hid_indicators;
 #endif // IS_ENABLED(CONFIG_ZMK_SPLIT_PERIPHERAL_HID_INDICATORS)
     uint16_t selected_physical_layout_handle;
+#if IS_ENABLED(CONFIG_ZMK_LED_LINK_CENTRAL)
+    // The three below are read and written under led_link_lock. A handle tells that conn is set.
+    uint16_t led_part_handle;
+    // One part of the LED display is on its way, so the display holds at most one buffer
+    bool led_part_in_flight;
+    struct zmk_led_link_ticket led_part_ticket;
+#endif // IS_ENABLED(CONFIG_ZMK_LED_LINK_CENTRAL)
     uint8_t position_state[POSITION_STATE_DATA_LEN];
     uint8_t changed_positions[POSITION_STATE_DATA_LEN];
 };
@@ -135,6 +146,20 @@ static bool is_enabled;
 
 static struct peripheral_slot peripherals[ZMK_SPLIT_BLE_PERIPHERAL_COUNT];
 
+#if IS_ENABLED(CONFIG_ZMK_LED_LINK_CENTRAL)
+
+// The peripheral that gets the LED display
+#define LED_LINK_SOURCE 0
+
+// Protects the connection of a slot against its release, for the work items of the LED display,
+// which run on a thread of their own. They take a reference under it before they use the
+// connection.
+static struct k_spinlock led_link_lock;
+
+static void led_link_session_start(struct peripheral_slot *slot);
+
+#endif // IS_ENABLED(CONFIG_ZMK_LED_LINK_CENTRAL)
+
 static bool is_scanning = false;
 
 static const struct bt_uuid_128 split_service_uuid = BT_UUID_INIT_128(ZMK_SPLIT_BT_SERVICE_UUID);
@@ -199,10 +224,27 @@ int release_peripheral_slot(int index) {
 
     LOG_DBG("Releasing peripheral slot at %d", index);
 
-    if (slot->conn != NULL) {
-        bt_conn_unref(slot->conn);
-        slot->conn = NULL;
+#if IS_ENABLED(CONFIG_ZMK_LED_LINK_CENTRAL)
+    k_spinlock_key_t key = k_spin_lock(&led_link_lock);
+    slot->led_part_handle = 0;
+    slot->led_part_in_flight = false;
+#endif // IS_ENABLED(CONFIG_ZMK_LED_LINK_CENTRAL)
+
+    struct bt_conn *conn = slot->conn;
+    slot->conn = NULL;
+
+#if IS_ENABLED(CONFIG_ZMK_LED_LINK_CENTRAL)
+    k_spin_unlock(&led_link_lock, key);
+
+    if (index == LED_LINK_SOURCE) {
+        zmk_led_link_central_session_end(ZMK_LED_LINK_TRANSPORT_BLE);
     }
+#endif // IS_ENABLED(CONFIG_ZMK_LED_LINK_CENTRAL)
+
+    if (conn != NULL) {
+        bt_conn_unref(conn);
+    }
+
     slot->state = PERIPHERAL_SLOT_STATE_OPEN;
 
     // The split central releases the keys of this peripheral on the system work queue, when the
@@ -616,6 +658,16 @@ static uint8_t split_central_chrc_discovery_func(struct bt_conn *conn,
             LOG_DBG("Found update HID indicators handle");
             slot->update_hid_indicators = bt_gatt_attr_value_handle(attr);
 #endif // IS_ENABLED(CONFIG_ZMK_SPLIT_PERIPHERAL_HID_INDICATORS)
+#if IS_ENABLED(CONFIG_ZMK_LED_LINK_CENTRAL)
+        } else if (!bt_uuid_cmp(chrc_uuid, BT_UUID_DECLARE_128(ZMK_SPLIT_BT_LED_PART_UUID))) {
+            LOG_DBG("Found LED part handle");
+
+            k_spinlock_key_t key = k_spin_lock(&led_link_lock);
+            slot->led_part_handle = bt_gatt_attr_value_handle(attr);
+            k_spin_unlock(&led_link_lock, key);
+
+            led_link_session_start(slot);
+#endif // IS_ENABLED(CONFIG_ZMK_LED_LINK_CENTRAL)
 #if IS_ENABLED(CONFIG_ZMK_SPLIT_BLE_CENTRAL_BATTERY_LEVEL_FETCHING)
         } else if (!bt_uuid_cmp(((struct bt_gatt_chrc *)attr->user_data)->uuid,
                                 BT_UUID_BAS_BATTERY_LEVEL)) {
@@ -694,6 +746,10 @@ static uint8_t split_central_chrc_discovery_func(struct bt_conn *conn,
 #if IS_ENABLED(CONFIG_ZMK_SPLIT_BLE_CENTRAL_BATTERY_LEVEL_FETCHING)
     subscribed = subscribed && slot->batt_lvl_subscribe_params.value_handle;
 #endif /* IS_ENABLED(CONFIG_ZMK_SPLIT_BLE_CENTRAL_BATTERY_LEVEL_FETCHING) */
+#if IS_ENABLED(CONFIG_ZMK_LED_LINK_CENTRAL)
+    // A peripheral with older firmware has none, and the search then runs to its end
+    subscribed = subscribed && slot->led_part_handle;
+#endif // IS_ENABLED(CONFIG_ZMK_LED_LINK_CENTRAL)
 #if IS_ENABLED(CONFIG_ZMK_INPUT_SPLIT)
     for (size_t i = 0; i < ARRAY_SIZE(peripheral_input_slots); i++) {
         if (input_slot_is_open(i) || input_slot_is_pending(i)) {
@@ -1005,7 +1061,18 @@ static void split_central_disconnected(struct bt_conn *conn, uint8_t reason) {
 static void split_central_security_changed(struct bt_conn *conn, bt_security_t level,
                                            enum bt_security_err err) {
     struct peripheral_slot *slot = peripheral_slot_for_conn(conn);
-    if (!slot || !slot->selected_physical_layout_handle) {
+    if (!slot) {
+        return;
+    }
+
+#if IS_ENABLED(CONFIG_ZMK_LED_LINK_CENTRAL)
+    // The LED display waits for the encryption like the layout, also without a layout handle
+    if (err == 0 && level >= BT_SECURITY_L2) {
+        led_link_session_start(slot);
+    }
+#endif // IS_ENABLED(CONFIG_ZMK_LED_LINK_CENTRAL)
+
+    if (!slot->selected_physical_layout_handle) {
         return;
     }
 
@@ -1022,10 +1089,225 @@ static void split_central_security_changed(struct bt_conn *conn, bt_security_t l
     k_work_submit(&update_peripherals_selected_layouts_work);
 }
 
+#if IS_ENABLED(CONFIG_ZMK_LED_LINK_CENTRAL)
+
+/*
+ * The LED display of the peripheral. Its parts and the change of the latency go out on a queue of
+ * their own, below the priority of the key reports and of the behaviors, so a link that takes no
+ * data holds up nothing else. Both work items wait for a trigger and never repeat by themselves,
+ * apart from a bounded number of tries.
+ */
+
+K_THREAD_STACK_DEFINE(led_link_q_stack, CONFIG_ZMK_SPLIT_BLE_CENTRAL_LED_LINK_STACK_SIZE);
+
+static struct k_work_q led_link_q;
+
+// Time between two tries to send a part or to change the latency
+#define LED_PART_RETRY_DELAY K_MSEC(100)
+#define LATENCY_RETRY_DELAY K_MSEC(200)
+// Time after which a change of the latency is looked at when no answer came
+#define LATENCY_CHECK_DELAY K_SECONDS(5)
+#define MAX_FAST_LATENCY_TRIES 5
+#define MAX_USUAL_LATENCY_TRIES 10
+
+static void led_part_work_cb(struct k_work *work);
+static void led_latency_work_cb(struct k_work *work);
+
+static K_WORK_DELAYABLE_DEFINE(led_part_work, led_part_work_cb);
+static K_WORK_DELAYABLE_DEFINE(led_latency_work, led_latency_work_cb);
+
+// Set by the key thread
+static atomic_t wants_fast_link;
+// Requests for the latency that is wanted now, cleared when that changes or a session starts
+static atomic_t latency_tries;
+
+// Take the connection of the slot for a work item, when the peripheral takes LED parts. The caller
+// gives the reference back.
+static struct bt_conn *led_link_conn_ref(struct peripheral_slot *slot, uint16_t *handle) {
+    k_spinlock_key_t key = k_spin_lock(&led_link_lock);
+
+    struct bt_conn *conn = NULL;
+    if (slot->led_part_handle != 0 && slot->state == PERIPHERAL_SLOT_STATE_CONNECTED) {
+        // NULL when the connection is on its way out
+        conn = bt_conn_ref(slot->conn);
+        *handle = slot->led_part_handle;
+    }
+
+    k_spin_unlock(&led_link_lock, key);
+
+    return conn;
+}
+
+// Called when the write left the buffers. Not called after an error, and a call for a connection
+// that is gone finds no part in flight.
+static void led_part_sent_cb(struct bt_conn *conn, void *user_data) {
+    struct peripheral_slot *slot = &peripherals[LED_LINK_SOURCE];
+    struct zmk_led_link_ticket ticket;
+
+    k_spinlock_key_t key = k_spin_lock(&led_link_lock);
+
+    const bool is_ours = slot->led_part_in_flight && slot->conn == conn &&
+                         slot->led_part_ticket.session == (uint32_t)(uintptr_t)user_data;
+    if (is_ours) {
+        ticket = slot->led_part_ticket;
+        slot->led_part_in_flight = false;
+    }
+
+    k_spin_unlock(&led_link_lock, key);
+
+    if (!is_ours) {
+        return;
+    }
+
+    zmk_led_link_central_part_sent(&ticket);
+    k_work_reschedule_for_queue(&led_link_q, &led_part_work, K_NO_WAIT);
+}
+
+static void led_part_work_cb(struct k_work *work) {
+    struct peripheral_slot *slot = &peripherals[LED_LINK_SOURCE];
+    uint16_t handle;
+
+    if (!is_enabled) {
+        return;
+    }
+
+    struct bt_conn *conn = led_link_conn_ref(slot, &handle);
+    if (!conn) {
+        return;
+    }
+
+    struct zmk_led_link_part part;
+    struct zmk_led_link_ticket ticket;
+
+    // The change of the security level sends this work again
+    bool is_sending = bt_conn_get_security(conn) >= BT_SECURITY_L2;
+
+    if (is_sending) {
+        k_spinlock_key_t key = k_spin_lock(&led_link_lock);
+
+        // Take the part under the lock, so the slot is not released and taken again in between
+        is_sending = slot->conn == conn && !slot->led_part_in_flight &&
+                     zmk_led_link_central_take_part(ZMK_LED_LINK_TRANSPORT_BLE, &part, &ticket);
+        if (is_sending) {
+            slot->led_part_in_flight = true;
+            slot->led_part_ticket = ticket;
+        }
+
+        k_spin_unlock(&led_link_lock, key);
+    }
+
+    if (is_sending) {
+        // Waits for a buffer when the link takes no data, which holds up only this queue
+        int err =
+            bt_gatt_write_without_response_cb(conn, handle, part.data, part.len, false,
+                                              led_part_sent_cb, (void *)(uintptr_t)ticket.session);
+        if (err < 0) {
+            LOG_WRN("Failed to write an LED part (err %d)", err);
+
+            k_spinlock_key_t key = k_spin_lock(&led_link_lock);
+            if (slot->conn == conn && slot->led_part_ticket.session == ticket.session) {
+                slot->led_part_in_flight = false;
+            }
+            k_spin_unlock(&led_link_lock, key);
+
+            if (zmk_led_link_central_part_failed(&ticket)) {
+                k_work_reschedule_for_queue(&led_link_q, &led_part_work, LED_PART_RETRY_DELAY);
+            }
+        }
+    }
+
+    bt_conn_unref(conn);
+}
+
+void zmk_led_link_central_ble_kick(void) {
+    k_work_reschedule_for_queue(&led_link_q, &led_part_work, K_NO_WAIT);
+}
+
+// Bring the latency of the connection in line with what the LEDs of the peripheral need. A request
+// can fail or be refused, so the value of the connection decides, and the usual latency gets more
+// tries since a fast link left behind costs power.
+static void led_latency_work_cb(struct k_work *work) {
+    static uint16_t tried_latency;
+    struct peripheral_slot *slot = &peripherals[LED_LINK_SOURCE];
+    uint16_t handle;
+
+    struct bt_conn *conn = led_link_conn_ref(slot, &handle);
+    if (!conn) {
+        return;
+    }
+
+    const bool is_fast = atomic_get(&wants_fast_link) != 0;
+    const uint16_t latency =
+        is_fast ? CONFIG_ZMK_SPLIT_BLE_LED_LINK_FAST_LATENCY : CONFIG_ZMK_SPLIT_BLE_PREF_LATENCY;
+    struct bt_conn_info info;
+
+    if (latency != tried_latency) {
+        tried_latency = latency;
+        atomic_clear(&latency_tries);
+    }
+
+    if (bt_conn_get_info(conn, &info) == 0 && info.le.latency != latency) {
+        if (atomic_inc(&latency_tries) <
+            (is_fast ? MAX_FAST_LATENCY_TRIES : MAX_USUAL_LATENCY_TRIES)) {
+            int err = bt_conn_le_param_update(
+                conn, BT_LE_CONN_PARAM(CONFIG_ZMK_SPLIT_BLE_PREF_INT, CONFIG_ZMK_SPLIT_BLE_PREF_INT,
+                                       latency, CONFIG_ZMK_SPLIT_BLE_PREF_TIMEOUT));
+
+            // The connection has the values already when the request says so
+            if (err != -EALREADY) {
+                k_work_reschedule_for_queue(&led_link_q, &led_latency_work,
+                                            err < 0 ? LATENCY_RETRY_DELAY : LATENCY_CHECK_DELAY);
+            }
+        } else {
+            LOG_WRN("The split connection keeps a latency of %d, wanted is %d", info.le.latency,
+                    latency);
+        }
+    }
+
+    bt_conn_unref(conn);
+}
+
+void zmk_led_link_central_ble_set_fast(bool is_fast) {
+    if (atomic_set(&wants_fast_link, is_fast) != is_fast) {
+        atomic_clear(&latency_tries);
+        k_work_reschedule_for_queue(&led_link_q, &led_latency_work, K_NO_WAIT);
+    }
+}
+
+// Called also after a request that failed, so look at the value again a moment later
+static void split_central_le_param_updated(struct bt_conn *conn, uint16_t interval,
+                                           uint16_t latency, uint16_t timeout) {
+    // Skip a connection without a slot, such as one to a host
+    if (peripheral_slot_index_for_conn(conn) != LED_LINK_SOURCE) {
+        return;
+    }
+
+    k_work_reschedule_for_queue(&led_link_q, &led_latency_work, LATENCY_RETRY_DELAY);
+}
+
+// The peripheral can take the LED display once its handle is known and the link is encrypted. Both
+// start a session, since either can come last, and the peripheral has nothing of the display.
+static void led_link_session_start(struct peripheral_slot *slot) {
+    if (slot != &peripherals[LED_LINK_SOURCE] || !is_enabled) {
+        return;
+    }
+
+    zmk_led_link_central_session_start(ZMK_LED_LINK_TRANSPORT_BLE);
+    zmk_led_link_central_ble_kick();
+
+    atomic_clear(&latency_tries);
+    k_work_reschedule_for_queue(&led_link_q, &led_latency_work, K_NO_WAIT);
+}
+
+#endif // IS_ENABLED(CONFIG_ZMK_LED_LINK_CENTRAL)
+
 static struct bt_conn_cb conn_callbacks = {
     .connected = split_central_connected,
     .disconnected = split_central_disconnected,
     .security_changed = split_central_security_changed,
+#if IS_ENABLED(CONFIG_ZMK_LED_LINK_CENTRAL)
+    .le_param_updated = split_central_le_param_updated,
+#endif // IS_ENABLED(CONFIG_ZMK_LED_LINK_CENTRAL)
 };
 
 K_THREAD_STACK_DEFINE(split_central_split_run_q_stack,
@@ -1164,6 +1446,11 @@ static int zmk_split_bt_central_init(void) {
     k_work_queue_start(&split_central_split_run_q, split_central_split_run_q_stack,
                        K_THREAD_STACK_SIZEOF(split_central_split_run_q_stack),
                        CONFIG_ZMK_BLE_THREAD_PRIORITY, NULL);
+#if IS_ENABLED(CONFIG_ZMK_LED_LINK_CENTRAL)
+    static const struct k_work_queue_config led_link_q_config = {.name = "Split LED Link Queue"};
+    k_work_queue_start(&led_link_q, led_link_q_stack, K_THREAD_STACK_SIZEOF(led_link_q_stack),
+                       CONFIG_ZMK_SPLIT_BLE_CENTRAL_LED_LINK_PRIORITY, &led_link_q_config);
+#endif // IS_ENABLED(CONFIG_ZMK_LED_LINK_CENTRAL)
     bt_conn_cb_register(&conn_callbacks);
 
 #if IS_ENABLED(CONFIG_SETTINGS)

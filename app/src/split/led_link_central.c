@@ -157,6 +157,14 @@ static bool wrap_generations(void) {
     return true;
 }
 
+static void kick_sender(bool is_needed) {
+#if IS_ENABLED(CONFIG_ZMK_SPLIT_BLE)
+    if (is_needed) {
+        zmk_led_link_central_ble_kick();
+    }
+#endif // IS_ENABLED(CONFIG_ZMK_SPLIT_BLE)
+}
+
 void zmk_led_link_central_set_display(const struct zmk_led_display *display, size_t led_count) {
     __ASSERT(led_count <= ZMK_LED_LINK_MAX_LEDS, "Too many LEDs for the parts of a picture");
     __ASSERT(display->effect, "The display of the peripheral needs the values of the RGB state");
@@ -238,7 +246,11 @@ void zmk_led_link_central_set_display(const struct zmk_led_display *display, siz
         }
     }
 
+    const bool is_ble_waiting = can_send(ZMK_LED_LINK_TRANSPORT_BLE) && is_dirty();
+
     k_spin_unlock(&lock, key);
+
+    kick_sender(is_ble_waiting);
 }
 
 void zmk_led_link_central_set_lit(bool is_lit) {
@@ -251,6 +263,10 @@ void zmk_led_link_central_set_lit(bool is_lit) {
 
     was_lit = is_lit;
     LOG_DBG("LED link: %s", is_lit ? "fast" : "slow");
+
+#if IS_ENABLED(CONFIG_ZMK_SPLIT_BLE)
+    zmk_led_link_central_ble_set_fast(is_lit);
+#endif // IS_ENABLED(CONFIG_ZMK_SPLIT_BLE)
 }
 
 void zmk_led_link_central_session_start(enum zmk_led_link_transport transport) {
@@ -273,10 +289,13 @@ void zmk_led_link_central_session_start(enum zmk_led_link_transport transport) {
     wrap_generations();
     mark_all();
 
+    const bool is_ble_waiting = can_send(ZMK_LED_LINK_TRANSPORT_BLE) && is_dirty();
+
     k_spin_unlock(&lock, key);
 
     LOG_DBG("LED link: session over %s",
             transport == ZMK_LED_LINK_TRANSPORT_WIRED ? "the cable" : "Bluetooth");
+    kick_sender(is_ble_waiting);
 }
 
 void zmk_led_link_central_session_end(enum zmk_led_link_transport transport) {
