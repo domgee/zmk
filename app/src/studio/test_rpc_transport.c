@@ -78,6 +78,11 @@ static uint32_t tx_calls;
 
 ZMK_RPC_TX_OP_DEFINE(tx_op);
 
+// Whether a client of the Bluetooth transport has its notifications on
+static bool is_ble_subscribed = true;
+
+bool zmk_rpc_ble_is_subscribed(void) { return is_ble_subscribed; }
+
 static uint32_t boot;
 
 uint32_t zmk_studio_test_get_boot(void) { return boot; }
@@ -482,6 +487,11 @@ static void test_item_cb(struct k_work *work) {
     case COMMAND_force_transport:
         LOG_INF("studio_test: boot %d force transport %d", boot, item->args[0]);
         zmk_rpc_test_force_transport(item->args[0]);
+        break;
+    case COMMAND_set_ble_subscribed:
+        LOG_INF("studio_test: boot %d ble %s", boot,
+                item->args[0] != 0 ? "subscribed" : "unsubscribed");
+        is_ble_subscribed = item->args[0] != 0;
         break;
     case COMMAND_connect_client:
         zmk_rpc_client_connected(item->args[0]);

@@ -1,0 +1,99 @@
+#include "../colors_keymap.dtsi"
+
+/*
+ * A preview does not start over Bluetooth while no client has its notifications on, since nobody would end it. The
+ * request to end one is still taken. With the notifications on the preview starts, and it ends when they go off,
+ * which counts as a client that is gone.
+ */
+
+&kscan {
+    events = <
+        /* The first event waits its time twice, so start with releases that do nothing */
+        /* 10 ms */ RELEASE(KEY_UNLOCK, 10)
+        /* 20 ms */ RELEASE(KEY_UNLOCK, 480)
+        /* 500 ms */ PRESS(KEY_TOGGLE, 10)
+        /* 510 ms */ RELEASE(KEY_TOGGLE, 10)
+    >;
+};
+
+&studio_test {
+    /* request_id: 1 settings { write_slot { feature: FEATURE_LED_COLORS slot: 0 led_layer_colors { colors: "\002\002\002\002\002\002\002\002\002\002\002\002\002\002\002\002" } } } */
+    request_100 {
+        at-ms = <100>;
+        frame = [ab 08 01 aa 06 18 1a 16 08 06 32 12 0a 10 02 02 02 02 02 02 02 02 02 02 02 02 02 02 02 02 ad];
+    };
+
+    /* request_id: 2 settings { write_slot { feature: FEATURE_LED_COLORS slot: 1 led_layer_colors { colors: "\006\377\377\377\377\377\377\377\377\377\377\377\377\377\377\377" } } } */
+    request_110 {
+        at-ms = <110>;
+        frame = [ab 08 02 aa 06 1a 1a 18 08 06 10 01 32 12 0a 10 06 ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ad];
+    };
+
+    force_transport_900 {
+        at-ms = <900>;
+        command = "force-transport";
+        args = <1>;
+    };
+
+    set_ble_subscribed_1000 {
+        at-ms = <1000>;
+        command = "set-ble-subscribed";
+        args = <0>;
+    };
+
+    /* request_id: 3 settings { led_preview { active: true layer_id: 1 } } */
+    request_1100 {
+        at-ms = <1100>;
+        frame = [ab 08 03 aa 06 06 5a 04 08 01 10 01 ad];
+    };
+
+    log_leds_1200 {
+        at-ms = <1200>;
+        command = "log-leds";
+    };
+
+    /* request_id: 4 settings { led_preview { active: false } } */
+    request_1300 {
+        at-ms = <1300>;
+        frame = [ab 08 04 aa 06 02 5a 00 ad];
+    };
+
+    set_ble_subscribed_1400 {
+        at-ms = <1400>;
+        command = "set-ble-subscribed";
+        args = <1>;
+    };
+
+    /* request_id: 5 settings { led_preview { active: true layer_id: 1 } } */
+    request_1500 {
+        at-ms = <1500>;
+        frame = [ab 08 05 aa 06 06 5a 04 08 01 10 01 ad];
+    };
+
+    log_leds_1600 {
+        at-ms = <1600>;
+        command = "log-leds";
+    };
+
+    set_ble_subscribed_1700 {
+        at-ms = <1700>;
+        command = "set-ble-subscribed";
+        args = <0>;
+    };
+
+    connect_client_1700 {
+        at-ms = <1700>;
+        command = "connect-client";
+        args = <1>;
+    };
+
+    log_leds_1800 {
+        at-ms = <1800>;
+        command = "log-leds";
+    };
+
+    exit_1900 {
+        at-ms = <1900>;
+        command = "exit";
+    };
+};

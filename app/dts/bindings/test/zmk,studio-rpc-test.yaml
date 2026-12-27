@@ -67,6 +67,8 @@ child-binding:
         complete-tx: complete the running async send now.
         force-transport <n>: switch as after an endpoint change, 0 to USB and 1 to Bluetooth.
         connect-client <n>: a new client connects to transport n.
+        set-ble-subscribed <0|1>: whether a client of the Bluetooth transport has its
+          notifications on.
         notify-unsaved <0|1>: raise the notification about unsaved changes.
         fail-encode <n>: one message fails to encode after n bytes.
         set-uart <n ms>: the UART takes n bytes and sends them after the given time, 0 for never.
@@ -157,6 +159,7 @@ child-binding:
         - complete-tx
         - force-transport
         - connect-client
+        - set-ble-subscribed
         - notify-unsaved
         - fail-encode
         - set-uart

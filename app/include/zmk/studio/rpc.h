@@ -284,6 +284,13 @@ uint32_t zmk_rpc_get_request_client(enum zmk_transport *transport);
 bool zmk_rpc_is_client_connected(enum zmk_transport transport, uint32_t client);
 
 /**
+ * @brief Whether a client of the Bluetooth transport has its notifications on, so it gets the
+ *        replies. Only with CONFIG_ZMK_STUDIO_TRANSPORT_BLE or the test transport. Safe to call
+ *        from any context.
+ */
+bool zmk_rpc_ble_is_subscribed(void);
+
+/**
  * @brief Whether the host of the serial transport says that a program has the port open. Only with
  *        CONFIG_ZMK_STUDIO_TRANSPORT_UART and CONFIG_UART_LINE_CTRL.
  */

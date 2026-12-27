@@ -537,6 +537,14 @@ static void stop_preview(void) {
     k_work_cancel_delayable(&port_check_work);
 }
 
+static bool is_ble_subscribed(void) {
+#if IS_ENABLED(CONFIG_ZMK_STUDIO_TRANSPORT_BLE) || IS_ENABLED(CONFIG_ZMK_STUDIO_TRANSPORT_TEST)
+    return zmk_rpc_ble_is_subscribed();
+#else
+    return true;
+#endif
+}
+
 static bool is_preview_port_open(void) {
 #if IS_ENABLED(CONFIG_ZMK_STUDIO_TRANSPORT_UART) && IS_ENABLED(CONFIG_UART_LINE_CTRL)
     return zmk_rpc_uart_is_port_open();
@@ -596,6 +604,12 @@ int zmk_led_display_set_preview(bool active, zmk_keymap_layer_id_t layer_id,
 
     if (!zmk_keymap_layer_in_order(layer_id)) {
         return -ENOENT;
+    }
+
+    // A start that waited while its Bluetooth client turned the notifications off has the number
+    // of the client that comes next, and nobody would end its preview
+    if (transport == ZMK_TRANSPORT_BLE && !is_ble_subscribed()) {
+        return -ENOTCONN;
     }
 
     stop_preview();

@@ -26,10 +26,15 @@ LOG_MODULE_DECLARE(zmk_studio, CONFIG_ZMK_STUDIO_LOG_LEVEL);
 
 static bool handling_rx = false;
 
+static atomic_t is_subscribed;
+
+bool zmk_rpc_ble_is_subscribed(void) { return atomic_get(&is_subscribed) != 0; }
+
 static void rpc_ccc_cfg_changed(const struct bt_gatt_attr *attr, uint16_t value) {
     ARG_UNUSED(attr);
 
     bool notif_enabled = (value == BT_GATT_CCC_INDICATE);
+    atomic_set(&is_subscribed, notif_enabled);
 
     LOG_INF("RPC Notifications %s", notif_enabled ? "enabled" : "disabled");
 

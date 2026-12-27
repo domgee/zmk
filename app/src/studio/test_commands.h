@@ -17,6 +17,7 @@ enum test_command {
     COMMAND_complete_tx,
     COMMAND_force_transport,
     COMMAND_connect_client,
+    COMMAND_set_ble_subscribed,
     COMMAND_notify_unsaved,
     COMMAND_fail_encode,
     COMMAND_set_uart,
