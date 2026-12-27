@@ -30,6 +30,10 @@
 #include <zmk/matrix.h>
 #include <zmk/rgb_underglow.h>
 
+#if IS_ENABLED(CONFIG_ZMK_LED_COLORS_CENTRAL)
+#include <zmk/led_display.h>
+#endif // IS_ENABLED(CONFIG_ZMK_LED_COLORS_CENTRAL)
+
 #include <zmk/activity.h>
 #include <zmk/event_manager.h>
 #include <zmk/events/activity_state_changed.h>
@@ -943,6 +947,18 @@ void zmk_rgb_underglow_start(void) {
     k_work_submit_to_queue(zmk_workqueue_lowprio_work_q(), &underglow_tick_work);
 }
 
+void zmk_rgb_underglow_get_led_state(struct zmk_led_state *led_state) {
+    k_spinlock_key_t key = k_spin_lock(&state_lock);
+    *led_state = (struct zmk_led_state){
+        .on = state.on,
+        .layers = input.layers,
+        .effect = {.color = state.color,
+                   .effect = state.current_effect,
+                   .speed = state.animation_speed},
+    };
+    k_spin_unlock(&state_lock, key);
+}
+
 void zmk_rgb_underglow_power_changed(void) {
     k_work_submit_to_queue(zmk_workqueue_lowprio_work_q(), &underglow_tick_work);
 }
@@ -1342,6 +1358,13 @@ static void zmk_rgb_set_ext_power(bool wanted) {
 #endif // CONFIG_ZMK_RGB_UNDERGLOW_EXT_POWER
 }
 
+// Let the owner of the LEDs work out what both halves show after a change of the RGB state
+static void request_display(void) {
+#if IS_ENABLED(CONFIG_ZMK_LED_COLORS_CENTRAL)
+    zmk_led_display_request();
+#endif // IS_ENABLED(CONFIG_ZMK_LED_COLORS_CENTRAL)
+}
+
 int zmk_rgb_underglow_on(void) {
     if (!led_strip)
         return -ENODEV;
@@ -1361,6 +1384,7 @@ int zmk_rgb_underglow_on(void) {
     atomic_clear_bit(&inhibit, RGB_INHIBIT_USB);
 
     k_work_submit_to_queue(zmk_workqueue_lowprio_work_q(), &underglow_tick_work);
+    request_display();
 
     return zmk_rgb_underglow_save_state();
 }
@@ -1377,6 +1401,7 @@ int zmk_rgb_underglow_off(void) {
     atomic_clear(&low_battery_warning_requested);
 #endif
     k_work_submit_to_queue(zmk_workqueue_lowprio_work_q(), &underglow_tick_work);
+    request_display();
 
     return zmk_rgb_underglow_save_state();
 }
@@ -1386,6 +1411,7 @@ static void redraw_after_change(void) {
 #if IS_ENABLED(CONFIG_ZMK_LED_COLORS)
     k_work_submit_to_queue(zmk_workqueue_lowprio_work_q(), &underglow_tick_work);
 #endif // IS_ENABLED(CONFIG_ZMK_LED_COLORS)
+    request_display();
 }
 
 static void set_color(struct zmk_led_hsb color) {

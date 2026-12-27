@@ -8,6 +8,10 @@
 
 #include <zmk/settings_store.h>
 
+#if IS_ENABLED(CONFIG_ZMK_LED_COLORS_CENTRAL)
+#include <zmk/led_display.h>
+#endif // IS_ENABLED(CONFIG_ZMK_LED_COLORS_CENTRAL)
+
 static struct {
     int (*fn)(void *arg);
     void *arg;
@@ -16,8 +20,16 @@ static struct {
 
 static K_SEM_DEFINE(change_done, 0, 1);
 
+// The LEDs show keys, layers, colors and options, and any of them can have changed
+static void request_led_display(void) {
+#if IS_ENABLED(CONFIG_ZMK_LED_COLORS_CENTRAL)
+    zmk_led_display_request();
+#endif // IS_ENABLED(CONFIG_ZMK_LED_COLORS_CENTRAL)
+}
+
 static void apply_change_cb(struct k_work *work) {
     change.result = change.fn(change.arg);
+    request_led_display();
     k_sem_give(&change_done);
 }
 
@@ -29,7 +41,10 @@ bool zmk_settings_is_key_thread(void) {
 
 int zmk_settings_apply(int (*fn)(void *arg), void *arg) {
     if (zmk_settings_is_key_thread()) {
-        return fn(arg);
+        int result = fn(arg);
+        request_led_display();
+
+        return result;
     }
 
     // The store lock allows one caller at a time

@@ -85,6 +85,19 @@ struct zmk_led_display {
  */
 int zmk_rgb_underglow_set_display(const struct zmk_led_display *display);
 
+/** What the RGB keys have set */
+struct zmk_led_state {
+    bool on;
+    /** The effect key chose the layer colors instead of a built-in effect */
+    bool layers;
+    struct zmk_led_effect effect;
+};
+
+/**
+ * @brief Get the values that the RGB keys change. Can be called from any context.
+ */
+void zmk_rgb_underglow_get_led_state(struct zmk_led_state *led_state);
+
 /**
  * @brief Draw for the first time, after the settings are loaded.
  *

@@ -23,6 +23,10 @@ LOG_MODULE_REGISTER(zmk_studio, CONFIG_ZMK_STUDIO_LOG_LEVEL);
 #include <zmk/studio/core.h>
 #include <zmk/studio/rpc.h>
 
+#if IS_ENABLED(CONFIG_ZMK_LED_COLORS_CENTRAL)
+#include <zmk/led_display.h>
+#endif // IS_ENABLED(CONFIG_ZMK_LED_COLORS_CENTRAL)
+
 ZMK_EVENT_IMPL(zmk_studio_rpc_notification);
 
 static struct zmk_rpc_subsystem *find_subsystem_for_choice(uint8_t choice) {
@@ -189,7 +193,14 @@ static struct {
     atomic_val_t client;
 } request_client;
 
-void zmk_rpc_client_connected(enum zmk_transport transport) { atomic_inc(&clients[transport]); }
+void zmk_rpc_client_connected(enum zmk_transport transport) {
+    atomic_inc(&clients[transport]);
+
+#if IS_ENABLED(CONFIG_ZMK_LED_COLORS_CENTRAL)
+    // The client that is gone may have left a preview on the LEDs
+    zmk_led_display_preview_client_changed();
+#endif // IS_ENABLED(CONFIG_ZMK_LED_COLORS_CENTRAL)
+}
 
 uint32_t zmk_rpc_get_request_client(enum zmk_transport *transport) {
     *transport = request_client.transport;

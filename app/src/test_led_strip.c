@@ -28,6 +28,10 @@
 
 #include "test_leds.h"
 
+#if IS_ENABLED(CONFIG_ZMK_LED_COLORS_CENTRAL)
+#include <zmk/led_display.h>
+#endif // IS_ENABLED(CONFIG_ZMK_LED_COLORS_CENTRAL)
+
 LOG_MODULE_DECLARE(zmk, CONFIG_ZMK_LOG_LEVEL);
 
 #define BUS_NODE DT_INST_BUS(0)
@@ -171,10 +175,19 @@ DEVICE_DT_DEFINE(BUS_NODE, NULL, PM_DEVICE_DT_GET(BUS_NODE), NULL, NULL, POST_KE
 
 void zmk_test_leds_log(void) {
     log_repeats();
+
+#if IS_ENABLED(CONFIG_ZMK_LED_COLORS_CENTRAL)
+    LOG_INF("led_test: power %s, bus %s, timer %s, tick %s, timeout %s",
+            is_power_on() ? "on" : "off", is_bus_active() ? "on" : "off",
+            zmk_rgb_underglow_test_is_timer_running() ? "running" : "stopped",
+            zmk_rgb_underglow_test_is_tick_pending() ? "pending" : "none",
+            zmk_led_display_test_is_timeout_pending() ? "pending" : "none");
+#else
     LOG_INF("led_test: power %s, bus %s, timer %s, tick %s", is_power_on() ? "on" : "off",
             is_bus_active() ? "on" : "off",
             zmk_rgb_underglow_test_is_timer_running() ? "running" : "stopped",
             zmk_rgb_underglow_test_is_tick_pending() ? "pending" : "none");
+#endif // IS_ENABLED(CONFIG_ZMK_LED_COLORS_CENTRAL)
 }
 
 static int test_strip_delay_init(void) {
@@ -256,9 +269,76 @@ void zmk_test_leds_set_display(const uint32_t *args) {
             err);
 }
 
+// Write the palette indexes of a picture as runs, with - for an LED without a color
+static void print_picture(const uint8_t *picture, size_t led_count, char *text, size_t size) {
+    size_t len = 0;
+
+    text[0] = '\0';
+    for (size_t start = 0; start < led_count;) {
+        size_t end = start + 1;
+        while (end < led_count && picture[end] == picture[start]) {
+            end++;
+        }
+
+        if (picture[start] < ZMK_LED_PALETTE_COLORS) {
+            len += snprintf(&text[len], size - len, " %dx%d", (int)(end - start), picture[start]);
+        } else {
+            len += snprintf(&text[len], size - len, " %dx-", (int)(end - start));
+        }
+
+        __ASSERT(len < size, "The picture is too long for the log");
+        start = end;
+    }
+}
+
+void zmk_test_leds_log_peripheral(const struct zmk_led_display *display, size_t led_count) {
+    static struct zmk_led_rgb last_palette[ZMK_LED_PALETTE_COLORS];
+    // The console cuts lines at 255 characters
+    char text[220];
+    static struct zmk_led_effect last_effect;
+    const struct zmk_led_effect *effect = display->effect;
+
+    // The peripheral follows these values, whatever it shows
+    if (memcmp(&last_effect, effect, sizeof(last_effect)) != 0) {
+        last_effect = *effect;
+        LOG_INF("led_test: right state: effect %d, color %d %d %d, speed %d", effect->effect,
+                effect->color.h, effect->color.s, effect->color.b, effect->speed);
+    }
+
+    switch (display->show) {
+    case ZMK_LED_SHOW_DARK:
+        LOG_INF("led_test: right dark");
+        return;
+    case ZMK_LED_SHOW_EFFECT:
+        LOG_INF("led_test: right effect");
+        return;
+    case ZMK_LED_SHOW_PICTURE:
+        break;
+    default:
+        LOG_INF("led_test: right show %d", display->show);
+        return;
+    }
+
+    if (memcmp(last_palette, display->palette, sizeof(last_palette)) != 0) {
+        size_t len = 0;
+
+        memcpy(last_palette, display->palette, sizeof(last_palette));
+        for (int i = 0; i < ZMK_LED_PALETTE_COLORS; i++) {
+            len += snprintf(&text[len], sizeof(text) - len, " %d,%d,%d", last_palette[i].r,
+                            last_palette[i].g, last_palette[i].b);
+            __ASSERT(len < sizeof(text), "The palette is too long for the log");
+        }
+
+        LOG_INF("led_test: right palette%s", text);
+    }
+
+    print_picture(display->picture, led_count, text, sizeof(text));
+    LOG_INF("led_test: right picture%s%s", text, display->forced ? ", forced" : "");
+}
+
 #endif // IS_ENABLED(CONFIG_ZMK_LED_COLORS)
 
-#if DT_HAS_COMPAT_STATUS_OKAY(zmk_wired_split) && !IS_ENABLED(CONFIG_ZMK_BLE)
+#if IS_ENABLED(CONFIG_ZMK_TEST_SPLIT_FALLBACK_TRANSPORT)
 
 // Stand in for Bluetooth, the transport that is left when the cable is out
 static int test_transport_send_command(uint8_t source,
@@ -275,7 +355,7 @@ static const struct zmk_split_transport_central_api test_transport_api = {
 
 ZMK_SPLIT_TRANSPORT_CENTRAL_REGISTER(test_transport, &test_transport_api, 99);
 
-#endif // DT_HAS_COMPAT_STATUS_OKAY(zmk_wired_split) && !IS_ENABLED(CONFIG_ZMK_BLE)
+#endif // IS_ENABLED(CONFIG_ZMK_TEST_SPLIT_FALLBACK_TRANSPORT)
 
 #if IS_ENABLED(CONFIG_POWEROFF)
 

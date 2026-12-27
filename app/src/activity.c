@@ -30,6 +30,10 @@ LOG_MODULE_DECLARE(zmk, CONFIG_ZMK_LOG_LEVEL);
 #include <zephyr/input/input.h>
 #endif
 
+#if IS_ENABLED(CONFIG_ZMK_LED_COLORS_CENTRAL)
+#include <zmk/led_display.h>
+#endif // IS_ENABLED(CONFIG_ZMK_LED_COLORS_CENTRAL)
+
 bool is_usb_power_present(void) {
 #if IS_ENABLED(CONFIG_USB_DEVICE_STACK)
     return zmk_usb_is_powered();
@@ -69,7 +73,27 @@ static int note_activity(void) {
     return set_state(ZMK_ACTIVITY_ACTIVE);
 }
 
-static int activity_event_listener(const zmk_event_t *eh) { return note_activity(); }
+uint32_t zmk_activity_last_uptime(void) { return activity_last_uptime; }
+
+// This listener is the first to get a key event, since this file is the first one with listeners in
+// CMakeLists.txt and subscriptions run in link order. So the LEDs see every press of a key as it
+// was pressed, before a combo or a hold-tap holds it back or turns it into something else.
+static int activity_event_listener(const zmk_event_t *eh) {
+    int ret = note_activity();
+
+#if IS_ENABLED(CONFIG_ZMK_LED_COLORS_CENTRAL)
+    const struct zmk_position_state_changed *ev = as_zmk_position_state_changed(eh);
+    if (!ev) {
+        zmk_led_display_note_activity(ZMK_LED_ACTIVITY_POINTER, 0, 0);
+    } else {
+        zmk_led_display_note_activity(ev->state ? ZMK_LED_ACTIVITY_KEY_PRESS
+                                                : ZMK_LED_ACTIVITY_KEY_RELEASE,
+                                      ev->position, ev->timestamp);
+    }
+#endif // IS_ENABLED(CONFIG_ZMK_LED_COLORS_CENTRAL)
+
+    return ret;
+}
 
 void activity_work_handler(struct k_work *work) {
     int32_t current = k_uptime_get();
@@ -112,7 +136,13 @@ ZMK_SUBSCRIPTION(activity, zmk_sensor_event);
 
 #if IS_ENABLED(CONFIG_ZMK_POINTING)
 
-static void note_activity_work_cb(struct k_work *_work) { note_activity(); }
+static void note_activity_work_cb(struct k_work *_work) {
+    note_activity();
+
+#if IS_ENABLED(CONFIG_ZMK_LED_COLORS_CENTRAL)
+    zmk_led_display_note_activity(ZMK_LED_ACTIVITY_POINTER, 0, 0);
+#endif // IS_ENABLED(CONFIG_ZMK_LED_COLORS_CENTRAL)
+}
 
 K_WORK_DEFINE(note_activity_work, note_activity_work_cb);
 

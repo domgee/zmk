@@ -6,7 +6,10 @@
 
 #pragma once
 
+#include <stddef.h>
 #include <stdint.h>
+
+#include <zephyr/sys/util.h>
 
 /** Level of a test battery that cannot be read */
 #define ZMK_TEST_BATTERY_NO_LEVEL 255
@@ -22,6 +25,19 @@ void zmk_test_leds_log(void);
  * @param args The arguments of the command set-led-display.
  */
 void zmk_test_leds_set_display(const uint32_t *args);
+
+#if IS_ENABLED(CONFIG_ZMK_LED_COLORS)
+
+struct zmk_led_display;
+
+/**
+ * @brief Log a display that the owner of the LEDs made for the peripheral half.
+ *
+ * @param led_count Number of LEDs of that half.
+ */
+void zmk_test_leds_log_peripheral(const struct zmk_led_display *display, size_t led_count);
+
+#endif // IS_ENABLED(CONFIG_ZMK_LED_COLORS)
 
 /**
  * @brief Let the next calls to resume the bus fail.

@@ -33,9 +33,9 @@ static void rpc_ccc_cfg_changed(const struct bt_gatt_attr *attr, uint16_t value)
 
     LOG_INF("RPC Notifications %s", notif_enabled ? "enabled" : "disabled");
 
-    if (notif_enabled) {
-        zmk_rpc_client_connected(ZMK_TRANSPORT_BLE);
-    }
+    // Also without notifications, since then no client reads from here anymore and what the
+    // last one started has to end
+    zmk_rpc_client_connected(ZMK_TRANSPORT_BLE);
 
 #if CONFIG_ZMK_STUDIO_TRANSPORT_BLE_PREF_LATENCY < CONFIG_BT_PERIPHERAL_PREF_LATENCY
     struct bt_conn *conn = zmk_ble_active_profile_conn();
