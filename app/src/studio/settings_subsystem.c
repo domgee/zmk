@@ -129,6 +129,9 @@ static void add_storage_info(zmk_settings_Info *info) {
     info->unreadable_records = zmk_settings_store_unreadable_records();
     info->last_apply_us = zmk_settings_store_last_apply_us();
     settings_add_dual_function_info(info);
+#if IS_ENABLED(CONFIG_ZMK_LED_COLORS_CENTRAL)
+    settings_add_led_info(info);
+#endif // IS_ENABLED(CONFIG_ZMK_LED_COLORS_CENTRAL)
 }
 
 #else
@@ -504,6 +507,11 @@ static const struct settings_slots *find_slots(uint32_t feature) {
         &settings_hold_tap_global_slots,
         &settings_hold_tap_position_slots,
 #endif // IS_ENABLED(CONFIG_ZMK_HOLD_TAP_RUNTIME)
+#if IS_ENABLED(CONFIG_ZMK_LED_COLORS_CENTRAL)
+        &settings_led_colors_slots,
+        &settings_led_palette_slots,
+        &settings_led_options_slots,
+#endif // IS_ENABLED(CONFIG_ZMK_LED_COLORS_CENTRAL)
     };
 
     for (size_t i = 0; i < ARRAY_SIZE(all_slots); i++) {

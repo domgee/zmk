@@ -95,6 +95,9 @@ child-binding:
         fail-led-bus <n>: the next n calls to resume the bus of the test LED strip fail.
         block-sleep <0|1>: whether the test LED strip refuses to be suspended, which aborts sleep.
         set-battery <level>: the level from the next sample on, or 255 when it cannot be read.
+        send-split-battery <level>: the other half reports the level of its battery over the cable.
+        delay-led-preview <ms>: the next request for an LED preview waits this long for the key
+          thread after it took its client, so the client can change in between.
         exit: end this boot. Every boot needs one, unless it ends with a restart to the bootloader.
 
         These run on a thread with the priority of the RPC thread and need the settings store. A
@@ -165,6 +168,8 @@ child-binding:
         - fail-led-bus
         - block-sleep
         - set-battery
+        - send-split-battery
+        - delay-led-preview
         - exit
         - log-store
         - reload-store

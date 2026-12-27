@@ -34,6 +34,8 @@ enum test_command {
     COMMAND_fail_led_bus,
     COMMAND_block_sleep,
     COMMAND_set_battery,
+    COMMAND_send_split_battery,
+    COMMAND_delay_led_preview,
     COMMAND_exit,
 
     // Commands for the settings store
@@ -69,6 +71,12 @@ enum test_command {
  * @brief Get the number of this boot in a test with several boots.
  */
 uint32_t zmk_studio_test_get_boot(void);
+
+/**
+ * @brief Let the next request for an LED preview wait this long for the key thread, after it took
+ *        its client.
+ */
+void zmk_studio_test_delay_led_preview(uint32_t ms);
 
 /**
  * @brief Run a command for the settings store on a thread with the priority of the RPC thread.

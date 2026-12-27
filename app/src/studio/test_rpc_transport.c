@@ -172,6 +172,22 @@ static void send_split_key(uint8_t position, bool pressed) {
     uart_emul_put_rx_data(split_uart, (uint8_t *)&message, sizeof(message));
 }
 
+static void send_split_battery(uint8_t level) {
+    struct {
+        struct event_envelope envelope;
+        struct msg_postfix postfix;
+    } __packed message = {
+        .envelope = {
+            .prefix = {.magic_prefix = ZMK_SPLIT_WIRED_ENVELOPE_MAGIC_PREFIX,
+                       .payload_size = sizeof(struct event_payload)},
+            .payload = {.event = {.type = ZMK_SPLIT_TRANSPORT_PERIPHERAL_EVENT_TYPE_BATTERY_EVENT,
+                                  .data.battery_event = {.level = level}}}}};
+
+    LOG_INF("studio_test: boot %d split battery %d", boot, level);
+    message.postfix.crc = crc32_ieee((uint8_t *)&message.envelope, sizeof(message.envelope));
+    uart_emul_put_rx_data(split_uart, (uint8_t *)&message, sizeof(message));
+}
+
 static void send_split_header(uint8_t payload_size) {
     struct msg_prefix prefix = {.magic_prefix = ZMK_SPLIT_WIRED_ENVELOPE_MAGIC_PREFIX,
                                 .payload_size = payload_size};
@@ -430,6 +446,9 @@ static void test_item_cb(struct k_work *work) {
     case COMMAND_send_split_key:
         send_split_key(item->args[0], item->args[1] != 0);
         break;
+    case COMMAND_send_split_battery:
+        send_split_battery(item->args[0]);
+        break;
     case COMMAND_send_split_header:
         send_split_header(item->args[0]);
         break;
@@ -465,6 +484,11 @@ static void test_item_cb(struct k_work *work) {
         break;
 #endif // IS_ENABLED(CONFIG_ZMK_LED_COLORS)
 #endif // IS_ENABLED(CONFIG_ZMK_TEST_LED_STRIP)
+#if IS_ENABLED(CONFIG_ZMK_LED_COLORS_CENTRAL)
+    case COMMAND_delay_led_preview:
+        zmk_studio_test_delay_led_preview(item->args[0]);
+        break;
+#endif // IS_ENABLED(CONFIG_ZMK_LED_COLORS_CENTRAL)
 #if IS_ENABLED(CONFIG_ZMK_TEST_BATTERY)
     case COMMAND_set_battery:
         zmk_test_battery_set_level(item->args[0]);

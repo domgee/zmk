@@ -37,6 +37,17 @@ extern const struct settings_slots settings_hold_tap_global_slots;
 extern const struct settings_slots settings_hold_tap_position_slots;
 #endif // IS_ENABLED(CONFIG_ZMK_HOLD_TAP_RUNTIME)
 
+#if IS_ENABLED(CONFIG_ZMK_LED_COLORS_CENTRAL)
+extern const struct settings_slots settings_led_colors_slots;
+extern const struct settings_slots settings_led_palette_slots;
+extern const struct settings_slots settings_led_options_slots;
+
+/**
+ * @brief Add the limits of the LED colors.
+ */
+void settings_add_led_info(zmk_settings_Info *info);
+#endif // IS_ENABLED(CONFIG_ZMK_LED_COLORS_CENTRAL)
+
 /**
  * @brief Add the limits and the refused behaviors of the dual-function keys that this firmware has.
  */
