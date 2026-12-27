@@ -9,7 +9,9 @@ config ZMK_SPLIT_WIRED_PRIORITY
 config ZMK_SPLIT_WIRED_CMD_BUFFER_ITEMS
     default 4
 
+# One more on a peripheral that sends an LED status, so the status never takes the room of a key
 config ZMK_SPLIT_WIRED_EVENT_BUFFER_ITEMS
+    default 17 if ZMK_LED_COLORS_PERIPHERAL
     default 16
 
 

@@ -75,7 +75,8 @@ static uint8_t silent_polls;
 static bool has_peer_report;
 // Parts sent in this session to a peripheral that has not reported
 static uint8_t unanswered_parts;
-// The display changed while the store was stopped, so the peripheral has an older one
+// The display changed while the store was stopped or the store stopped with parts left to send, so
+// the peripheral has an older display or half of one
 static bool is_stale;
 // The state that the peripheral reported as shown
 static uint16_t shown_generation;
@@ -406,6 +407,8 @@ void zmk_led_link_central_part_sent(const struct zmk_led_link_ticket *ticket) {
             ++unanswered_parts >= MAX_ATTEMPTS * DISPLAY_PARTS) {
             is_stopped = true;
             has_stopped = true;
+            // The stop can fall in the middle of a display, which the peripheral then has half of
+            is_stale = is_stale || is_dirty();
         }
     }
 

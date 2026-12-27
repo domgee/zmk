@@ -1,0 +1,62 @@
+#include "../link_board.dtsi"
+
+/*
+ * The other half does not answer while the display keeps changing, so this half stops after 18 parts, here behind
+ * the two parts of a picture and before the state that names it. Then the first LED status arrives, for another
+ * state than the last one. The other half takes the display and has half of it, so the whole display is sent.
+ */
+
+&kscan {
+    events = <
+        /* The first event waits its time twice, so start with releases that do nothing */
+        /* 10 ms */ RELEASE(KEY_UNLOCK, 10)
+        /* 20 ms */ RELEASE(KEY_UNLOCK, 430)
+        /* 450 ms */ PRESS(KEY_BRIGHTER, 10)
+        /* 460 ms */ RELEASE(KEY_BRIGHTER, 90)
+        /* 550 ms */ PRESS(KEY_LAYER_1, 100)
+        /* 650 ms */ RELEASE(KEY_LAYER_1, 100)
+        /* 750 ms */ PRESS(KEY_LAYER_1, 100)
+        /* 850 ms */ RELEASE(KEY_LAYER_1, 10)
+    >;
+};
+
+&studio_test {
+    /* request_id: 1 settings { write_slot { feature: FEATURE_LED_COLORS slot: 0 led_layer_colors { colors: "\001\002\003\004\005\006\007\010\011\012\013\014\015\016\017\000" } } } */
+    request_100 {
+        at-ms = <100>;
+        frame = [ab 08 01 aa 06 18 1a 16 08 06 32 12 0a 10 01 02 03 04 05 06 07 08 09 0a 0b 0c 0d 0e 0f 00 ad];
+    };
+
+    /* request_id: 2 settings { write_slot { feature: FEATURE_LED_COLORS slot: 1 led_layer_colors { colors: "\002\002\002\002\002\002\002\002\002\002\002\002\002\002\002\002" } } } */
+    request_110 {
+        at-ms = <110>;
+        frame = [ab 08 02 aa 06 1a 1a 18 08 06 10 01 32 12 0a 10 02 02 02 02 02 02 02 02 02 02 02 02 02 02 02 02 ad];
+    };
+
+    set_split_cable_300 {
+        at-ms = <300>;
+        command = "set-split-cable";
+        args = <1>;
+    };
+
+    log_split_1000 {
+        at-ms = <1000>;
+        command = "log-split";
+    };
+
+    send_split_led_status_1100 {
+        at-ms = <1100>;
+        command = "send-split-led-status";
+        args = <999 80>;
+    };
+
+    log_split_1300 {
+        at-ms = <1300>;
+        command = "log-split";
+    };
+
+    exit_1400 {
+        at-ms = <1400>;
+        command = "exit";
+    };
+};
