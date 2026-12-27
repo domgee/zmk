@@ -309,6 +309,25 @@ static ssize_t get_payload_data_size(const struct zmk_split_transport_peripheral
     }
 }
 
+static struct k_spinlock tx_lock;
+
+// Key, touchpad and battery events come from different threads. Lock the interrupts too, since the
+// UART callback reads the buffer and must not find half a frame.
+static bool put_frame(const struct event_envelope *env, size_t env_size,
+                      const struct msg_postfix *postfix) {
+    k_spinlock_key_t key = k_spin_lock(&tx_lock);
+
+    bool has_room = ring_buf_space_get(&chosen_tx_buf) >= env_size + sizeof(*postfix);
+    if (has_room) {
+        ring_buf_put(&chosen_tx_buf, (const uint8_t *)env, env_size);
+        ring_buf_put(&chosen_tx_buf, (const uint8_t *)postfix, sizeof(*postfix));
+    }
+
+    k_spin_unlock(&tx_lock, key);
+
+    return has_room;
+}
+
 static int
 split_peripheral_wired_report_event(const struct zmk_split_transport_peripheral_event *event) {
     ssize_t data_size = get_payload_data_size(event);
@@ -320,12 +339,6 @@ split_peripheral_wired_report_event(const struct zmk_split_transport_peripheral_
     // Data + type + source
     size_t payload_size =
         data_size + sizeof(peripheral_id) + sizeof(enum zmk_split_transport_peripheral_event_type);
-
-    if (ring_buf_space_get(&chosen_tx_buf) < MSG_EXTRA_SIZE + payload_size) {
-        LOG_WRN("No room to send peripheral to the central (have %d but only space for %d)",
-                MSG_EXTRA_SIZE + payload_size, ring_buf_space_get(&chosen_tx_buf));
-        return -ENOSPC;
-    }
 
     struct event_envelope env = {.prefix =
                                      {
@@ -342,14 +355,9 @@ split_peripheral_wired_report_event(const struct zmk_split_transport_peripheral_
 
     LOG_HEXDUMP_DBG(&env, sizeof(env.prefix) + payload_size, "Payload");
 
-    size_t put = ring_buf_put(&chosen_tx_buf, (uint8_t *)&env, sizeof(env.prefix) + payload_size);
-    if (put != sizeof(env.prefix) + payload_size) {
-        LOG_WRN("Failed to put the whole message (%d vs %d)", put,
-                sizeof(env.prefix) + payload_size);
-    }
-    put = ring_buf_put(&chosen_tx_buf, (uint8_t *)&postfix, sizeof(postfix));
-    if (put != sizeof(postfix)) {
-        LOG_WRN("Failed to put the whole message (%d vs %d)", put, sizeof(postfix));
+    if (!put_frame(&env, sizeof(env.prefix) + payload_size, &postfix)) {
+        LOG_WRN("No room to send %d bytes to the central", MSG_EXTRA_SIZE + payload_size);
+        return -ENOSPC;
     }
 
 #if !IS_HALF_DUPLEX_MODE
