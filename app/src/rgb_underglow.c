@@ -185,7 +185,19 @@ static struct led_rgb status_pixels[STRIP_NUM_PIXELS];
 // Hold the lock to read or write state and restart_animation, and never over a call into a driver
 // or the settings. The tick and the save work on copies.
 static struct k_spinlock state_lock;
-static struct rgb_underglow_state state;
+// The values until the settings are loaded. Set here and not at init, which would undo a display
+// that came in before it.
+static struct rgb_underglow_state state = {
+    .color =
+        {
+            .h = CONFIG_ZMK_RGB_UNDERGLOW_HUE_START,
+            .s = CONFIG_ZMK_RGB_UNDERGLOW_SAT_START,
+            .b = CONFIG_ZMK_RGB_UNDERGLOW_BRT_START,
+        },
+    .animation_speed = CONFIG_ZMK_RGB_UNDERGLOW_SPD_START,
+    .current_effect = CONFIG_ZMK_RGB_UNDERGLOW_EFF_START,
+    .on = IS_ENABLED(CONFIG_ZMK_RGB_UNDERGLOW_ON_START),
+};
 static bool restart_animation;
 
 #if IS_ENABLED(CONFIG_ZMK_LED_COLORS)
@@ -1223,18 +1235,6 @@ static int zmk_rgb_underglow_init(void) {
     }
 #endif
 
-    state = (struct rgb_underglow_state){
-        color : {
-            h : CONFIG_ZMK_RGB_UNDERGLOW_HUE_START,
-            s : CONFIG_ZMK_RGB_UNDERGLOW_SAT_START,
-            b : CONFIG_ZMK_RGB_UNDERGLOW_BRT_START,
-        },
-        animation_speed : CONFIG_ZMK_RGB_UNDERGLOW_SPD_START,
-        current_effect : CONFIG_ZMK_RGB_UNDERGLOW_EFF_START,
-        animation_step : 0,
-        on : IS_ENABLED(CONFIG_ZMK_RGB_UNDERGLOW_ON_START)
-    };
-
 #if IS_ENABLED(CONFIG_SETTINGS)
     k_work_init_delayable(&underglow_save_work, zmk_rgb_underglow_save_state_work);
 #endif
@@ -1245,7 +1245,7 @@ static int zmk_rgb_underglow_init(void) {
     }
 #endif
 
-    if (state.on) {
+    if (get_state().on) {
         k_work_submit_to_queue(zmk_workqueue_lowprio_work_q(), &underglow_tick_work);
     }
 
