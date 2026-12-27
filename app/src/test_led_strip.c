@@ -23,7 +23,6 @@
 
 #include <zmk/hid_indicators.h>
 #include <zmk/rgb_underglow.h>
-#include <zmk/split/transport/central.h>
 #include <zmk/usb.h>
 
 #include "test_leds.h"
@@ -337,25 +336,6 @@ void zmk_test_leds_log_peripheral(const struct zmk_led_display *display, size_t 
 }
 
 #endif // IS_ENABLED(CONFIG_ZMK_LED_COLORS)
-
-#if IS_ENABLED(CONFIG_ZMK_TEST_SPLIT_FALLBACK_TRANSPORT)
-
-// Stand in for Bluetooth, the transport that is left when the cable is out
-static int test_transport_send_command(uint8_t source,
-                                       struct zmk_split_transport_central_command cmd) {
-    return 0;
-}
-
-static int test_transport_get_source_ids(uint8_t *sources) { return 0; }
-
-static const struct zmk_split_transport_central_api test_transport_api = {
-    .send_command = test_transport_send_command,
-    .get_available_source_ids = test_transport_get_source_ids,
-};
-
-ZMK_SPLIT_TRANSPORT_CENTRAL_REGISTER(test_transport, &test_transport_api, 99);
-
-#endif // IS_ENABLED(CONFIG_ZMK_TEST_SPLIT_FALLBACK_TRANSPORT)
 
 #if IS_ENABLED(CONFIG_POWEROFF)
 

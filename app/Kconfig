@@ -391,14 +391,6 @@ config ZMK_TEST_LED_STRIP
     # For the tests of sleep. The driver ends the boot instead.
     select HAS_POWEROFF
 
-config ZMK_TEST_SPLIT_FALLBACK_TRANSPORT
-    bool "Stand in for Bluetooth in the tests of the LEDs with a cable"
-    default y
-    depends on ZMK_TEST_LED_STRIP && ZMK_SPLIT_WIRED && ZMK_SPLIT_ROLE_CENTRAL && !ZMK_BLE
-    help
-      A split transport that takes over while the cable is out. Without it the
-      cable is the only transport and stays in use.
-
 endif # ZMK_RGB_UNDERGLOW
 
 menuconfig ZMK_BACKLIGHT

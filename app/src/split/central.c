@@ -28,21 +28,6 @@ LOG_MODULE_DECLARE(zmk, CONFIG_ZMK_LOG_LEVEL);
 
 const struct zmk_split_transport_central *active_transport;
 
-#if IS_ENABLED(CONFIG_ZMK_SPLIT_CENTRAL_BATTERY_LEVELS)
-
-static uint8_t peripheral_battery_levels[ZMK_SPLIT_CENTRAL_PERIPHERAL_COUNT] = {0};
-
-#endif // IS_ENABLED(CONFIG_ZMK_SPLIT_CENTRAL_BATTERY_LEVELS)
-
-#if IS_ENABLED(CONFIG_ZMK_LED_COLORS_CENTRAL)
-
-// A bit for each peripheral whose level was reported since it connected. The level alone does not
-// tell, since 0 is a level too and also what a lost connection leaves behind.
-static atomic_t known_battery_levels;
-
-BUILD_ASSERT(ZMK_SPLIT_CENTRAL_PERIPHERAL_COUNT <= ATOMIC_BITS,
-             "The known battery levels need a bit for each peripheral");
-
 static bool is_available_source(const struct zmk_split_transport_central *transport,
                                 uint8_t source) {
     if (!transport->api->get_available_source_ids) {
@@ -60,6 +45,84 @@ static bool is_available_source(const struct zmk_split_transport_central *transp
 
     return false;
 }
+
+// One bit for each key position of a peripheral whose press was passed on and whose release was
+// not yet. Only the key thread uses it. The transports keep no such state, so a key is released
+// once, whichever transport its events come over and whichever one is in use by then.
+static uint8_t held_positions[ZMK_SPLIT_CENTRAL_PERIPHERAL_COUNT][(UINT8_MAX + 1) / 8];
+
+static int raise_position(uint8_t source, uint8_t position, bool pressed) {
+    return raise_zmk_position_state_changed((struct zmk_position_state_changed){
+        .source = source, .position = position, .state = pressed, .timestamp = k_uptime_get()});
+}
+
+// Pass a key event on, unless it is a release of a key that is not held or a press of a peripheral
+// that is gone
+static int handle_position(const struct zmk_split_transport_central *transport, uint8_t source,
+                           uint8_t position, bool pressed) {
+    if (source >= ZMK_SPLIT_CENTRAL_PERIPHERAL_COUNT) {
+        return -EINVAL;
+    }
+
+    const bool was_held = held_positions[source][position / 8] & BIT(position % 8);
+
+    // The release was passed on already, when the peripheral or its transport went away
+    if (!pressed && !was_held) {
+        return 0;
+    }
+
+    // A press that waited in a queue while its peripheral went away would never be released
+    if (pressed && !is_available_source(transport, source)) {
+        return 0;
+    }
+
+    WRITE_BIT(held_positions[source][position / 8], position % 8, pressed);
+
+    return raise_position(source, position, pressed);
+}
+
+static void release_held_positions(uint8_t source) {
+    for (int position = 0; position <= UINT8_MAX; position++) {
+        if (!(held_positions[source][position / 8] & BIT(position % 8))) {
+            continue;
+        }
+
+        // Clear it first, since the release can run a behavior that ends up here again
+        WRITE_BIT(held_positions[source][position / 8], position % 8, 0);
+        raise_position(source, position, false);
+    }
+}
+
+void zmk_split_transport_central_release_positions(
+    const struct zmk_split_transport_central *transport, uint8_t source) {
+    if (transport == active_transport && source < ZMK_SPLIT_CENTRAL_PERIPHERAL_COUNT) {
+        release_held_positions(source);
+    }
+}
+
+// Release the keys of the peripherals that the transport in use has lost
+static void release_lost_peripherals(bool all) {
+    for (int source = 0; source < ZMK_SPLIT_CENTRAL_PERIPHERAL_COUNT; source++) {
+        if (all || !is_available_source(active_transport, source)) {
+            release_held_positions(source);
+        }
+    }
+}
+
+#if IS_ENABLED(CONFIG_ZMK_SPLIT_CENTRAL_BATTERY_LEVELS)
+
+static uint8_t peripheral_battery_levels[ZMK_SPLIT_CENTRAL_PERIPHERAL_COUNT] = {0};
+
+#endif // IS_ENABLED(CONFIG_ZMK_SPLIT_CENTRAL_BATTERY_LEVELS)
+
+#if IS_ENABLED(CONFIG_ZMK_LED_COLORS_CENTRAL)
+
+// A bit for each peripheral whose level was reported since it connected. The level alone does not
+// tell, since 0 is a level too and also what a lost connection leaves behind.
+static atomic_t known_battery_levels;
+
+BUILD_ASSERT(ZMK_SPLIT_CENTRAL_PERIPHERAL_COUNT <= ATOMIC_BITS,
+             "The known battery levels need a bit for each peripheral");
 
 // A report of a connected peripheral is a real level. The 0 that a lost Bluetooth connection queues
 // is handled after its peripheral is gone, so it does not count.
@@ -110,14 +173,9 @@ int zmk_split_transport_central_peripheral_event_handler(
         return -EINVAL;
     }
     switch (ev.type) {
-    case ZMK_SPLIT_TRANSPORT_PERIPHERAL_EVENT_TYPE_KEY_POSITION_EVENT: {
-        struct zmk_position_state_changed state_ev = {.source = source,
-                                                      .position =
-                                                          ev.data.key_position_event.position,
-                                                      .state = ev.data.key_position_event.pressed,
-                                                      .timestamp = k_uptime_get()};
-        return raise_zmk_position_state_changed(state_ev);
-    }
+    case ZMK_SPLIT_TRANSPORT_PERIPHERAL_EVENT_TYPE_KEY_POSITION_EVENT:
+        return handle_position(transport, source, ev.data.key_position_event.position,
+                               ev.data.key_position_event.pressed);
 #if IS_ENABLED(CONFIG_ZMK_INPUT_SPLIT)
     case ZMK_SPLIT_TRANSPORT_PERIPHERAL_EVENT_TYPE_INPUT_EVENT: {
         return zmk_input_split_report_peripheral_event(
@@ -320,6 +378,12 @@ static int select_first_available_transport(void) {
                 }
             }
 
+            // Release what is held before the transport goes out of use, since its later events
+            // are ignored. A release that comes over the next transport finds nothing held.
+            if (active_transport) {
+                release_lost_peripherals(true);
+            }
+
             active_transport = t;
             // The levels came over the old transport
             forget_battery_levels();
@@ -343,6 +407,11 @@ static int transport_status_changed_cb(const struct zmk_split_transport_central 
     if (central == active_transport) {
         LOG_DBG("Central at %p changed status: enabled %d, available %d, connections %d", central,
                 status.enabled, status.available, status.connections);
+
+        // This runs on the key thread, behind the events that the peripheral sent before it went
+        release_lost_peripherals(status.connections ==
+                                 ZMK_SPLIT_TRANSPORT_CONNECTIONS_STATUS_DISCONNECTED);
+
         if (status.connections == ZMK_SPLIT_TRANSPORT_CONNECTIONS_STATUS_DISCONNECTED) {
             // No peripheral is left, also when this transport stays in use
             forget_battery_levels();

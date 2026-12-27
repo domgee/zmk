@@ -1,0 +1,309 @@
+#define STUDIO_TEST_KEYS 8
+
+#include "../common.dtsi"
+
+/*
+ * The left half releases each key of the right half once, whichever transport its events come over. A second
+ * transport stands in for Bluetooth, with the cable beside it.
+ *
+ * 1. E is held over Bluetooth when the cable goes in. It is released at the change, before the commands of the
+ *    cable are logged. Its release over the cable does nothing, and it types again after that.
+ * 2. A press that still comes over Bluetooth after the change is dropped, and so is its release over the cable.
+ * 3. F waits for its combo when the release of a key that is not held comes in. That release does not end the
+ *    wait, so G completes the combo and X is typed.
+ * 4. E is held over the cable when it is pulled. It is released at the change, its release over Bluetooth does
+ *    nothing, and it types again.
+ * 5. The right half holds seven keys over Bluetooth, a layer, a digit of that layer, Shift, two letters, a
+ *    letter that was released from its combo and a mod-tap that is not decided yet, more than the event queue
+ *    of Bluetooth takes. When the half is gone each of them is released once, in the order of their positions,
+ *    where the mod-tap types its tap. A press that comes after that is dropped. Connected again, E types on the
+ *    default layer.
+ * 6. Over the cable the press of E comes right behind half a message, just as the cable is out for a moment.
+ *    The press is found and released at once, so E does not stay held, since its release was lost. A types
+ *    after it.
+ */
+
+#include <dt-bindings/gpio/gpio.h>
+
+/ {
+    split_uart: split_uart {
+        compatible = "zephyr,uart-emul";
+        current-speed = <0>;
+        tx-fifo-size = <4096>;
+    };
+
+    wired_split {
+        compatible = "zmk,wired-split";
+        device = <&split_uart>;
+        half-duplex;
+        detect-gpios = <&gpio0 1 GPIO_ACTIVE_HIGH>;
+    };
+
+    combos {
+        compatible = "zmk,combos";
+
+        combo_x {
+            timeout-ms = <50>;
+            key-positions = <6 7>;
+            bindings = <&kp X>;
+        };
+    };
+
+    keymap {
+        compatible = "zmk,keymap";
+
+        default_layer {
+            bindings = <
+                &kp LSHIFT &kp A &kp B &mt LCTRL D
+                &kp E      &mo 1 &kp F &kp G
+            >;
+        };
+
+        second_layer {
+            bindings = <
+                &trans &trans &trans &trans
+                &kp N1 &trans &trans &trans
+            >;
+        };
+    };
+};
+
+&kscan {
+    events = <
+        ZMK_MOCK_RELEASE(0,0,10)
+    >;
+};
+
+&studio_test {
+    set_fallback_peripheral_50 {
+        at-ms = <50>;
+        command = "set-fallback-peripheral";
+        args = <1>;
+    };
+
+    send_fallback_key_100 {
+        at-ms = <100>;
+        command = "send-fallback-key";
+        args = <4 1>;
+    };
+
+    set_split_cable_200 {
+        at-ms = <200>;
+        command = "set-split-cable";
+        args = <1>;
+    };
+
+    log_split_220 {
+        at-ms = <220>;
+        command = "log-split";
+    };
+
+    send_split_key_250 {
+        at-ms = <250>;
+        command = "send-split-key";
+        args = <4 0>;
+    };
+
+    send_split_key_300 {
+        at-ms = <300>;
+        command = "send-split-key";
+        args = <4 1>;
+    };
+
+    send_split_key_350 {
+        at-ms = <350>;
+        command = "send-split-key";
+        args = <4 0>;
+    };
+
+    send_fallback_key_400 {
+        at-ms = <400>;
+        command = "send-fallback-key";
+        args = <1 1>;
+    };
+
+    send_split_key_420 {
+        at-ms = <420>;
+        command = "send-split-key";
+        args = <1 0>;
+    };
+
+    send_split_key_500 {
+        at-ms = <500>;
+        command = "send-split-key";
+        args = <6 1>;
+    };
+
+    send_split_key_510 {
+        at-ms = <510>;
+        command = "send-split-key";
+        args = <4 0>;
+    };
+
+    send_split_key_520 {
+        at-ms = <520>;
+        command = "send-split-key";
+        args = <7 1>;
+    };
+
+    send_split_key_560 {
+        at-ms = <560>;
+        command = "send-split-key";
+        args = <6 0>;
+    };
+
+    send_split_key_570 {
+        at-ms = <570>;
+        command = "send-split-key";
+        args = <7 0>;
+    };
+
+    send_split_key_700 {
+        at-ms = <700>;
+        command = "send-split-key";
+        args = <4 1>;
+    };
+
+    set_split_cable_750 {
+        at-ms = <750>;
+        command = "set-split-cable";
+        args = <0>;
+    };
+
+    send_fallback_key_800 {
+        at-ms = <800>;
+        command = "send-fallback-key";
+        args = <4 0>;
+    };
+
+    send_fallback_key_850 {
+        at-ms = <850>;
+        command = "send-fallback-key";
+        args = <4 1>;
+    };
+
+    send_fallback_key_900 {
+        at-ms = <900>;
+        command = "send-fallback-key";
+        args = <4 0>;
+    };
+
+    send_fallback_key_1000 {
+        at-ms = <1000>;
+        command = "send-fallback-key";
+        args = <5 1>;
+    };
+
+    send_fallback_key_1010 {
+        at-ms = <1010>;
+        command = "send-fallback-key";
+        args = <4 1>;
+    };
+
+    send_fallback_key_1020 {
+        at-ms = <1020>;
+        command = "send-fallback-key";
+        args = <0 1>;
+    };
+
+    send_fallback_key_1030 {
+        at-ms = <1030>;
+        command = "send-fallback-key";
+        args = <1 1>;
+    };
+
+    send_fallback_key_1040 {
+        at-ms = <1040>;
+        command = "send-fallback-key";
+        args = <2 1>;
+    };
+
+    send_fallback_key_1045 {
+        at-ms = <1045>;
+        command = "send-fallback-key";
+        args = <6 1>;
+    };
+
+    send_fallback_key_1150 {
+        at-ms = <1150>;
+        command = "send-fallback-key";
+        args = <3 1>;
+    };
+
+    set_fallback_peripheral_1200 {
+        at-ms = <1200>;
+        command = "set-fallback-peripheral";
+        args = <0>;
+    };
+
+    send_fallback_key_1250 {
+        at-ms = <1250>;
+        command = "send-fallback-key";
+        args = <4 1>;
+    };
+
+    send_fallback_key_1260 {
+        at-ms = <1260>;
+        command = "send-fallback-key";
+        args = <4 0>;
+    };
+
+    set_fallback_peripheral_1300 {
+        at-ms = <1300>;
+        command = "set-fallback-peripheral";
+        args = <1>;
+    };
+
+    send_fallback_key_1350 {
+        at-ms = <1350>;
+        command = "send-fallback-key";
+        args = <4 1>;
+    };
+
+    send_fallback_key_1400 {
+        at-ms = <1400>;
+        command = "send-fallback-key";
+        args = <4 0>;
+    };
+
+    set_split_cable_1500 {
+        at-ms = <1500>;
+        command = "set-split-cable";
+        args = <1>;
+    };
+
+    send_split_header_1600 {
+        at-ms = <1600>;
+        command = "send-split-header";
+        args = <14>;
+    };
+
+    send_split_key_1600 {
+        at-ms = <1600>;
+        command = "send-split-key";
+        args = <4 1>;
+    };
+
+    bounce_split_cable_1600 {
+        at-ms = <1600>;
+        command = "bounce-split-cable";
+        args = <5>;
+    };
+
+    send_split_key_1800 {
+        at-ms = <1800>;
+        command = "send-split-key";
+        args = <1 1>;
+    };
+
+    send_split_key_1850 {
+        at-ms = <1850>;
+        command = "send-split-key";
+        args = <1 0>;
+    };
+
+    exit_1900 {
+        at-ms = <1900>;
+        command = "exit";
+    };
+};

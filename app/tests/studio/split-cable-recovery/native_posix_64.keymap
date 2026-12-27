@@ -8,8 +8,8 @@
  * start of the other half and a pulled cable each release a held key once, and the later release of the other
  * half has no effect. So is a key released whose press arrives just as the cable is out for a moment. Half a
  * message without more does not hold up the session start after the next poll, and does not hide one that is
- * right behind it. An event of an unknown type releases nothing. The release of a key that was pressed another
- * way, as over Bluetooth, is passed on.
+ * right behind it. An event of an unknown type releases nothing. The release of a key whose press did not
+ * come from the other half, here B of this half, is not passed on.
  */
 
 #include <dt-bindings/gpio/gpio.h>

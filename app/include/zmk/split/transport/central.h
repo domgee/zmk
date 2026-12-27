@@ -43,6 +43,14 @@ int zmk_split_transport_central_peripheral_event_handler(
     const struct zmk_split_transport_central *transport, uint8_t source,
     struct zmk_split_transport_peripheral_event ev);
 
+/**
+ * @brief Release the keys that a peripheral holds, when its transport learns that their releases
+ *        may never come. Call it on the system work queue. A transport that is not in use is
+ *        ignored. A later release of such a key is not passed on.
+ */
+void zmk_split_transport_central_release_positions(
+    const struct zmk_split_transport_central *transport, uint8_t source);
+
 #define ZMK_SPLIT_TRANSPORT_CENTRAL_REGISTER(name, _api, priority)                                 \
     STRUCT_SECTION_ITERABLE_NAMED(zmk_split_transport_central, _CONCAT(priority, _##name),         \
                                   name) = {                                                        \

@@ -39,6 +39,10 @@
 #include "../split/wired/wired.h"
 #endif // DT_HAS_COMPAT_STATUS_OKAY(zmk_wired_split)
 
+#if IS_ENABLED(CONFIG_ZMK_TEST_SPLIT_FALLBACK_TRANSPORT)
+#include <zmk/split/transport/central.h>
+#endif // IS_ENABLED(CONFIG_ZMK_TEST_SPLIT_FALLBACK_TRANSPORT)
+
 LOG_MODULE_DECLARE(zmk_studio, CONFIG_ZMK_STUDIO_LOG_LEVEL);
 
 BUILD_ASSERT(DT_NUM_INST_STATUS_OKAY(DT_DRV_COMPAT) == 1,
@@ -265,6 +269,63 @@ static void log_split(void) {
 
 #endif // DT_HAS_COMPAT_STATUS_OKAY(zmk_wired_split)
 
+#if IS_ENABLED(CONFIG_ZMK_TEST_SPLIT_FALLBACK_TRANSPORT)
+
+// Stand in for Bluetooth, the transport that is left when the cable is out
+static bool is_fallback_peripheral_connected;
+static zmk_split_transport_central_status_changed_cb_t fallback_status_cb;
+
+static int fallback_send_command(uint8_t source, struct zmk_split_transport_central_command cmd) {
+    return 0;
+}
+
+static int fallback_get_source_ids(uint8_t *sources) {
+    sources[0] = 0;
+
+    return is_fallback_peripheral_connected ? 1 : 0;
+}
+
+static int fallback_set_status_callback(zmk_split_transport_central_status_changed_cb_t cb) {
+    fallback_status_cb = cb;
+
+    return 0;
+}
+
+static struct zmk_split_transport_status fallback_get_status(void) {
+    return (struct zmk_split_transport_status){
+        .available = true,
+        .enabled = true,
+        .connections = is_fallback_peripheral_connected
+                           ? ZMK_SPLIT_TRANSPORT_CONNECTIONS_STATUS_ALL_CONNECTED
+                           : ZMK_SPLIT_TRANSPORT_CONNECTIONS_STATUS_DISCONNECTED,
+    };
+}
+
+static const struct zmk_split_transport_central_api fallback_api = {
+    .send_command = fallback_send_command,
+    .get_available_source_ids = fallback_get_source_ids,
+    .set_status_callback = fallback_set_status_callback,
+    .get_status = fallback_get_status,
+};
+
+ZMK_SPLIT_TRANSPORT_CENTRAL_REGISTER(test_transport, &fallback_api, 99);
+
+static void set_fallback_peripheral(bool connected) {
+    LOG_INF("studio_test: boot %d fallback peripheral %s", boot, connected ? "connected" : "gone");
+    is_fallback_peripheral_connected = connected;
+    fallback_status_cb(&test_transport, fallback_get_status());
+}
+
+static void send_fallback_key(uint8_t position, bool pressed) {
+    struct zmk_split_transport_peripheral_event ev = {
+        .type = ZMK_SPLIT_TRANSPORT_PERIPHERAL_EVENT_TYPE_KEY_POSITION_EVENT,
+        .data = {.key_position_event = {.position = position, .pressed = pressed}}};
+
+    zmk_split_transport_central_peripheral_event_handler(&test_transport, 0, ev);
+}
+
+#endif // IS_ENABLED(CONFIG_ZMK_TEST_SPLIT_FALLBACK_TRANSPORT)
+
 static void complete_tx_cb(struct k_work *work) {
     LOG_INF("studio_test: boot %d tx complete", boot);
 
@@ -465,6 +526,14 @@ static void test_item_cb(struct k_work *work) {
         log_split();
         break;
 #endif // DT_HAS_COMPAT_STATUS_OKAY(zmk_wired_split)
+#if IS_ENABLED(CONFIG_ZMK_TEST_SPLIT_FALLBACK_TRANSPORT)
+    case COMMAND_set_fallback_peripheral:
+        set_fallback_peripheral(item->args[0] != 0);
+        break;
+    case COMMAND_send_fallback_key:
+        send_fallback_key(item->args[0], item->args[1] != 0);
+        break;
+#endif // IS_ENABLED(CONFIG_ZMK_TEST_SPLIT_FALLBACK_TRANSPORT)
 #if IS_ENABLED(CONFIG_ZMK_TEST_LED_STRIP)
     case COMMAND_log_leds:
         zmk_test_leds_log();

@@ -96,6 +96,10 @@ child-binding:
         block-sleep <0|1>: whether the test LED strip refuses to be suspended, which aborts sleep.
         set-battery <level>: the level from the next sample on, or 255 when it cannot be read.
         send-split-battery <level>: the other half reports the level of its battery over the cable.
+        set-fallback-peripheral <0|1>: the other half is gone from or connected to the transport
+          that stands in for Bluetooth, see CONFIG_ZMK_TEST_SPLIT_FALLBACK_TRANSPORT.
+        send-fallback-key <position 0|1>: the other half sends the release or the press of a key
+          over that transport.
         delay-led-preview <ms>: the next request for an LED preview waits this long for the key
           thread after it took its client, so the client can change in between.
         exit: end this boot. Every boot needs one, unless it ends with a restart to the bootloader.
@@ -169,6 +173,8 @@ child-binding:
         - block-sleep
         - set-battery
         - send-split-battery
+        - set-fallback-peripheral
+        - send-fallback-key
         - delay-led-preview
         - exit
         - log-store

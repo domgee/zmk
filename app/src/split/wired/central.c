@@ -296,13 +296,13 @@ static int split_central_wired_send_command(uint8_t source,
     return 0;
 }
 
+static void handle_received_events(void);
+
 #if IS_HALF_DUPLEX_MODE
 
 void rx_done_cb(struct k_work *work);
 
 static K_WORK_DELAYABLE_DEFINE(rx_done_work, rx_done_cb);
-
-static void handle_received_events(void);
 
 // Leave the data alone when some just came in, since the work for it runs next
 static bool drop_received_byte(void) {
@@ -397,12 +397,6 @@ static void detect_pin_irq_callback_handler(const struct device *port, struct gp
 
 static bool is_enabled;
 
-// One bit for each position the peripheral holds. Only the system work queue uses it.
-static uint8_t held_positions[(UINT8_MAX + 1) / 8];
-
-// One bit for each position that was released here before the peripheral did it
-static uint8_t released_positions[sizeof(held_positions)];
-
 static void release_held_positions(void);
 
 static void release_work_cb(struct k_work *work) { release_held_positions(); }
@@ -418,13 +412,26 @@ static void split_central_wired_peripheral_restarting(uint8_t source) {
 
 #if HAS_DETECT_GPIO
 
-static void handle_peripheral_gone(void) {
-    // Handle what was received first, since a press in it could be left without a release
+// Handle every whole message that was received, also one behind half a message, and drop the rest.
+// A press in it could be left without a release otherwise.
+static void handle_all_received_events(void) {
     handle_received_events();
 
-    unsigned int key = irq_lock();
-    ring_buf_reset(&rx_buf);
-    irq_unlock(key);
+    for (;;) {
+        unsigned int key = irq_lock();
+        bool is_dropped = ring_buf_get(&rx_buf, NULL, 1) == 1;
+        irq_unlock(key);
+
+        if (!is_dropped) {
+            return;
+        }
+
+        handle_received_events();
+    }
+}
+
+static void handle_peripheral_gone(void) {
+    handle_all_received_events();
 
     k_work_cancel_delayable(&release_work);
     release_held_positions();
@@ -516,9 +523,6 @@ static int split_central_wired_set_enabled(bool enabled) {
     is_enabled = enabled;
 
     if (enabled) {
-        // Forget what was received but ignored while another transport was in use
-        memset(held_positions, 0, sizeof(held_positions));
-        memset(released_positions, 0, sizeof(released_positions));
         begin_rx();
 #if IS_HALF_DUPLEX_MODE
         k_work_schedule(&rx_done_work, K_MSEC(CONFIG_ZMK_SPLIT_WIRED_HALF_DUPLEX_RX_TIMEOUT));
@@ -599,7 +603,7 @@ static void notify_transport_status(void) {
         } else {
             // This runs at every edge of the detect pin, so the cable was out for a moment and a
             // release can be lost. Handle what was received first, since that can be its press.
-            handle_received_events();
+            handle_all_received_events();
             release_held_positions();
         }
     }
@@ -611,31 +615,11 @@ static void notify_transport_status(void) {
 
 #endif
 
-static bool is_position_held(uint8_t position) {
-    return held_positions[position / 8] & BIT(position % 8);
-}
-
-static void set_position_held(uint8_t position, bool held) {
-    WRITE_BIT(held_positions[position / 8], position % 8, held);
-}
-
 #define RELEASE_INPUT(node_id) zmk_input_split_peripheral_disconnected(DT_REG_ADDR(node_id));
 
+// The split central knows which keys it holds, and passes no later release of them on
 static void release_held_positions(void) {
-    for (int position = 0; position <= UINT8_MAX; position++) {
-        if (!is_position_held(position)) {
-            continue;
-        }
-
-        set_position_held(position, false);
-        WRITE_BIT(released_positions[position / 8], position % 8, 1);
-
-        struct zmk_split_transport_peripheral_event ev = {
-            .type = ZMK_SPLIT_TRANSPORT_PERIPHERAL_EVENT_TYPE_KEY_POSITION_EVENT,
-            .data = {.key_position_event = {.position = position, .pressed = false}}};
-
-        zmk_split_transport_central_peripheral_event_handler(&wired_central, 0, ev);
-    }
+    zmk_split_transport_central_release_positions(&wired_central, 0);
 
 #if IS_ENABLED(CONFIG_ZMK_INPUT_SPLIT)
     DT_FOREACH_STATUS_OKAY(zmk_input_split, RELEASE_INPUT)
@@ -646,21 +630,6 @@ static void handle_event(const struct event_payload *payload) {
     if (payload->event.type == ZMK_SPLIT_TRANSPORT_PERIPHERAL_EVENT_TYPE_SESSION_START) {
         release_held_positions();
         return;
-    }
-
-    if (payload->event.type == ZMK_SPLIT_TRANSPORT_PERIPHERAL_EVENT_TYPE_KEY_POSITION_EVENT) {
-        uint8_t position = payload->event.data.key_position_event.position;
-        bool pressed = payload->event.data.key_position_event.pressed;
-        bool was_released_here = released_positions[position / 8] & BIT(position % 8);
-
-        WRITE_BIT(released_positions[position / 8], position % 8, 0);
-
-        // Pass on every other release, since the press can have come over another transport
-        if (!pressed && was_released_here) {
-            return;
-        }
-
-        set_position_held(position, pressed);
     }
 
     zmk_split_transport_central_peripheral_event_handler(&wired_central, payload->source,
