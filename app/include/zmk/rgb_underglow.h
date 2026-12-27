@@ -110,6 +110,12 @@ void zmk_rgb_underglow_start(void);
  */
 void zmk_rgb_underglow_power_changed(void);
 
+/**
+ * @brief Show the low battery warning when the LEDs are meant to be lit and the battery keeps them
+ *        dark, as after the RGB key that turns them on. Can be called from any context.
+ */
+void zmk_rgb_underglow_request_low_battery_warning(void);
+
 #endif // IS_ENABLED(CONFIG_ZMK_LED_COLORS)
 
 #if IS_ENABLED(CONFIG_ZMK_TEST_LED_STRIP)

@@ -963,6 +963,13 @@ void zmk_rgb_underglow_power_changed(void) {
     k_work_submit_to_queue(zmk_workqueue_lowprio_work_q(), &underglow_tick_work);
 }
 
+void zmk_rgb_underglow_request_low_battery_warning(void) {
+#if IS_ENABLED(CONFIG_ZMK_BATTERY_REPORTING)
+    atomic_set(&low_battery_warning_requested, 1);
+    k_work_submit_to_queue(zmk_workqueue_lowprio_work_q(), &underglow_tick_work);
+#endif // IS_ENABLED(CONFIG_ZMK_BATTERY_REPORTING)
+}
+
 int zmk_rgb_underglow_set_display(const struct zmk_led_display *display) {
     const struct zmk_led_effect *effect = display->effect;
 

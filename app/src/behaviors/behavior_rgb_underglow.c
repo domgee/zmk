@@ -14,6 +14,10 @@
 #include <zmk/rgb_underglow.h>
 #include <zmk/keymap.h>
 
+#if IS_ENABLED(CONFIG_ZMK_LED_COLORS_PERIPHERAL)
+#include <zmk/led_link.h>
+#endif // IS_ENABLED(CONFIG_ZMK_LED_COLORS_PERIPHERAL)
+
 LOG_MODULE_DECLARE(zmk, CONFIG_ZMK_LOG_LEVEL);
 
 #if DT_HAS_COMPAT_STATUS_OKAY(DT_DRV_COMPAT)
@@ -209,6 +213,14 @@ on_keymap_binding_convert_central_state_dependent_params(struct zmk_behavior_bin
 
 static int on_keymap_binding_pressed(struct zmk_behavior_binding *binding,
                                      struct zmk_behavior_binding_event event) {
+#if IS_ENABLED(CONFIG_ZMK_LED_COLORS_PERIPHERAL)
+    // The half with the keymap sends the RGB state with the display, and a command on top of that
+    // would count twice
+    if (zmk_led_link_peripheral_filter_rgb_command(binding->param1)) {
+        return 0;
+    }
+#endif // IS_ENABLED(CONFIG_ZMK_LED_COLORS_PERIPHERAL)
+
     switch (binding->param1) {
     case RGB_TOG_CMD:
         return zmk_rgb_underglow_toggle();

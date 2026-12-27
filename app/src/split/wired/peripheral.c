@@ -33,6 +33,10 @@ LOG_MODULE_DECLARE(zmk, CONFIG_ZMK_LOG_LEVEL);
 #include <zmk/hid_indicators_types.h>
 #include <zmk/physical_layouts.h>
 
+#if IS_ENABLED(CONFIG_ZMK_LED_COLORS_PERIPHERAL)
+#include <zmk/led_link.h>
+#endif // IS_ENABLED(CONFIG_ZMK_LED_COLORS_PERIPHERAL)
+
 #include "wired.h"
 
 #define DT_DRV_COMPAT zmk_wired_split
@@ -350,14 +354,27 @@ static ssize_t get_payload_data_size(const struct zmk_split_transport_peripheral
         return sizeof(evt->data.battery_event);
     case ZMK_SPLIT_TRANSPORT_PERIPHERAL_EVENT_TYPE_SESSION_START:
         return 0;
+#if IS_ENABLED(CONFIG_ZMK_LED_COLORS_PERIPHERAL)
+    case ZMK_SPLIT_TRANSPORT_PERIPHERAL_EVENT_TYPE_LED_STATUS:
+        return sizeof(evt->data.led_status);
+#endif // IS_ENABLED(CONFIG_ZMK_LED_COLORS_PERIPHERAL)
     default:
         return -ENOTSUP;
     }
 }
 
-#define SESSION_START_SIZE                                                                         \
+// Bytes of an event with this much data in the buffer
+#define EVENT_SIZE(data_size)                                                                      \
     (MSG_EXTRA_SIZE + sizeof(peripheral_id) +                                                      \
-     sizeof(enum zmk_split_transport_peripheral_event_type))
+     sizeof(enum zmk_split_transport_peripheral_event_type) + (data_size))
+
+#define SESSION_START_SIZE EVENT_SIZE(0)
+
+// Room that an LED status leaves for the events of four keys, so it never takes the place of a
+// press or a release. It waits for the next poll instead.
+#define LED_STATUS_RESERVE                                                                         \
+    (4 * EVENT_SIZE(                                                                               \
+             sizeof(((struct zmk_split_transport_peripheral_event *)0)->data.key_position_event)))
 
 static struct k_spinlock tx_lock;
 
@@ -409,6 +426,12 @@ split_peripheral_wired_report_event(const struct zmk_split_transport_peripheral_
     size_t reserved = event->type == ZMK_SPLIT_TRANSPORT_PERIPHERAL_EVENT_TYPE_SESSION_START
                           ? 0
                           : SESSION_START_SIZE;
+
+#if IS_ENABLED(CONFIG_ZMK_LED_COLORS_PERIPHERAL)
+    if (event->type == ZMK_SPLIT_TRANSPORT_PERIPHERAL_EVENT_TYPE_LED_STATUS) {
+        reserved += LED_STATUS_RESERVE;
+    }
+#endif // IS_ENABLED(CONFIG_ZMK_LED_COLORS_PERIPHERAL)
 
     if (!put_frame(&env, sizeof(env.prefix) + payload_size, &postfix, reserved)) {
         LOG_WRN("No room to send %d bytes to the central", MSG_EXTRA_SIZE + payload_size);
@@ -521,6 +544,24 @@ static void notify_transport_status(void) {
 
 #endif // HAS_DETECT_GPIO
 
+#if IS_ENABLED(CONFIG_ZMK_LED_COLORS_PERIPHERAL)
+
+static void take_led_part(const struct command_envelope *env) {
+    const size_t head_size = sizeof(env->payload.source) + sizeof(env->payload.cmd.type) +
+                             sizeof(env->payload.cmd.data.led_part.len);
+    const uint8_t len = env->payload.cmd.data.led_part.len;
+
+    // The length of the part has to match the one of the message it came in
+    if (env->prefix.payload_size < head_size || len != env->prefix.payload_size - head_size) {
+        LOG_WRN("Dropping an LED part with a wrong length");
+        return;
+    }
+
+    zmk_led_link_peripheral_receive(&wired_peripheral, env->payload.cmd.data.led_part.data, len);
+}
+
+#endif // IS_ENABLED(CONFIG_ZMK_LED_COLORS_PERIPHERAL)
+
 static void process_tx_cb(void) {
     while (ring_buf_size_get(&chosen_rx_buf) > MSG_EXTRA_SIZE) {
         struct command_envelope env;
@@ -530,6 +571,12 @@ static void process_tx_cb(void) {
         case 0:
             if (env.payload.cmd.type == ZMK_SPLIT_TRANSPORT_CENTRAL_CMD_TYPE_POLL_EVENTS) {
                 begin_tx();
+#if IS_ENABLED(CONFIG_ZMK_LED_COLORS_PERIPHERAL)
+                zmk_led_link_peripheral_poll_seen();
+            } else if (env.payload.cmd.type == ZMK_SPLIT_TRANSPORT_CENTRAL_CMD_TYPE_LED_PART) {
+                // Keep it out of the queue of the behaviors, which has few places
+                take_led_part(&env);
+#endif // IS_ENABLED(CONFIG_ZMK_LED_COLORS_PERIPHERAL)
             } else {
                 int ret = k_msgq_put(&cmd_msg_queue, &env.payload.cmd, K_NO_WAIT);
                 if (ret < 0) {
