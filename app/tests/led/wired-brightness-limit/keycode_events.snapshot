@@ -1,0 +1,27 @@
+power is off
+power is off
+bus off
+battery event 100
+key 1
+key 9
+bus on
+power is on
+frame 8x20,0,0
+save power as off
+save underglow
+same frame 2 more times
+power on, bus on, timer stopped, tick none
+boot 0 split cable in
+frame 8x10,0,0
+power on, bus on, timer stopped, tick none
+boot 0 split cable out
+frame 8x20,0,0
+power on, bus on, timer stopped, tick none
+key 10
+frame 8x0,0,0
+power is off
+bus off
+boot 0 split cable in
+save underglow
+power off, bus off, timer stopped, tick none
+boot 0 exit

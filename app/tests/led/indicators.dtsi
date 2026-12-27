@@ -1,0 +1,20 @@
+/*
+ * Copyright (c) 2026 The ZMK Contributors
+ *
+ * SPDX-License-Identifier: MIT
+ */
+
+/ {
+    underglow_indicators: underglow-indicators {
+        compatible = "zmk,underglow-indicators";
+        layer-state = <0>;
+        bat-lhs = <1 2>;
+        bat-rhs = <3>;
+        capslock = <3>;
+        numlock = <4>;
+        scrolllock = <5>;
+        output-fallback = <6>;
+        ble-state = <5>;
+        usb-state = <7>;
+    };
+};

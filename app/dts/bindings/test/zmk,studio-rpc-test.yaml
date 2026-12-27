@@ -77,6 +77,16 @@ child-binding:
         send-split-key <position 0|1>: the other half sends the release or the press of a key.
         log-split: log the commands sent over the cable since the last time. The requests for events
           are counted apart from them, as some or none.
+        log-leds: log the power and the bus of the test LED strip, and whether the frame timer runs
+          or a frame waits to be drawn.
+        set-led-display <show forced picture palette effect>: hand a display to the renderer, for
+          a build with ZMK_LED_COLORS that has no other owner of the LEDs. The first argument is
+          enum zmk_led_show. The pictures, palettes and effects are in src/test_led_strip.c, and 0
+          leaves out that part.
+        put-underglow-state <on effect brightness version layers>: write the saved underglow as after
+          an earlier boot. The version and the layers are those of the saved choice of the effect key,
+          and version 0 leaves it out, as firmware without the layer colors does.
+        set-battery <level>: the level from the next sample on, or 255 when it cannot be read.
         exit: end this boot. Every boot needs one, unless it ends with a restart to the bootloader.
 
         These run on a thread with the priority of the RPC thread and need the settings store. A
@@ -138,6 +148,10 @@ child-binding:
         - set-split-cable
         - send-split-key
         - log-split
+        - log-leds
+        - set-led-display
+        - put-underglow-state
+        - set-battery
         - exit
         - log-store
         - reload-store

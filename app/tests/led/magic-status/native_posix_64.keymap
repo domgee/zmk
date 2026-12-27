@@ -1,0 +1,81 @@
+#include "../led_keymap.dtsi"
+#include "../indicators.dtsi"
+
+/*
+ * The status fades in and out with the frame timer, over dark LEDs and over a lit color, and the timer
+ * stops after it. A forced picture hides it, and a picture that is not forced stays under it.
+ */
+
+&kscan {
+    events = <
+        /* 100 ms */
+        FIRST_TAP(KEY_STATUS, 100, 10900)
+        /* 11000 ms */
+        TAP(KEY_NEXT_EFFECT, 100)
+        /* 11100 ms */
+        TAP(KEY_ON, 900)
+        /* 12000 ms */
+        TAP(KEY_STATUS, 12000)
+        /* 24000 ms */
+        TAP(KEY_STATUS, 100)
+    >;
+};
+
+&studio_test {
+    log_leds_5000 {
+        at-ms = <5000>;
+        command = "log-leds";
+    };
+
+    log_leds_10500 {
+        at-ms = <10500>;
+        command = "log-leds";
+    };
+
+    log_leds_11900 {
+        at-ms = <11900>;
+        command = "log-leds";
+    };
+
+    log_leds_17000 {
+        at-ms = <17000>;
+        command = "log-leds";
+    };
+
+    log_leds_22500 {
+        at-ms = <22500>;
+        command = "log-leds";
+    };
+
+    set_led_display_23000 {
+        at-ms = <23000>;
+        command = "set-led-display";
+        args = <3 0 2 1 0>;
+    };
+
+    log_leds_24990 {
+        at-ms = <24990>;
+        command = "log-leds";
+    };
+
+    set_led_display_25000 {
+        at-ms = <25000>;
+        command = "set-led-display";
+        args = <3 1 0 0 0>;
+    };
+
+    log_leds_26000 {
+        at-ms = <26000>;
+        command = "log-leds";
+    };
+
+    log_leds_34500 {
+        at-ms = <34500>;
+        command = "log-leds";
+    };
+
+    exit_34600 {
+        at-ms = <34600>;
+        command = "exit";
+    };
+};

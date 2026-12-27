@@ -1,0 +1,90 @@
+#include "../led_keymap.dtsi"
+
+/*
+ * The frame timer runs for Breathe, Spectrum and Swirl, and stops for Solid and when the LEDs go off.
+ * An animation starts from the beginning when its effect is chosen.
+ */
+
+&kscan {
+    events = <
+        /* 40 ms */
+        FIRST_TAP(KEY_NEXT_EFFECT, 40, 60)
+        /* 100 ms */
+        TAP(KEY_NEXT_EFFECT, 100)
+        /* 200 ms */
+        TAP(KEY_TOGGLE, 300)
+        /* 500 ms */
+        TAP(KEY_FASTER, 200)
+        /* 700 ms */
+        TAP(KEY_NEXT_EFFECT, 200)
+        /* 900 ms */
+        TAP(KEY_NEXT_EFFECT, 200)
+        /* 1100 ms */
+        TAP(KEY_PREVIOUS_EFFECT, 100)
+        /* 1200 ms */
+        TAP(KEY_PREVIOUS_EFFECT, 100)
+        /* 1300 ms */
+        TAP(KEY_PREVIOUS_EFFECT, 400)
+        /* 1700 ms */
+        TAP(KEY_NEXT_EFFECT, 200)
+        /* 1900 ms */
+        TAP(KEY_TOGGLE, 100)
+    >;
+};
+
+&studio_test {
+    log_leds_150 {
+        at-ms = <150>;
+        command = "log-leds";
+    };
+
+    log_leds_490 {
+        at-ms = <490>;
+        command = "log-leds";
+    };
+
+    log_leds_890 {
+        at-ms = <890>;
+        command = "log-leds";
+    };
+
+    log_leds_1090 {
+        at-ms = <1090>;
+        command = "log-leds";
+    };
+
+    log_leds_1290 {
+        at-ms = <1290>;
+        command = "log-leds";
+    };
+
+    log_leds_1390 {
+        at-ms = <1390>;
+        command = "log-leds";
+    };
+
+    log_leds_1690 {
+        at-ms = <1690>;
+        command = "log-leds";
+    };
+
+    log_leds_1890 {
+        at-ms = <1890>;
+        command = "log-leds";
+    };
+
+    log_leds_1950 {
+        at-ms = <1950>;
+        command = "log-leds";
+    };
+
+    log_leds_3000 {
+        at-ms = <3000>;
+        command = "log-leds";
+    };
+
+    exit_3100 {
+        at-ms = <3100>;
+        command = "exit";
+    };
+};

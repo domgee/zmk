@@ -31,6 +31,10 @@
 #include "test_commands.h"
 #include "test_uart.h"
 
+#if IS_ENABLED(CONFIG_ZMK_TEST_LED_STRIP) || IS_ENABLED(CONFIG_ZMK_TEST_BATTERY)
+#include "../test_leds.h"
+#endif // IS_ENABLED(CONFIG_ZMK_TEST_LED_STRIP) || IS_ENABLED(CONFIG_ZMK_TEST_BATTERY)
+
 #if DT_HAS_COMPAT_STATUS_OKAY(zmk_wired_split)
 #include "../split/wired/wired.h"
 #endif // DT_HAS_COMPAT_STATUS_OKAY(zmk_wired_split)
@@ -406,6 +410,24 @@ static void test_item_cb(struct k_work *work) {
         log_split();
         break;
 #endif // DT_HAS_COMPAT_STATUS_OKAY(zmk_wired_split)
+#if IS_ENABLED(CONFIG_ZMK_TEST_LED_STRIP)
+    case COMMAND_log_leds:
+        zmk_test_leds_log();
+        break;
+    case COMMAND_put_underglow_state:
+        zmk_test_leds_put_state(item->args);
+        break;
+#if IS_ENABLED(CONFIG_ZMK_LED_COLORS)
+    case COMMAND_set_led_display:
+        zmk_test_leds_set_display(item->args);
+        break;
+#endif // IS_ENABLED(CONFIG_ZMK_LED_COLORS)
+#endif // IS_ENABLED(CONFIG_ZMK_TEST_LED_STRIP)
+#if IS_ENABLED(CONFIG_ZMK_TEST_BATTERY)
+    case COMMAND_set_battery:
+        zmk_test_battery_set_level(item->args[0]);
+        break;
+#endif // IS_ENABLED(CONFIG_ZMK_TEST_BATTERY)
     case COMMAND_exit:
         LOG_INF("studio_test: boot %d exit", boot);
         exit(0);
@@ -417,7 +439,8 @@ static void test_item_cb(struct k_work *work) {
         }
 #endif // IS_ENABLED(CONFIG_ZMK_SETTINGS_STORE)
 
-        LOG_ERR("The command needs the test UART, a wired split or the settings store");
+        LOG_ERR(
+            "The command needs the test UART, a wired split, the test LEDs or the settings store");
         exit(1);
     }
 }

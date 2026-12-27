@@ -1,0 +1,71 @@
+#include "../led_keymap.dtsi"
+
+/*
+ * An underglow saved by firmware without the layer colors, on and Solid, starts with the layer colors.
+ * The saved color comes back with the effect key. A choice from another version counts as none.
+ */
+
+&kscan {
+    events = <
+        /* 200 ms */
+        FIRST_TAP(KEY_NEXT_EFFECT, 200, 210)
+        /* 410 ms */
+        TAP(KEY_PREVIOUS_EFFECT, 100)
+    >;
+};
+
+&studio_test {
+    put_underglow_state_50_boot_0 {
+        at-ms = <50>;
+        command = "put-underglow-state";
+        args = <1 0 60 0 0>;
+    };
+
+    exit_100_boot_0 {
+        at-ms = <100>;
+        command = "exit";
+    };
+
+    log_leds_190_boot_1 {
+        at-ms = <190>;
+        boot = <1>;
+        command = "log-leds";
+    };
+
+    log_leds_390_boot_1 {
+        at-ms = <390>;
+        boot = <1>;
+        command = "log-leds";
+    };
+
+    log_leds_590_boot_1 {
+        at-ms = <590>;
+        boot = <1>;
+        command = "log-leds";
+    };
+
+    put_underglow_state_600_boot_1 {
+        at-ms = <600>;
+        boot = <1>;
+        command = "put-underglow-state";
+        args = <1 0 60 2 0>;
+    };
+
+    exit_650_boot_1 {
+        at-ms = <650>;
+        boot = <1>;
+        command = "exit";
+    };
+
+    log_leds_190_boot_2 {
+        at-ms = <190>;
+        boot = <2>;
+        command = "log-leds";
+    };
+
+    exit_195_boot_2 {
+        at-ms = <195>;
+        boot = <2>;
+        command = "exit";
+    };
+};

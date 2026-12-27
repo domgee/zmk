@@ -1,0 +1,40 @@
+power is off
+power is off
+bus off
+battery event 100
+key 1
+save power as off
+save underglow
+key 0
+bus on
+power is on
+frame 8x20,0,0
+save underglow
+same frame 2 more times
+power on, bus on, timer stopped, tick none
+key 0
+frame 8x0,0,0
+power is off
+bus off
+save underglow
+power off, bus off, timer stopped, tick none
+key 0
+bus on
+power is on
+frame 8x20,0,0
+save underglow
+same frame 2 more times
+power on, bus on, timer stopped, tick none
+key 0
+frame 8x0,0,0
+power is off
+bus off
+save underglow
+power off, bus off, timer stopped, tick none
+boot 0 exit
+power is off
+power is off
+bus off
+battery event 100
+power off, bus off, timer stopped, tick none
+boot 1 exit

@@ -1,0 +1,40 @@
+#include "../led_keymap.dtsi"
+
+/*
+ * The status key leaves the LEDs alone on a half without indicators, dark or lit.
+ */
+
+&kscan {
+    events = <
+        /* 100 ms */
+        FIRST_TAP(KEY_STATUS, 100, 300)
+        /* 400 ms */
+        TAP(KEY_NEXT_EFFECT, 100)
+        /* 500 ms */
+        TAP(KEY_ON, 500)
+        /* 1000 ms */
+        TAP(KEY_STATUS, 100)
+    >;
+};
+
+&studio_test {
+    log_leds_300 {
+        at-ms = <300>;
+        command = "log-leds";
+    };
+
+    log_leds_900 {
+        at-ms = <900>;
+        command = "log-leds";
+    };
+
+    log_leds_1100 {
+        at-ms = <1100>;
+        command = "log-leds";
+    };
+
+    exit_1200 {
+        at-ms = <1200>;
+        command = "exit";
+    };
+};

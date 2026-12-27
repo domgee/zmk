@@ -1,0 +1,38 @@
+#include "../led_keymap.dtsi"
+
+/*
+ * A change of the brightness, made after the effect and the state are saved, is still there after a
+ * restart. Several changes in a row are saved once.
+ */
+
+&kscan {
+    events = <
+        /* 100 ms */
+        FIRST_TAP(KEY_NEXT_EFFECT, 100, 110)
+        /* 210 ms */
+        TAP(KEY_ON, 790)
+        /* 1000 ms */
+        TAP(KEY_BRIGHTER, 100)
+        /* 1100 ms */
+        TAP(KEY_BRIGHTER, 100)
+    >;
+};
+
+&studio_test {
+    exit_2000_boot_0 {
+        at-ms = <2000>;
+        command = "exit";
+    };
+
+    log_leds_90_boot_1 {
+        at-ms = <90>;
+        boot = <1>;
+        command = "log-leds";
+    };
+
+    exit_95_boot_1 {
+        at-ms = <95>;
+        boot = <1>;
+        command = "exit";
+    };
+};

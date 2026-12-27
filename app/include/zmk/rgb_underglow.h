@@ -92,3 +92,10 @@ int zmk_rgb_underglow_set_display(const struct zmk_led_display *display);
 void zmk_rgb_underglow_start(void);
 
 #endif // IS_ENABLED(CONFIG_ZMK_LED_COLORS)
+
+#if IS_ENABLED(CONFIG_ZMK_TEST_LED_STRIP)
+
+bool zmk_rgb_underglow_test_is_timer_running(void);
+bool zmk_rgb_underglow_test_is_tick_pending(void);
+
+#endif // IS_ENABLED(CONFIG_ZMK_TEST_LED_STRIP)

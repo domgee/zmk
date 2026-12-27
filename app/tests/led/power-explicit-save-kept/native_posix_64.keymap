@@ -1,0 +1,77 @@
+#include "../led_keymap.dtsi"
+
+/*
+ * The external power keys still save what they set. The next frame brings the power in line with the
+ * LEDs: off when it was switched on while they are dark, and on when it was switched off while they
+ * are lit.
+ */
+
+&kscan {
+    events = <
+        /* 100 ms */
+        FIRST_TAP(KEY_POWER_ON, 100, 200)
+        /* 300 ms */
+        TAP(KEY_BRIGHTER, 900)
+        /* 1200 ms */
+        TAP(KEY_NEXT_EFFECT, 100)
+        /* 1300 ms */
+        TAP(KEY_ON, 300)
+        /* 1600 ms */
+        TAP(KEY_POWER_OFF, 200)
+        /* 1800 ms */
+        TAP(KEY_BRIGHTER, 900)
+        /* 2700 ms */
+        TAP(KEY_POWER_ON, 100)
+        /* 2800 ms */
+        TAP(KEY_OFF, 100)
+    >;
+};
+
+&studio_test {
+    log_leds_200_boot_0 {
+        at-ms = <200>;
+        command = "log-leds";
+    };
+
+    log_leds_400_boot_0 {
+        at-ms = <400>;
+        command = "log-leds";
+    };
+
+    log_leds_1500_boot_0 {
+        at-ms = <1500>;
+        command = "log-leds";
+    };
+
+    log_leds_1700_boot_0 {
+        at-ms = <1700>;
+        command = "log-leds";
+    };
+
+    log_leds_2100_boot_0 {
+        at-ms = <2100>;
+        command = "log-leds";
+    };
+
+    log_leds_2900_boot_0 {
+        at-ms = <2900>;
+        command = "log-leds";
+    };
+
+    exit_4000_boot_0 {
+        at-ms = <4000>;
+        command = "exit";
+    };
+
+    log_leds_50_boot_1 {
+        at-ms = <50>;
+        boot = <1>;
+        command = "log-leds";
+    };
+
+    exit_60_boot_1 {
+        at-ms = <60>;
+        boot = <1>;
+        command = "exit";
+    };
+};

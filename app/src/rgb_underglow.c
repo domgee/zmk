@@ -1567,3 +1567,21 @@ int zmk_rgb_underglow_change_spd(int direction) {
 }
 
 SYS_INIT(zmk_rgb_underglow_init, APPLICATION, CONFIG_APPLICATION_INIT_PRIORITY);
+
+#if IS_ENABLED(CONFIG_ZMK_TEST_LED_STRIP)
+
+bool zmk_rgb_underglow_test_is_timer_running(void) {
+    return k_timer_remaining_ticks(&underglow_tick) > 0;
+}
+
+bool zmk_rgb_underglow_test_is_tick_pending(void) {
+#if IS_ENABLED(CONFIG_ZMK_LED_COLORS)
+    if (k_work_delayable_is_pending(&power_on_redraw_work)) {
+        return true;
+    }
+#endif // IS_ENABLED(CONFIG_ZMK_LED_COLORS)
+
+    return k_work_is_pending(&underglow_tick_work);
+}
+
+#endif // IS_ENABLED(CONFIG_ZMK_TEST_LED_STRIP)

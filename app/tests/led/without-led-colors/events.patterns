@@ -1,0 +1,3 @@
+s/.*led_test: //p
+s/.*studio_test: //p
+s|.*position: \([0-9]*\), pressed: true|key \1|p

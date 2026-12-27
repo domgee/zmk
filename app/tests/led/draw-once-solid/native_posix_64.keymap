@@ -1,0 +1,77 @@
+#include "../led_keymap.dtsi"
+
+/*
+ * A solid color is drawn once per change, and twice more soon after the power came on. No timer runs
+ * while it is lit. While the LEDs are off nothing runs, the power is cut and the bus is suspended.
+ */
+
+&kscan {
+    events = <
+        /* 100 ms */
+        FIRST_TAP(KEY_NEXT_EFFECT, 100, 200)
+        /* 300 ms */
+        TAP(KEY_TOGGLE, 1000)
+        /* 1300 ms */
+        TAP(KEY_BRIGHTER, 1000)
+        /* 2300 ms */
+        TAP(KEY_HUE, 1000)
+        /* 3300 ms */
+        TAP(KEY_SATURATION, 1000)
+        /* 4300 ms */
+        TAP(KEY_TOGGLE, 1000)
+        /* 5300 ms */
+        TAP(KEY_BRIGHTER, 100)
+    >;
+};
+
+&studio_test {
+    log_leds_200 {
+        at-ms = <200>;
+        command = "log-leds";
+    };
+
+    log_leds_320 {
+        at-ms = <320>;
+        command = "log-leds";
+    };
+
+    log_leds_360 {
+        at-ms = <360>;
+        command = "log-leds";
+    };
+
+    log_leds_500 {
+        at-ms = <500>;
+        command = "log-leds";
+    };
+
+    log_leds_1290 {
+        at-ms = <1290>;
+        command = "log-leds";
+    };
+
+    log_leds_4200 {
+        at-ms = <4200>;
+        command = "log-leds";
+    };
+
+    log_leds_4305 {
+        at-ms = <4305>;
+        command = "log-leds";
+    };
+
+    log_leds_5200 {
+        at-ms = <5200>;
+        command = "log-leds";
+    };
+
+    log_leds_8000 {
+        at-ms = <8000>;
+        command = "log-leds";
+    };
+
+    exit_8100 {
+        at-ms = <8100>;
+        command = "exit";
+    };
+};

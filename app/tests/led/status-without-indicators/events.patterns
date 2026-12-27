@@ -1,0 +1,6 @@
+s/.*led_test: //p
+s/.*studio_test: //p
+s/.*External power is/power is/p
+s/.*Save external power as/save power as/p
+s/.*Save the underglow/save underglow/p
+s|.*position: \([0-9]*\), pressed: true|key \1|p

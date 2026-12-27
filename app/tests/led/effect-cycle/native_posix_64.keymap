@@ -1,0 +1,109 @@
+#include "../led_keymap.dtsi"
+
+/*
+ * The effect key steps through the layer colors, Solid, Breathe, Spectrum and Swirl, in both
+ * directions. Without an owner of the LEDs the layer colors are dark.
+ */
+
+&kscan {
+    events = <
+        /* 90 ms */
+        FIRST_TAP(KEY_ON, 90, 110)
+        /* 200 ms */
+        TAP(KEY_NEXT_EFFECT, 100)
+        /* 300 ms */
+        TAP(KEY_NEXT_EFFECT, 100)
+        /* 400 ms */
+        TAP(KEY_NEXT_EFFECT, 100)
+        /* 500 ms */
+        TAP(KEY_NEXT_EFFECT, 100)
+        /* 600 ms */
+        TAP(KEY_NEXT_EFFECT, 100)
+        /* 700 ms */
+        TAP(KEY_NEXT_EFFECT, 300)
+        /* 1000 ms */
+        TAP(KEY_PREVIOUS_EFFECT, 100)
+        /* 1100 ms */
+        TAP(KEY_PREVIOUS_EFFECT, 100)
+        /* 1200 ms */
+        TAP(KEY_PREVIOUS_EFFECT, 100)
+        /* 1300 ms */
+        TAP(KEY_PREVIOUS_EFFECT, 100)
+        /* 1400 ms */
+        TAP(KEY_PREVIOUS_EFFECT, 100)
+        /* 1500 ms */
+        TAP(KEY_PREVIOUS_EFFECT, 100)
+    >;
+};
+
+&studio_test {
+    log_leds_170 {
+        at-ms = <170>;
+        command = "log-leds";
+    };
+
+    log_leds_270 {
+        at-ms = <270>;
+        command = "log-leds";
+    };
+
+    log_leds_370 {
+        at-ms = <370>;
+        command = "log-leds";
+    };
+
+    log_leds_470 {
+        at-ms = <470>;
+        command = "log-leds";
+    };
+
+    log_leds_570 {
+        at-ms = <570>;
+        command = "log-leds";
+    };
+
+    log_leds_670 {
+        at-ms = <670>;
+        command = "log-leds";
+    };
+
+    log_leds_770 {
+        at-ms = <770>;
+        command = "log-leds";
+    };
+
+    log_leds_1070 {
+        at-ms = <1070>;
+        command = "log-leds";
+    };
+
+    log_leds_1170 {
+        at-ms = <1170>;
+        command = "log-leds";
+    };
+
+    log_leds_1270 {
+        at-ms = <1270>;
+        command = "log-leds";
+    };
+
+    log_leds_1370 {
+        at-ms = <1370>;
+        command = "log-leds";
+    };
+
+    log_leds_1470 {
+        at-ms = <1470>;
+        command = "log-leds";
+    };
+
+    log_leds_1570 {
+        at-ms = <1570>;
+        command = "log-leds";
+    };
+
+    exit_2500 {
+        at-ms = <2500>;
+        command = "exit";
+    };
+};

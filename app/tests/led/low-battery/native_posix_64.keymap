@@ -1,0 +1,112 @@
+#include "../led_keymap.dtsi"
+
+/*
+ * A change of the battery level reaches a color that no timer draws. Below 20 % the LEDs are half as
+ * bright, below 10 % they go dark, and from 12 % on they are lit again. Turning them on with a low
+ * battery only shows the warning. A forced picture is shown in spite of the low battery.
+ */
+
+&kscan {
+    events = <
+        /* 50 ms */
+        FIRST_TAP(KEY_NEXT_EFFECT, 50, 150)
+        /* 200 ms */
+        TAP(KEY_ON, 5800)
+        /* 6000 ms */
+        TAP(KEY_OFF, 100)
+        /* 6100 ms */
+        TAP(KEY_ON, 9900)
+        /* 16000 ms */
+        TAP(KEY_OFF, 100)
+    >;
+};
+
+&studio_test {
+    set_battery_1500 {
+        at-ms = <1500>;
+        command = "set-battery";
+        args = <19>;
+    };
+
+    log_leds_3000 {
+        at-ms = <3000>;
+        command = "log-leds";
+    };
+
+    set_battery_3500 {
+        at-ms = <3500>;
+        command = "set-battery";
+        args = <9>;
+    };
+
+    log_leds_5000 {
+        at-ms = <5000>;
+        command = "log-leds";
+    };
+
+    log_leds_7000 {
+        at-ms = <7000>;
+        command = "log-leds";
+    };
+
+    set_led_display_8000 {
+        at-ms = <8000>;
+        command = "set-led-display";
+        args = <3 1 2 1 0>;
+    };
+
+    set_led_display_8500 {
+        at-ms = <8500>;
+        command = "set-led-display";
+        args = <3 0 0 0 0>;
+    };
+
+    set_led_display_8900 {
+        at-ms = <8900>;
+        command = "set-led-display";
+        args = <0 0 0 0 0>;
+    };
+
+    log_leds_9000 {
+        at-ms = <9000>;
+        command = "log-leds";
+    };
+
+    set_battery_9500 {
+        at-ms = <9500>;
+        command = "set-battery";
+        args = <11>;
+    };
+
+    log_leds_11000 {
+        at-ms = <11000>;
+        command = "log-leds";
+    };
+
+    set_battery_11500 {
+        at-ms = <11500>;
+        command = "set-battery";
+        args = <12>;
+    };
+
+    log_leds_13000 {
+        at-ms = <13000>;
+        command = "log-leds";
+    };
+
+    set_battery_16500 {
+        at-ms = <16500>;
+        command = "set-battery";
+        args = <50>;
+    };
+
+    log_leds_19000 {
+        at-ms = <19000>;
+        command = "log-leds";
+    };
+
+    exit_19100 {
+        at-ms = <19100>;
+        command = "exit";
+    };
+};

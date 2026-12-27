@@ -1,0 +1,29 @@
+# Copyright (c) 2026 The ZMK Contributors
+# SPDX-License-Identifier: MIT
+
+description: |
+  LED strip for the host tests that logs each frame it gets, as runs of the same colour. A frame
+  that equals the one before is only counted.
+
+compatible: "zmk,test-led-strip"
+
+on-bus: spi
+
+include: base.yaml
+
+properties:
+  reg:
+    required: true
+  chain-length:
+    type: int
+    required: true
+  power-gpios:
+    type: phandle-array
+    required: true
+    description: The pin that switches the power of the strip, the same as of the external power
+  init-delay-ms:
+    type: int
+    default: 0
+    description: |
+      Time to sleep at the end of the initialization. Work that was submitted in it runs then, before
+      the settings are loaded.

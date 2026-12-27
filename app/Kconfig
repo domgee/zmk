@@ -383,6 +383,12 @@ config ZMK_LED_COLORS_PERIPHERAL
     default y
     depends on ZMK_LED_COLORS && ZMK_SPLIT && !ZMK_SPLIT_ROLE_CENTRAL
 
+config ZMK_TEST_LED_STRIP
+    bool
+    default y
+    depends on ARCH_POSIX && DT_HAS_ZMK_TEST_LED_STRIP_ENABLED
+    select GPIO
+
 endif # ZMK_RGB_UNDERGLOW
 
 menuconfig ZMK_BACKLIGHT
@@ -434,6 +440,11 @@ config ZMK_BATTERY_REPORTING_FETCH_MODE_LITHIUM_VOLTAGE
     bool "Lithium Voltage"
 
 endchoice
+
+config ZMK_TEST_BATTERY
+    bool
+    default y
+    depends on ARCH_POSIX && DT_HAS_ZMK_TEST_BATTERY_ENABLED
 
 endif # ZMK_BATTERY_REPORTING
 

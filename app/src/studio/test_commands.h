@@ -25,6 +25,10 @@ enum test_command {
     COMMAND_set_split_cable,
     COMMAND_send_split_key,
     COMMAND_log_split,
+    COMMAND_log_leds,
+    COMMAND_set_led_display,
+    COMMAND_put_underglow_state,
+    COMMAND_set_battery,
     COMMAND_exit,
 
     // Commands for the settings store

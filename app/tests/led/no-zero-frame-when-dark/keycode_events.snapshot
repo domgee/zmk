@@ -1,0 +1,25 @@
+power is off
+power is off
+bus off
+battery event 100
+key 5
+key 3
+key 1
+key 7
+save power as off
+key 10
+display 1 0 0 0 0: 0
+battery level 50
+display 3 0 3 1 0: 0
+power off, bus off, timer stopped, tick none
+display 3 1 0 0 0: 0
+power off, bus off, timer stopped, tick none
+display 1 0 2 2 1: 0
+battery event 50
+save underglow
+battery level 5
+battery event 5
+power off, bus off, timer stopped, tick none
+display 0 0 0 0 0: 0
+power off, bus off, timer stopped, tick none
+boot 0 exit

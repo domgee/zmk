@@ -1,0 +1,14 @@
+# Copyright (c) 2026 The ZMK Contributors
+# SPDX-License-Identifier: MIT
+
+description: Battery sensor for the host tests
+
+compatible: "zmk,test-battery"
+
+include: base.yaml
+
+properties:
+  level:
+    type: int
+    default: 100
+    description: Level in percent until the command set-battery changes it. 255 means that the sensor cannot be read.

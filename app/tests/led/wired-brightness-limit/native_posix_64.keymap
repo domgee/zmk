@@ -1,0 +1,77 @@
+#include "../led_keymap.dtsi"
+
+/*
+ * The highest brightness is lower over the cable. A color that no timer draws follows when the cable
+ * goes in or out, and dark LEDs stay dark.
+ */
+
+/ {
+    split_uart: split_uart {
+        compatible = "zephyr,uart-emul";
+        current-speed = <0>;
+        tx-fifo-size = <4096>;
+    };
+
+    wired_split {
+        compatible = "zmk,wired-split";
+        device = <&split_uart>;
+        half-duplex;
+        detect-gpios = <&gpio0 1 GPIO_ACTIVE_HIGH>;
+    };
+};
+
+&kscan {
+    events = <
+        /* 50 ms */
+        FIRST_TAP(KEY_NEXT_EFFECT, 50, 150)
+        /* 200 ms */
+        TAP(KEY_ON, 2800)
+        /* 3000 ms */
+        TAP(KEY_OFF, 100)
+    >;
+};
+
+&studio_test {
+    log_leds_900 {
+        at-ms = <900>;
+        command = "log-leds";
+    };
+
+    set_split_cable_1000 {
+        at-ms = <1000>;
+        command = "set-split-cable";
+        args = <1 0>;
+    };
+
+    log_leds_1900 {
+        at-ms = <1900>;
+        command = "log-leds";
+    };
+
+    set_split_cable_2000 {
+        at-ms = <2000>;
+        command = "set-split-cable";
+        args = <0 0>;
+    };
+
+    log_leds_2900 {
+        at-ms = <2900>;
+        command = "log-leds";
+    };
+
+    set_split_cable_3500 {
+        at-ms = <3500>;
+        command = "set-split-cable";
+        args = <1 0>;
+    };
+
+    log_leds_4500 {
+        at-ms = <4500>;
+        command = "log-leds";
+    };
+
+    exit_4600 {
+        at-ms = <4600>;
+        command = "exit";
+    };
+};

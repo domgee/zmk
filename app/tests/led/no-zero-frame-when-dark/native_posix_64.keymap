@@ -1,0 +1,90 @@
+#include "../led_keymap.dtsi"
+
+/*
+ * LEDs that are dark get no frame at all, whatever changes, and nothing keeps running. A picture
+ * without a lit LED counts as dark.
+ */
+
+&kscan {
+    events = <
+        /* 50 ms */
+        FIRST_TAP(KEY_HUE, 50, 150)
+        /* 200 ms */
+        TAP(KEY_BRIGHTER, 100)
+        /* 300 ms */
+        TAP(KEY_NEXT_EFFECT, 100)
+        /* 400 ms */
+        TAP(KEY_FASTER, 100)
+        /* 500 ms */
+        TAP(KEY_OFF, 100)
+    >;
+};
+
+&studio_test {
+    set_led_display_600 {
+        at-ms = <600>;
+        command = "set-led-display";
+        args = <1 0 0 0 0>;
+    };
+
+    set_battery_700 {
+        at-ms = <700>;
+        command = "set-battery";
+        args = <50>;
+    };
+
+    set_led_display_800 {
+        at-ms = <800>;
+        command = "set-led-display";
+        args = <3 0 3 1 0>;
+    };
+
+    log_leds_850 {
+        at-ms = <850>;
+        command = "log-leds";
+    };
+
+    set_led_display_900 {
+        at-ms = <900>;
+        command = "set-led-display";
+        args = <3 1 0 0 0>;
+    };
+
+    log_leds_950 {
+        at-ms = <950>;
+        command = "log-leds";
+    };
+
+    set_led_display_1000 {
+        at-ms = <1000>;
+        command = "set-led-display";
+        args = <1 0 2 2 1>;
+    };
+
+    set_battery_1100 {
+        at-ms = <1100>;
+        command = "set-battery";
+        args = <5>;
+    };
+
+    log_leds_2900 {
+        at-ms = <2900>;
+        command = "log-leds";
+    };
+
+    set_led_display_3000 {
+        at-ms = <3000>;
+        command = "set-led-display";
+        args = <0 0 0 0 0>;
+    };
+
+    log_leds_4000 {
+        at-ms = <4000>;
+        command = "log-leds";
+    };
+
+    exit_4100 {
+        at-ms = <4100>;
+        command = "exit";
+    };
+};

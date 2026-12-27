@@ -1,0 +1,122 @@
+#include "../led_keymap.dtsi"
+
+/*
+ * The owner of the LEDs hands over a picture, a palette and an effect, and leaves out what stays as
+ * it is. An animation starts again only when the effect is another one. A picture is drawn once,
+ * with the brightness of the underglow, also while the underglow is off.
+ */
+
+&kscan {
+    events = <
+        /* 1500 ms */
+        FIRST_TAP(KEY_BRIGHTER, 1500, 1510)
+    >;
+};
+
+&studio_test {
+    set_led_display_500 {
+        at-ms = <500>;
+        command = "set-led-display";
+        args = <3 0 1 1 0>;
+    };
+
+    log_leds_900 {
+        at-ms = <900>;
+        command = "log-leds";
+    };
+
+    set_led_display_1000 {
+        at-ms = <1000>;
+        command = "set-led-display";
+        args = <3 0 0 2 0>;
+    };
+
+    set_led_display_2000 {
+        at-ms = <2000>;
+        command = "set-led-display";
+        args = <3 0 2 0 0>;
+    };
+
+    log_leds_2400 {
+        at-ms = <2400>;
+        command = "log-leds";
+    };
+
+    set_led_display_2500 {
+        at-ms = <2500>;
+        command = "set-led-display";
+        args = <1 0 0 0 0>;
+    };
+
+    log_leds_2900 {
+        at-ms = <2900>;
+        command = "log-leds";
+    };
+
+    set_led_display_3000 {
+        at-ms = <3000>;
+        command = "set-led-display";
+        args = <2 0 0 0 3>;
+    };
+
+    log_leds_3400 {
+        at-ms = <3400>;
+        command = "log-leds";
+    };
+
+    set_led_display_3500 {
+        at-ms = <3500>;
+        command = "set-led-display";
+        args = <2 0 0 0 1>;
+    };
+
+    set_led_display_3700 {
+        at-ms = <3700>;
+        command = "set-led-display";
+        args = <2 0 0 0 2>;
+    };
+
+    log_leds_3890 {
+        at-ms = <3890>;
+        command = "log-leds";
+    };
+
+    set_led_display_3900 {
+        at-ms = <3900>;
+        command = "set-led-display";
+        args = <2 0 0 0 4>;
+    };
+
+    set_led_display_4000 {
+        at-ms = <4000>;
+        command = "set-led-display";
+        args = <2 0 0 0 5>;
+    };
+
+    set_led_display_4100 {
+        at-ms = <4100>;
+        command = "set-led-display";
+        args = <3 0 4 1 0>;
+    };
+
+    log_leds_4400 {
+        at-ms = <4400>;
+        command = "log-leds";
+    };
+
+    set_led_display_4500 {
+        at-ms = <4500>;
+        command = "set-led-display";
+        args = <0 0 0 0 0>;
+    };
+
+    log_leds_5000 {
+        at-ms = <5000>;
+        command = "log-leds";
+    };
+
+    exit_5100 {
+        at-ms = <5100>;
+        command = "exit";
+    };
+};

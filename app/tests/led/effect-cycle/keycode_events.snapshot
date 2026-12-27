@@ -1,0 +1,84 @@
+power is off
+power is off
+bus off
+battery event 100
+key 9
+power off, bus off, timer stopped, tick none
+key 1
+bus on
+power is on
+frame 8x20,0,0
+same frame 1 more times
+power on, bus on, timer stopped, tick pending
+key 1
+frame 8x102,0,0
+frame 8x96,0,0
+same frame 1 more times
+power on, bus on, timer running, tick none
+frame 8x91,0,0
+key 1
+same frame 1 more times
+frame 8x20,0,0
+frame 8x20,1,0
+frame 8x20,2,0
+power on, bus on, timer running, tick none
+frame 8x20,3,0
+save power as off
+frame 8x20,4,0
+key 1
+frame 1x20,0,0 1x20,15,0 1x10,20,0 1x0,20,5 1x0,20,20 1x0,5,20 1x10,0,20 1x20,0,15
+frame 1x20,2,0 1x20,17,0 1x8,20,0 1x0,20,7 1x0,18,20 1x0,3,20 1x12,0,20 1x20,0,13
+frame 1x20,4,0 1x20,19,0 1x6,20,0 1x0,20,9 1x0,16,20 1x0,1,20 1x14,0,20 1x20,0,11
+power on, bus on, timer running, tick none
+frame 1x20,6,0 1x19,20,0 1x4,20,0 1x0,20,11 1x0,14,20 1x1,0,20 1x16,0,20 1x20,0,9
+frame 1x20,8,0 1x17,20,0 1x2,20,0 1x0,20,13 1x0,12,20 1x3,0,20 1x18,0,20 1x20,0,7
+key 1
+frame 8x0,0,0
+power is off
+bus off
+power off, bus off, timer stopped, tick none
+key 1
+bus on
+power is on
+frame 8x20,0,0
+same frame 1 more times
+power on, bus on, timer stopped, tick pending
+key 2
+same frame 1 more times
+frame 8x0,0,0
+power is off
+bus off
+power off, bus off, timer stopped, tick none
+key 2
+bus on
+power is on
+frame 1x20,0,0 1x20,15,0 1x10,20,0 1x0,20,5 1x0,20,20 1x0,5,20 1x10,0,20 1x20,0,15
+frame 1x20,2,0 1x20,17,0 1x8,20,0 1x0,20,7 1x0,18,20 1x0,3,20 1x12,0,20 1x20,0,13
+frame 1x20,4,0 1x20,19,0 1x6,20,0 1x0,20,9 1x0,16,20 1x0,1,20 1x14,0,20 1x20,0,11
+power on, bus on, timer running, tick none
+frame 1x20,6,0 1x19,20,0 1x4,20,0 1x0,20,11 1x0,14,20 1x1,0,20 1x16,0,20 1x20,0,9
+frame 1x20,8,0 1x17,20,0 1x2,20,0 1x0,20,13 1x0,12,20 1x3,0,20 1x18,0,20 1x20,0,7
+key 2
+frame 8x20,0,0
+frame 8x20,1,0
+frame 8x20,2,0
+power on, bus on, timer running, tick none
+frame 8x20,3,0
+frame 8x20,4,0
+key 2
+frame 8x102,0,0
+frame 8x96,0,0
+same frame 1 more times
+power on, bus on, timer running, tick none
+frame 8x91,0,0
+key 2
+same frame 1 more times
+frame 8x20,0,0
+power on, bus on, timer stopped, tick none
+key 2
+frame 8x0,0,0
+power is off
+bus off
+power off, bus off, timer stopped, tick none
+save underglow
+boot 0 exit

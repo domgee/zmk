@@ -1,0 +1,84 @@
+#include "../led_keymap.dtsi"
+
+/*
+ * The LEDs start as they were saved, off, on and off, although they are on by default. The
+ * initialization sleeps, so a frame that is not held back until the settings are loaded would show.
+ */
+
+&led_strip {
+    init-delay-ms = <10>;
+};
+
+&kscan {
+    events = <
+        /* 500 ms */
+        FIRST_TAP(KEY_TOGGLE, 500, 510)
+    >;
+};
+
+&studio_test {
+    put_underglow_state_50_boot_0 {
+        at-ms = <50>;
+        command = "put-underglow-state";
+        args = <0 0 16 1 0>;
+    };
+
+    exit_100_boot_0 {
+        at-ms = <100>;
+        command = "exit";
+    };
+
+    log_leds_490_boot_1 {
+        at-ms = <490>;
+        boot = <1>;
+        command = "log-leds";
+    };
+
+    log_leds_900_boot_1 {
+        at-ms = <900>;
+        boot = <1>;
+        command = "log-leds";
+    };
+
+    exit_1500_boot_1 {
+        at-ms = <1500>;
+        boot = <1>;
+        command = "exit";
+    };
+
+    log_leds_490_boot_2 {
+        at-ms = <490>;
+        boot = <2>;
+        command = "log-leds";
+    };
+
+    log_leds_900_boot_2 {
+        at-ms = <900>;
+        boot = <2>;
+        command = "log-leds";
+    };
+
+    exit_1500_boot_2 {
+        at-ms = <1500>;
+        boot = <2>;
+        command = "exit";
+    };
+
+    log_leds_490_boot_3 {
+        at-ms = <490>;
+        boot = <3>;
+        command = "log-leds";
+    };
+
+    log_leds_900_boot_3 {
+        at-ms = <900>;
+        boot = <3>;
+        command = "log-leds";
+    };
+
+    exit_1500_boot_3 {
+        at-ms = <1500>;
+        boot = <3>;
+        command = "exit";
+    };
+};

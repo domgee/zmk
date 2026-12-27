@@ -1,0 +1,102 @@
+#include "../led_keymap.dtsi"
+#include "../indicators.dtsi"
+
+/*
+ * Without ZMK_LED_COLORS the underglow works as in the firmware of MoErgo: a frame every 25 ms while
+ * the LEDs are lit, and one last black frame. The snapshot was made with their code.
+ */
+
+&kscan {
+    events = <
+        /* 10 ms, on with Solid, then each effect with its keys */
+        TAP(KEY_TOGGLE, 200)
+        TAP(KEY_BRIGHTER, 200)
+        TAP(KEY_HUE, 200)
+        TAP(KEY_NEXT_EFFECT, 200)
+        TAP(KEY_NEXT_EFFECT, 200)
+        TAP(KEY_FASTER, 200)
+        TAP(KEY_NEXT_EFFECT, 200)
+        TAP(KEY_NEXT_EFFECT, 200)
+        TAP(KEY_PREVIOUS_EFFECT, 200)
+        TAP(KEY_NEXT_EFFECT, 200)
+        /* 2010 ms, off and on */
+        TAP(KEY_TOGGLE, 500)
+        TAP(KEY_ON, 500)
+        /* 3010 ms, the external power is switched off while the LEDs are lit */
+        TAP(KEY_POWER_OFF, 1000)
+        /* 4010 ms, the status over lit LEDs */
+        TAP(KEY_STATUS, 17000)
+        /* 21010 ms, turning on is refused with a low battery */
+        TAP(KEY_OFF, 500)
+        TAP(KEY_ON, 5500)
+        /* 27010 ms, the status over dark LEDs */
+        TAP(KEY_OFF, 500)
+        TAP(KEY_STATUS, 500)
+    >;
+};
+
+&studio_test {
+    log_leds_2400 {
+        at-ms = <2400>;
+        command = "log-leds";
+    };
+
+    log_leds_3900 {
+        at-ms = <3900>;
+        command = "log-leds";
+    };
+
+    log_leds_15900 {
+        at-ms = <15900>;
+        command = "log-leds";
+    };
+
+    set_battery_16500 {
+        at-ms = <16500>;
+        command = "set-battery";
+        args = <19>;
+    };
+
+    set_battery_17500 {
+        at-ms = <17500>;
+        command = "set-battery";
+        args = <9>;
+    };
+
+    log_leds_20900 {
+        at-ms = <20900>;
+        command = "log-leds";
+    };
+
+    set_battery_23500 {
+        at-ms = <23500>;
+        command = "set-battery";
+        args = <11>;
+    };
+
+    set_battery_24500 {
+        at-ms = <24500>;
+        command = "set-battery";
+        args = <12>;
+    };
+
+    log_leds_26900 {
+        at-ms = <26900>;
+        command = "log-leds";
+    };
+
+    log_leds_27400 {
+        at-ms = <27400>;
+        command = "log-leds";
+    };
+
+    log_leds_38000 {
+        at-ms = <38000>;
+        command = "log-leds";
+    };
+
+    exit_38100 {
+        at-ms = <38100>;
+        command = "exit";
+    };
+};

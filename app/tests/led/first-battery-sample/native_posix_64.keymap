@@ -1,0 +1,36 @@
+#include "../led_keymap.dtsi"
+
+/*
+ * The first level is told also when it equals the value from before it, which is 0. A sensor that
+ * cannot be read gives no level. Later only a change is told.
+ */
+
+&test_battery {
+    level = <255>;
+};
+
+&kscan {
+    events = <
+        /* 100 ms */
+        FIRST_TAP(KEY_A, 100, 110)
+    >;
+};
+
+&studio_test {
+    set_battery_2500 {
+        at-ms = <2500>;
+        command = "set-battery";
+        args = <0>;
+    };
+
+    set_battery_5500 {
+        at-ms = <5500>;
+        command = "set-battery";
+        args = <40>;
+    };
+
+    exit_8000 {
+        at-ms = <8000>;
+        command = "exit";
+    };
+};

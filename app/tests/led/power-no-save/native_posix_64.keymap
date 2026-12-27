@@ -1,0 +1,60 @@
+#include "../led_keymap.dtsi"
+
+/*
+ * The renderer switches the power far more often than flash can take, so it never saves it. The only
+ * save of the power is the one after a start without a saved state.
+ */
+
+&kscan {
+    events = <
+        /* 100 ms */
+        FIRST_TAP(KEY_NEXT_EFFECT, 100, 900)
+        /* 1000 ms */
+        TAP(KEY_TOGGLE, 800)
+        /* 1800 ms */
+        TAP(KEY_TOGGLE, 800)
+        /* 2600 ms */
+        TAP(KEY_TOGGLE, 800)
+        /* 3400 ms */
+        TAP(KEY_TOGGLE, 100)
+    >;
+};
+
+&studio_test {
+    log_leds_1700_boot_0 {
+        at-ms = <1700>;
+        command = "log-leds";
+    };
+
+    log_leds_2500_boot_0 {
+        at-ms = <2500>;
+        command = "log-leds";
+    };
+
+    log_leds_3300_boot_0 {
+        at-ms = <3300>;
+        command = "log-leds";
+    };
+
+    log_leds_4900_boot_0 {
+        at-ms = <4900>;
+        command = "log-leds";
+    };
+
+    exit_5000_boot_0 {
+        at-ms = <5000>;
+        command = "exit";
+    };
+
+    log_leds_90_boot_1 {
+        at-ms = <90>;
+        boot = <1>;
+        command = "log-leds";
+    };
+
+    exit_95_boot_1 {
+        at-ms = <95>;
+        boot = <1>;
+        command = "exit";
+    };
+};
