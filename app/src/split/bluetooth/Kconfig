@@ -23,7 +23,13 @@ config ZMK_SPLIT_ROLE_CENTRAL
 
 # Bump this value needed for concurrent GATT discovery of splits
 config BT_L2CAP_TX_BUF_COUNT
+    default 6 if ZMK_LED_LINK_CENTRAL
     default 5 if ZMK_SPLIT_ROLE_CENTRAL
+
+# One buffer more for the part of the LED display that waits for the peripheral to wake, so it and
+# the press and release of an RGB key leave one for a key report to the host
+config BT_BUF_ACL_TX_COUNT
+    default 4 if ZMK_LED_LINK_CENTRAL
 
 if ZMK_SPLIT_ROLE_CENTRAL
 

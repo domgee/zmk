@@ -1,0 +1,27 @@
+link fast
+boot 0 usb reply ab0a070801aa06021800ad
+boot 0 usb reply ab12042a020801ad
+boot 0 usb reply ab0a070802aa06021800ad
+boot 0 split cable in
+link session over the cable
+link stopped without an answer
+boot 0 split sent LED part 2 0 of 20 bytes
+boot 0 split sent LED part 2 1 of 20 bytes
+boot 0 split sent LED part 2 2 of 20 bytes
+boot 0 split sent LED part 3 0 of 20 bytes
+boot 0 split sent LED part 3 1 of 8 bytes
+boot 0 split sent LED part 1 0 of 16 bytes
+boot 0 split sent LED part 3 0 of 20 bytes
+boot 0 split sent LED part 3 1 of 8 bytes
+boot 0 split sent LED part 1 0 of 16 bytes
+boot 0 split sent LED part 3 0 of 20 bytes
+boot 0 split sent LED part 3 1 of 8 bytes
+boot 0 split sent LED part 1 0 of 16 bytes
+boot 0 split sent LED part 3 0 of 20 bytes
+boot 0 split sent LED part 3 1 of 8 bytes
+boot 0 split sent LED part 1 0 of 16 bytes
+boot 0 split sent LED part 3 0 of 20 bytes
+boot 0 split sent LED part 3 1 of 8 bytes
+boot 0 split sent LED part 1 0 of 16 bytes
+boot 0 split sent some polls
+boot 0 exit

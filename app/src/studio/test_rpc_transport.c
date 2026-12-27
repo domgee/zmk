@@ -351,6 +351,8 @@ static struct {
     uint32_t statuses_to_lose;
     // Polls since the last behavior or LED part, which shows what went out with the same poll
     uint32_t polls;
+    // Commands in its queue, which its work queue empties after everything that came in one go
+    uint32_t queued;
     uint8_t message[sizeof(struct command_envelope) + sizeof(struct msg_postfix)];
     size_t message_len;
 } right = {.battery = ZMK_LED_LINK_BATTERY_UNKNOWN, .has_room = true};
@@ -403,6 +405,11 @@ void zmk_test_led_link_warn(void) {
     LOG_INF("studio_test: boot %d right warns of a low battery", boot);
 }
 
+static void run_right_queue_cb(struct k_work *work) { right.queued = 0; }
+
+// Runs behind the work item that sends, as the work queue of the other half runs behind its UART
+static K_WORK_DEFINE(run_right_queue_work, run_right_queue_cb);
+
 static void log_led_part(const char *what, const uint8_t *data, const char *after) {
     static const char *const kinds[] = {"?", "state", "palette", "picture"};
     const uint8_t kind = data[0] < ARRAY_SIZE(kinds) ? data[0] : 0;
@@ -422,6 +429,15 @@ static void take_right_message(const struct command_envelope *envelope) {
         break;
     case ZMK_SPLIT_TRANSPORT_CENTRAL_CMD_TYPE_INVOKE_BEHAVIOR:
         right.polls = 0;
+
+        if (right.queued == ZMK_SPLIT_WIRED_CMD_QUEUE_ITEMS) {
+            LOG_INF("studio_test: boot %d right drops behavior %.16s %d", boot,
+                    cmd->data.invoke_behavior.behavior_dev, cmd->data.invoke_behavior.state);
+            break;
+        }
+
+        right.queued++;
+        k_work_submit(&run_right_queue_work);
         LOG_INF("studio_test: boot %d right gets behavior %.16s %d", boot,
                 cmd->data.invoke_behavior.behavior_dev, cmd->data.invoke_behavior.state);
         break;

@@ -25,6 +25,9 @@ LOG_MODULE_DECLARE(zmk, CONFIG_ZMK_LOG_LEVEL);
 
 #define KIND_COUNT 3
 
+// Parts of one whole display
+#define DISPLAY_PARTS (ZMK_LED_LINK_PALETTE_PARTS + part_count(ZMK_LED_LINK_KIND_PICTURE) + 1)
+
 BUILD_ASSERT(sizeof(struct zmk_led_rgb) == 3 &&
                  sizeof(struct zmk_led_rgb[ZMK_LED_PALETTE_COLORS]) == ZMK_LED_LINK_PALETTE_SIZE,
              "The palette is sent as it is kept");
@@ -70,6 +73,10 @@ static uint8_t attempts;
 static uint8_t silent_polls;
 // The peripheral sent an LED status in this session, so it has this feature
 static bool has_peer_report;
+// Parts sent in this session to a peripheral that has not reported
+static uint8_t unanswered_parts;
+// The display changed while the store was stopped, so the peripheral has an older one
+static bool is_stale;
 // The state that the peripheral reported as shown
 static uint16_t shown_generation;
 
@@ -137,6 +144,7 @@ static void mark_all(void) {
 
     mark_state();
     silent_polls = 0;
+    is_stale = false;
 }
 
 static bool is_dirty(void) {
@@ -219,6 +227,10 @@ void zmk_led_link_central_set_display(const struct zmk_led_display *display, siz
         marks_all = true;
     }
 
+    if (is_stopped && is_changed) {
+        is_stale = true;
+    }
+
     if (can_send(link) && is_changed) {
         if (wrap_generations() || marks_all) {
             mark_all();
@@ -278,6 +290,8 @@ void zmk_led_link_central_session_start(enum zmk_led_link_transport transport) {
     failures = 0;
     attempts = 1;
     has_peer_report = false;
+    unanswered_parts = 0;
+    is_stale = false;
     shown_generation = 0;
 
     for (int i = 0; i < KIND_COUNT; i++) {
@@ -372,6 +386,8 @@ bool zmk_led_link_central_take_part(enum zmk_led_link_transport transport,
 }
 
 void zmk_led_link_central_part_sent(const struct zmk_led_link_ticket *ticket) {
+    bool has_stopped = false;
+
     k_spinlock_key_t key = k_spin_lock(&lock);
 
     struct content *content = content_of(ticket->kind);
@@ -383,9 +399,21 @@ void zmk_led_link_central_part_sent(const struct zmk_led_link_ticket *ticket) {
         content->is_complete = content->dirty == 0;
         failures = 0;
         silent_polls = 0;
+
+        // A peripheral with older firmware puts every part into the queue of its behaviors, so it
+        // gets no more than three whole displays, also while the display keeps changing
+        if (link == ZMK_LED_LINK_TRANSPORT_WIRED && !has_peer_report &&
+            ++unanswered_parts >= MAX_ATTEMPTS * DISPLAY_PARTS) {
+            is_stopped = true;
+            has_stopped = true;
+        }
     }
 
     k_spin_unlock(&lock, key);
+
+    if (has_stopped) {
+        LOG_DBG("LED link: stopped without an answer");
+    }
 }
 
 bool zmk_led_link_central_part_failed(const struct zmk_led_link_ticket *ticket) {
@@ -452,8 +480,9 @@ void zmk_led_link_central_status(uint16_t generation) {
     if (link == ZMK_LED_LINK_TRANSPORT_WIRED) {
         has_peer_report = true;
 
-        if (generation == 0) {
-            // The peripheral has nothing, as after its restart or a break in the polls
+        if (generation == 0 || is_stale) {
+            // The peripheral has nothing, as after its restart or a break in the polls, or it has
+            // the display from before this store stopped
             is_stopped = false;
             attempts = 1;
             wrap_generations();

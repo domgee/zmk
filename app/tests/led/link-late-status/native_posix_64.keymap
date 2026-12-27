@@ -1,0 +1,57 @@
+#include "../link_board.dtsi"
+
+/*
+ * The other half does not answer, so this half stops after three sends. The display changes while it is stopped, which
+ * sends nothing. Then the LED status for the last state that was sent arrives late. It tells that the other half takes
+ * the display, and since that half has the display from before the change, the whole display is sent again.
+ */
+
+&kscan {
+    events = <
+        /* The first event waits its time twice, so start with releases that do nothing */
+        /* 10 ms */ RELEASE(KEY_UNLOCK, 10)
+        /* 20 ms */ RELEASE(KEY_UNLOCK, 1380)
+        /* 1400 ms */ PRESS(KEY_BRIGHTER, 10)
+        /* 1410 ms */ RELEASE(KEY_BRIGHTER, 10)
+    >;
+};
+
+&studio_test {
+    /* request_id: 1 settings { write_slot { feature: FEATURE_LED_COLORS slot: 0 led_layer_colors { colors: "\001\002\003\004\005\006\007\010\011\012\013\014\015\016\017\000" } } } */
+    request_100 {
+        at-ms = <100>;
+        frame = [ab 08 01 aa 06 18 1a 16 08 06 32 12 0a 10 01 02 03 04 05 06 07 08 09 0a 0b 0c 0d 0e 0f 00 ad];
+    };
+
+    set_split_cable_300 {
+        at-ms = <300>;
+        command = "set-split-cable";
+        args = <1>;
+    };
+
+    log_split_1300 {
+        at-ms = <1300>;
+        command = "log-split";
+    };
+
+    log_split_1600 {
+        at-ms = <1600>;
+        command = "log-split";
+    };
+
+    send_split_led_status_1700 {
+        at-ms = <1700>;
+        command = "send-split-led-status";
+        args = <9 80>;
+    };
+
+    log_split_1900 {
+        at-ms = <1900>;
+        command = "log-split";
+    };
+
+    exit_2000 {
+        at-ms = <2000>;
+        command = "exit";
+    };
+};

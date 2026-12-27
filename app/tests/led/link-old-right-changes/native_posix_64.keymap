@@ -1,0 +1,75 @@
+#include "../link_board.dtsi"
+
+/*
+ * The other half has older firmware and never answers, and the display changes every 50 ms, so there is never a pause
+ * of ten polls that would count as a send without an answer. This half still stops after as many parts as three whole
+ * displays have, 18 here, since the other half puts each part into the queue of its behaviors.
+ */
+
+&kscan {
+    events = <
+        /* The first event waits its time twice, so start with releases that do nothing */
+        /* 10 ms */ RELEASE(KEY_UNLOCK, 10)
+        /* 20 ms */ RELEASE(KEY_UNLOCK, 380)
+        /* 400 ms */ PRESS(KEY_LAYER_1, 50)
+        /* 450 ms */ RELEASE(KEY_LAYER_1, 50)
+        /* 500 ms */ PRESS(KEY_LAYER_1, 50)
+        /* 550 ms */ RELEASE(KEY_LAYER_1, 50)
+        /* 600 ms */ PRESS(KEY_LAYER_1, 50)
+        /* 650 ms */ RELEASE(KEY_LAYER_1, 50)
+        /* 700 ms */ PRESS(KEY_LAYER_1, 50)
+        /* 750 ms */ RELEASE(KEY_LAYER_1, 50)
+        /* 800 ms */ PRESS(KEY_LAYER_1, 50)
+        /* 850 ms */ RELEASE(KEY_LAYER_1, 50)
+        /* 900 ms */ PRESS(KEY_LAYER_1, 50)
+        /* 950 ms */ RELEASE(KEY_LAYER_1, 50)
+        /* 1000 ms */ PRESS(KEY_LAYER_1, 50)
+        /* 1050 ms */ RELEASE(KEY_LAYER_1, 50)
+        /* 1100 ms */ PRESS(KEY_LAYER_1, 50)
+        /* 1150 ms */ RELEASE(KEY_LAYER_1, 50)
+        /* 1200 ms */ PRESS(KEY_LAYER_1, 50)
+        /* 1250 ms */ RELEASE(KEY_LAYER_1, 50)
+        /* 1300 ms */ PRESS(KEY_LAYER_1, 50)
+        /* 1350 ms */ RELEASE(KEY_LAYER_1, 50)
+        /* 1400 ms */ PRESS(KEY_LAYER_1, 50)
+        /* 1450 ms */ RELEASE(KEY_LAYER_1, 50)
+        /* 1500 ms */ PRESS(KEY_LAYER_1, 50)
+        /* 1550 ms */ RELEASE(KEY_LAYER_1, 50)
+        /* 1600 ms */ PRESS(KEY_LAYER_1, 50)
+        /* 1650 ms */ RELEASE(KEY_LAYER_1, 50)
+        /* 1700 ms */ PRESS(KEY_LAYER_1, 50)
+        /* 1750 ms */ RELEASE(KEY_LAYER_1, 50)
+        /* 1800 ms */ PRESS(KEY_LAYER_1, 50)
+        /* 1850 ms */ RELEASE(KEY_LAYER_1, 10)
+    >;
+};
+
+&studio_test {
+    /* request_id: 1 settings { write_slot { feature: FEATURE_LED_COLORS slot: 0 led_layer_colors { colors: "\001\002\003\004\005\006\007\010\011\012\013\014\015\016\017\000" } } } */
+    request_100 {
+        at-ms = <100>;
+        frame = [ab 08 01 aa 06 18 1a 16 08 06 32 12 0a 10 01 02 03 04 05 06 07 08 09 0a 0b 0c 0d 0e 0f 00 ad];
+    };
+
+    /* request_id: 2 settings { write_slot { feature: FEATURE_LED_COLORS slot: 1 led_layer_colors { colors: "\002\002\002\002\002\002\002\002\002\002\002\002\002\002\002\002" } } } */
+    request_110 {
+        at-ms = <110>;
+        frame = [ab 08 02 aa 06 1a 1a 18 08 06 10 01 32 12 0a 10 02 02 02 02 02 02 02 02 02 02 02 02 02 02 02 02 ad];
+    };
+
+    set_split_cable_300 {
+        at-ms = <300>;
+        command = "set-split-cable";
+        args = <1>;
+    };
+
+    log_split_2000 {
+        at-ms = <2000>;
+        command = "log-split";
+    };
+
+    exit_2100 {
+        at-ms = <2100>;
+        command = "exit";
+    };
+};

@@ -1,0 +1,65 @@
+#include "../link_board.dtsi"
+
+/*
+ * The LED status brings the battery level of the other half, and its battery key shows it. Then that half restarts and
+ * reports that it has nothing, with no battery level yet. The level from before the restart no longer counts, so the
+ * battery key shows nothing until the next level comes.
+ */
+
+&kscan {
+    events = <
+        /* The first event waits its time twice, so start with releases that do nothing */
+        /* 10 ms */ RELEASE(KEY_UNLOCK, 10)
+        /* 20 ms */ RELEASE(KEY_UNLOCK, 780)
+        /* 800 ms */ PRESS(KEY_RIGHT_BATTERY, 100)
+        /* 900 ms */ RELEASE(KEY_RIGHT_BATTERY, 400)
+        /* 1300 ms */ PRESS(KEY_RIGHT_BATTERY, 100)
+        /* 1400 ms */ RELEASE(KEY_RIGHT_BATTERY, 300)
+        /* 1700 ms */ PRESS(KEY_BRIGHTER, 10)
+        /* 1710 ms */ RELEASE(KEY_BRIGHTER, 190)
+        /* 1900 ms */ PRESS(KEY_RIGHT_BATTERY, 100)
+        /* 2000 ms */ RELEASE(KEY_RIGHT_BATTERY, 10)
+    >;
+};
+
+&studio_test {
+    /* request_id: 1 settings { write_slot { feature: FEATURE_LED_COLORS slot: 0 led_layer_colors { colors: "\001\002\003\004\005\006\007\010\011\012\013\014\015\016\017\000" } } } */
+    request_100 {
+        at-ms = <100>;
+        frame = [ab 08 01 aa 06 18 1a 16 08 06 32 12 0a 10 01 02 03 04 05 06 07 08 09 0a 0b 0c 0d 0e 0f 00 ad];
+    };
+
+    set_split_right_200 {
+        at-ms = <200>;
+        command = "set-split-right";
+        args = <1 47>;
+    };
+
+    set_split_cable_300 {
+        at-ms = <300>;
+        command = "set-split-cable";
+        args = <1>;
+    };
+
+    set_split_right_1000 {
+        at-ms = <1000>;
+        command = "set-split-right";
+        args = <1 255>;
+    };
+
+    restart_split_right_1010 {
+        at-ms = <1010>;
+        command = "restart-split-right";
+    };
+
+    set_split_right_1600 {
+        at-ms = <1600>;
+        command = "set-split-right";
+        args = <1 63>;
+    };
+
+    exit_2200 {
+        at-ms = <2200>;
+        command = "exit";
+    };
+};

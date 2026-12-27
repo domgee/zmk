@@ -4,6 +4,7 @@
  * Two presses and releases of the brightness key within one poll fill the buffer for the commands with four
  * behaviors, so the poll after them does not fit. The behaviors go out without it, and the next poll follows. The
  * cable keeps working, which the state of the display and a later change of the layer show.
+ * The other half takes all four, since its queue for commands holds as many as the buffer of this half.
  */
 
 &kscan {

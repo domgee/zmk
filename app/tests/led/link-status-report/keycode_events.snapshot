@@ -67,6 +67,7 @@ boot 0 split sent LED part 1 0 of 16 bytes
 boot 0 split sent some polls
 boot 0 split LED status 0, battery 255
 link status 0
+display layers
 boot 0 split sent LED part 2 0 of 20 bytes
 boot 0 split sent LED part 2 1 of 20 bytes
 boot 0 split sent LED part 2 2 of 20 bytes

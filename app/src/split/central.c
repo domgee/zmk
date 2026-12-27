@@ -247,8 +247,10 @@ int zmk_split_transport_central_peripheral_event_handler(
         zmk_led_link_central_status(ev.data.led_status.generation);
 
         // The cable carries the level only when it changes, so the status has it for a peripheral
-        // that came over from another transport
+        // that came over from another transport. One that has no level yet has restarted, so the
+        // level from before no longer counts.
         if (ev.data.led_status.battery > 100) {
+            zmk_split_central_forget_peripheral_battery_level(source);
             return 0;
         }
 

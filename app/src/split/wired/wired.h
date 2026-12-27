@@ -44,6 +44,10 @@ struct msg_postfix {
 
 #define MSG_EXTRA_SIZE (sizeof(struct msg_prefix) + sizeof(struct msg_postfix))
 
+// Commands that the peripheral holds until its work queue runs them. The central can send as many
+// as its buffer holds in one go.
+#define ZMK_SPLIT_WIRED_CMD_QUEUE_ITEMS CONFIG_ZMK_SPLIT_WIRED_CMD_BUFFER_ITEMS
+
 typedef void (*zmk_split_wired_process_tx_callback_t)(void);
 
 /**
